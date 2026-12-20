@@ -1,0 +1,82 @@
+id: FND-FIT-005
+version: 1
+group: FIT
+title: Dynamic values at the start of the system prompt
+description: A system prompt starts with a value that changes per request (date, user name, request data). Prompt caching
+  matches on the prompt prefix, so a dynamic prefix defeats caching and raises cost and latency.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A system message or instructions string is an interpolated string whose first character is a placeholder.
+  confidence: uncertain
+recommendation: Put static instructions first and dynamic values at the end of the prompt.
+fix: instructions = STATIC_INSTRUCTIONS + f"\nToday is {today}."
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-FIT-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-FIT-005/positive
+  negative:
+  - samples/lint/FND-FIT-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FIT-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-fit
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)(?:instructions|system_?prompt|system_?message)\s*=\s*f[\"']\{
+  - (?i)[\"']role[\"']\s*:\s*[\"']system[\"']\s*,\s*[\"']content[\"']\s*:\s*f[\"']\{
+  - (?i)SystemMessage\s*\(\s*\$?[\"']\{
+  - (?i)(?:instructions|systemPrompt)\s*[:=]\s*`\$\{
+  message: system prompt starts with a dynamic value

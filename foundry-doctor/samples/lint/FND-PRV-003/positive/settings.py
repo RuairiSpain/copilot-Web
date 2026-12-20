@@ -1,0 +1,1 @@
+DEFAULT_VERSION = "2025-07-01-preview"

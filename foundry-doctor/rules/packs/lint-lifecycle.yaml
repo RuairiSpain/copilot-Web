@@ -1,0 +1,15 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-lifecycle
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Model lifecycle evidence in the repository: hard-coded model names, regression sets, fine-tune
+  retirement tracking.
+detects:
+  - model names in code
+rules:
+  - FND-LCM-001
+  - FND-LCM-005
+  - FND-LCM-006

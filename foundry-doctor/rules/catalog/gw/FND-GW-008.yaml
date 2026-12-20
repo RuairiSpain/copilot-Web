@@ -1,0 +1,70 @@
+id: FND-GW-008
+version: 1
+group: GW
+title: Email or UPN used as a metric dimension
+description: A gateway metric dimension carries an email address or user principal name. Metrics are not a store for personal
+  data and high-cardinality dimensions are dropped.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: error
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: 'Compiled ARM API Management policies: dimension values that read an email, UPN or preferred_username claim.'
+  confidence: likely
+recommendation: Use a salted hash of the user ID in logs instead of metric dimensions (FinOps per-user cost uses logs, Suite
+  PRD I-08).
+fix: <dimension name="User" value="@(context.User.Id)" />  <!-- not email or UPN -->
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/gw
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: GW-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; copy
+  its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-gateway
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-GW-002

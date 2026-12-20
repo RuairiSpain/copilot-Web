@@ -1,0 +1,1 @@
+client.merge_or_upload_documents(documents=batch)

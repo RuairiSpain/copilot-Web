@@ -1,0 +1,81 @@
+id: FND-APP-004
+version: 1
+group: APP
+title: No timeout on model, tool or search clients
+description: A model, project or search client is created without a timeout and no timeout is set elsewhere in the file. A
+  hung call then holds a worker until the platform default expires.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: must-have
+pillar: reliability
+severity:
+  dev: warning
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: AzureOpenAI, OpenAI, AsyncAzureOpenAI, AsyncOpenAI, AIProjectClient, ChatCompletionsClient or SearchClient
+    constructed with no timeout argument, in a file with no other timeout setting.
+  confidence: likely
+recommendation: Pass an explicit timeout sized to the call.
+fix: client = AzureOpenAI(azure_endpoint=ep, azure_ad_token_provider=tp, timeout=30, max_retries=3)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-004; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-004/positive
+  negative:
+  - samples/lint/FND-APP-004/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: DEV-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: none
+previewSubject: false
+detector:
+  kind: call
+  languages:
+  - python
+  - typescript
+  - javascript
+  - csharp
+  patterns:
+  - (?:new\s+)?(?:Async)?(?:AzureOpenAI|OpenAI|AIProjectClient|ChatCompletionsClient|SearchClient)
+  argsAbsent: (?i)timeout
+  negative:
+  - (?i)timeout\s*[=:]|with_options\(\s*timeout|NetworkTimeout|\.Timeout\s*=
+  message: client created without a timeout

@@ -1,0 +1,81 @@
+id: FND-HOST-010
+version: 1
+group: HOST
+title: Python image without PYTHONNOUSERSITE
+description: A Python hosted-agent image does not set PYTHONNOUSERSITE=1. Packages in a writable user site folder could then
+  load ahead of the image's packages.
+status: product-opinion
+phases:
+- m3
+inputs:
+- dockerfile
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A Dockerfile with a python base image and no PYTHONNOUSERSITE=1.
+  confidence: uncertain
+recommendation: Set ENV PYTHONNOUSERSITE=1 in the image.
+fix: ENV PYTHONNOUSERSITE=1
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-HOST-010; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-HOST-010/positive
+  negative:
+  - samples/lint/FND-HOST-010/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: HOST-010 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: safe
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - dockerfile
+  patterns:
+  - (?i)^\s*FROM\s+\S*python
+  negative:
+  - PYTHONNOUSERSITE[= ]+\"?1
+  message: Python image without PYTHONNOUSERSITE=1
+  fix:
+    find: (?i)^(\s*FROM\s+\S*python\S*.*)$
+    replace: '$1
+
+      ENV PYTHONNOUSERSITE=1'

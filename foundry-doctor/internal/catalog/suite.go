@@ -99,6 +99,15 @@ type Detector struct {
 	Query  string `yaml:"query"`
 	Match  string `yaml:"match"`
 	Absent bool   `yaml:"absent"`
+	// MaxItems (structured): report sequence nodes with more items.
+	MaxItems int `yaml:"maxItems"`
+	// MissingKey (structured): report mapping items that lack this key; with
+	// ItemContains, only items whose YAML text matches it.
+	MissingKey   string `yaml:"missingKey"`
+	ItemContains string `yaml:"itemContains"`
+	// MinPerFile (regex and call): report a file's hits only when it has at
+	// least this many distinct matches.
+	MinPerFile int `yaml:"minPerFile"`
 	// Prerelease (manifest kind) reports only pre-release versions.
 	Prerelease bool `yaml:"prerelease"`
 	// Files and Content (presence kind): the rule is satisfied when a file
@@ -136,6 +145,8 @@ type Condition struct {
 type Near struct {
 	Patterns []string `yaml:"patterns"`
 	Lines    int      `yaml:"lines"`
+	// Before limits the window to lines before the match (and the match line).
+	Before bool `yaml:"before"`
 }
 
 // FixSpec is a line-level regex replacement.
@@ -145,7 +156,8 @@ type FixSpec struct {
 }
 
 var detectorChecks = set("duplicates", "schema", "adversarial", "staleness", "min-per-group",
-	"length", "dynamic-start", "sections", "frontmatter", "skill-name", "description-length", "line-count")
+	"length", "dynamic-start", "sections", "frontmatter", "skill-name", "description-length", "line-count",
+	"unnamed-duplicate-type")
 
 func validateSuiteFields(r Rule, add func(Rule, string, ...any)) {
 	allowed, ok := AllowedAccess[r.Product]
@@ -231,7 +243,7 @@ func validateDetector(d *Detector, fixClass string) []string {
 			}
 		}
 	}
-	for _, f := range []struct{ name, v string }{{"argsMatch", d.ArgsMatch}, {"argsAbsent", d.ArgsAbsent}, {"match", d.Match}, {"content", d.Content}} {
+	for _, f := range []struct{ name, v string }{{"argsMatch", d.ArgsMatch}, {"argsAbsent", d.ArgsAbsent}, {"match", d.Match}, {"content", d.Content}, {"itemContains", d.ItemContains}} {
 		if f.v != "" {
 			re(f.name, f.v)
 		}
@@ -253,8 +265,8 @@ func validateDetector(d *Detector, fixClass string) []string {
 		if d.Query == "" {
 			bad("structured detector needs query")
 		}
-		if d.Match == "" && !d.Absent {
-			bad("structured detector needs match or absent")
+		if d.Match == "" && !d.Absent && d.MissingKey == "" && d.MaxItems == 0 && len(d.Checks) == 0 {
+			bad("structured detector needs match, absent, missingKey, maxItems or checks")
 		}
 	case DetectManifest:
 		if len(d.Patterns) == 0 {
@@ -263,6 +275,9 @@ func validateDetector(d *Detector, fixClass string) []string {
 	case DetectPresence:
 		if len(d.Files) == 0 && d.Content == "" {
 			bad("presence detector needs files or content")
+		}
+		if d.When == nil && d.Mode != "present" {
+			bad("an absent-mode presence detector needs a when condition, so an empty repository is not-applicable")
 		}
 		switch d.Mode {
 		case "", "absent", "present":

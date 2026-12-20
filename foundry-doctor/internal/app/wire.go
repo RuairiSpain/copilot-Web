@@ -453,7 +453,7 @@ func (c configAdapter) Resolve(_ context.Context, r ConfigRequest) (Settings, er
 		Policy:        map[string]any(eff.Policy),
 		BicepRequired: eff.Validation.Bicep == config.ModeRequired,
 		Rules:         slices.Clone(eff.Rules.Include), Exclude: slices.Clone(eff.Rules.Exclude),
-		Packs:         slices.Clone(eff.Rules.Packs),
+		Packs: slices.Clone(eff.Rules.Packs),
 	}
 	if set.AzdVersion, err = azdVersionOverride(r.AzdVersion, c.getenv(EnvAzdVersion)); err != nil {
 		return Settings{}, err

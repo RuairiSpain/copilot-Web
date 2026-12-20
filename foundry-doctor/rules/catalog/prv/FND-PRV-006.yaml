@@ -1,0 +1,68 @@
+id: FND-PRV-006
+version: 1
+group: PRV
+title: Preview features allowed on a test or prod project
+description: A Foundry project in a test or prod environment still allows preview features.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+- control-plane
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: 'Live: the project''s preview-feature setting read from Azure Resource Manager.'
+  confidence: likely
+recommendation: Disable preview features on test and production projects once no preview dependency remains (see FND-PRV-001..005).
+fix: Disable preview features on the project.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/prv
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: FPS-006 (Suite PRD section 9). Target severity after verification: I/W/W. UNVERIFIED: [VERIFY]
+  in the Suite PRD: the ARM property that controls preview features. Shipped as product opinion at info until verified from
+  a primary source (Suite PRD 18.4).'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-delivery-live
+fixClass: none
+previewSubject: false

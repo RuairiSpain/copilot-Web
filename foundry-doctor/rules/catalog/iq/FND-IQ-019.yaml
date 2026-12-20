@@ -1,0 +1,85 @@
+id: FND-IQ-019
+version: 1
+group: IQ
+title: Vector-only queries without semantic ranking
+description: The application sends vector queries without the semantic ranker. Hybrid search with semantic ranking usually
+  retrieves better results; adopt vector-only only when golden-set evidence (Retrieval Lab) shows no loss.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: performance
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A search call passes vector queries (vector_queries, VectorQueries, vectorQueries, vectorSearchOptions) and
+    its arguments do not mention semantic ranking.
+  confidence: likely
+recommendation: Use hybrid search with a semantic configuration, or keep vector-only and record the Retrieval Lab result that
+  justifies it.
+fix: results = client.search(search_text=q, vector_queries=[vq], query_type="semantic", semantic_configuration_name="default")
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IQ-019; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IQ-019/positive
+  negative:
+  - samples/lint/FND-IQ-019/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: SRCH-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-retrieval
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-RET-006
+detector:
+  kind: call
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - search
+  argsMatch: vector_queries|VectorQueries|vectorQueries|vectorSearchOptions
+  argsAbsent: (?i)semantic
+  message: vector query without semantic ranking

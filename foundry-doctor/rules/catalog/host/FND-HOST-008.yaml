@@ -1,0 +1,67 @@
+id: FND-HOST-008
+version: 1
+group: HOST
+title: One session per user and no pool
+description: 'A many-user app runs one session per user without a pool: peak concurrent turns divided by active users is below
+  0.2.'
+status: product-opinion
+phases:
+- m6
+inputs:
+- telemetry
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: KQL-SES-004 multiplexing ratio.
+  confidence: likely
+recommendation: Use a session pool (foundry-doctor insights advise multiplexing).
+fix: See foundry-doctor insights advise.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/insights
+testability: Offline against recorded query results under samples/insights.
+tests:
+  positive:
+  - samples/insights/FND-HOST-008/positive.json
+  negative:
+  - samples/insights/FND-HOST-008/negative.json
+  skipped:
+  - no workspace configured (insights.workspaceId unset)
+notes: 'Foundry Kit PRD v1 ID: HOST-008 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: insights
+dataAccess: telemetry-aggregate
+packs:
+- insights-hosted
+fixClass: none
+previewSubject: false

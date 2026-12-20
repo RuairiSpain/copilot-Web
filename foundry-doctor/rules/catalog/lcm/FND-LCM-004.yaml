@@ -1,0 +1,68 @@
+id: FND-LCM-004
+version: 1
+group: LCM
+title: Preview model version in production
+description: A model deployment uses a preview model version in a production environment. Preview models can change or retire
+  at short notice.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Compiled ARM Microsoft.CognitiveServices/accounts/deployments whose properties.model.version contains preview.
+  confidence: likely
+recommendation: Deploy a GA model version in production.
+fix: 'model: {name: gpt-4.1, version: ''2025-04-14''}'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: LIFE-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20). previewSubject is
+  false: the risk this rule detects is the preview use itself (Suite PRD 8.1).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false

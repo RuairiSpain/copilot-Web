@@ -1,0 +1,83 @@
+id: FND-IDN-010
+version: 1
+group: IDN
+title: x-ms-user-identity header sent
+description: 'Code sends the x-ms-user-identity header to impersonate a user. The caller needs the custom impersonation data
+  action, otherwise the call fails with 403 (live check: FND-IDN-014).'
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An x-ms-user-identity header literal in code.
+  confidence: uncertain
+recommendation: Grant the caller the impersonation data action, or remove the header.
+fix: '# impersonation role assigned to the gateway identity (see FND-IDN-014)'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IDN-010; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IDN-010/positive
+  negative:
+  - samples/lint/FND-IDN-010/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ID-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; copy
+  its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-IDN-014
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - shell
+  - powershell
+  patterns:
+  - (?i)[\"'](x-ms-user-identity)[\"']
+  message: x-ms-user-identity sent; the caller needs the impersonation data action

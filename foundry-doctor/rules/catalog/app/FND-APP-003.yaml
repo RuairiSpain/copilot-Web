@@ -1,0 +1,89 @@
+id: FND-APP-003
+version: 1
+group: APP
+title: Retry without exponential backoff and jitter
+description: A retry loop around throttled calls sleeps for a fixed time. Without exponential backoff and jitter, retries
+  arrive in waves and prolong 429 throttling.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: must-have
+pillar: reliability
+severity:
+  dev: warning
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A fixed sleep (time.sleep, asyncio.sleep, Thread.Sleep, Task.Delay, setTimeout with a number) within 8 lines
+    of 429, RateLimit, retry or TooManyRequests, with no backoff, jitter, random, exponential, tenacity or Polly within 8
+    lines.
+  confidence: uncertain
+recommendation: Use the SDK's retry policy or exponential backoff with jitter, and honour Retry-After when present.
+fix: delay = min(30, base * 2 ** attempt) + random.uniform(0, 1)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-003/positive
+  negative:
+  - samples/lint/FND-APP-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: DEV-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)(time\.sleep|asyncio\.sleep|Thread\.Sleep|Task\.Delay)\s*\(\s*\d+(\.\d+)?\s*\)
+  - setTimeout\s*\([^,]+,\s*\d+\s*\)
+  near:
+    patterns:
+    - (?i)429|RateLimit|retry|TooManyRequests|throttl
+    lines: 8
+  negative:
+  - (?i)backoff|jitter|random|exponential|\*\*\s*attempt|2\s*\*\*|Math\.pow|Math\.random|tenacity|Polly
+  negativeScope: near
+  message: fixed-delay retry

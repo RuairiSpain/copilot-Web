@@ -146,10 +146,10 @@ type Settings struct {
 	Rules         []string // selectors after merging flags over config
 	// Packs are the configured rule packs; empty means the default-enabled
 	// packs of each product (Suite PRD 6.1).
-	Packs []string
-	Baseline      string
-	Suppressions  string
-	AzdVersion    string
+	Packs        []string
+	Baseline     string
+	Suppressions string
+	AzdVersion   string
 }
 
 // ConfigResolver resolves flags > environment > repo config > profile.
@@ -193,7 +193,7 @@ type RunInput struct {
 	Exclude     []string
 	// Packs are the configured rule packs (Settings.Packs).
 	Packs []string
-	Local       bool
+	Local bool
 	// Synthetic is true when the project has no on-disk infrastructure.
 	Synthetic bool
 	// Source is the discovered project, for providers that need the layout

@@ -1,0 +1,85 @@
+id: FND-IQ-026
+version: 1
+group: IQ
+title: Custom chunking or embedding code
+description: The application splits documents or computes embeddings itself while it also uses Azure AI Search. Built-in skills
+  or integrated vectorization would keep chunking and embedding inside the indexer.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Text splitter classes, chunk_size arguments or embedding calls in a repository that also uses a Search client.
+  confidence: uncertain
+recommendation: Consider the Text Split skill and integrated vectorization.
+fix: '# indexer with SplitSkill and AzureOpenAIEmbeddingSkill'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IQ-026; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IQ-026/positive
+  negative:
+  - samples/lint/FND-IQ-026/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: SKL-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-retrieval
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages: &id001
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  when:
+    patterns:
+    - (?i)SearchClient|azure\.search\.documents|@azure/search-documents|Azure\.Search\.Documents|knowledge_?base|KnowledgeBase
+    languages: *id001
+  patterns:
+  - (RecursiveCharacterTextSplitter|TokenTextSplitter|CharacterTextSplitter)\s*\(
+  - \bchunk_size\s*=
+  - (embeddings\.create|embed_documents|GetEmbeddings)\s*\(
+  message: custom chunking or embedding code

@@ -1,0 +1,92 @@
+id: FND-IDN-007
+version: 1
+group: IDN
+title: DefaultAzureCredential in production code
+description: Production code uses DefaultAzureCredential. Its credential chain probes several sources, which slows start-up
+  and can pick an unexpected identity. Production code should name the credential it expects.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: DefaultAzureCredential( outside test, sample and fixture paths.
+  confidence: uncertain
+recommendation: Use ManagedIdentityCredential (or WorkloadIdentityCredential) in production; keep DefaultAzureCredential for
+  local development.
+fix: credential = ManagedIdentityCredential(client_id=os.environ['AZURE_CLIENT_ID'])
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IDN-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IDN-007/positive
+  negative:
+  - samples/lint/FND-IDN-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: SEC-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: suggested
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/samples/**'
+  - '**/fixtures/**'
+  - '**/scripts/**'
+  - '**/notebooks/**'
+  - '**/*.ipynb'
+  patterns:
+  - \b(DefaultAzureCredential)\s*\(
+  message: DefaultAzureCredential in production code

@@ -1,0 +1,15 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: retrieval-lab
+version: 1
+product: retrieval-lab
+defaultEnabled: false
+description: >-
+  Golden set dataset rules evaluated by Retrieval Lab.
+detects:
+  - golden set folder exists
+rules:
+  - FND-RET-002
+  - FND-RET-003
+  - FND-RET-004
+  - FND-RET-007

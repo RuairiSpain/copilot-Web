@@ -1,0 +1,66 @@
+id: FND-RET-004
+version: 1
+group: RET
+title: Duplicate queries or leakage into few-shot examples
+description: The golden set has duplicate queries, or golden queries appear in prompt few-shot examples.
+status: product-opinion
+phases:
+- m7
+inputs:
+- dataset
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Normalised query duplicates; golden queries found in prompt files.
+  confidence: likely
+recommendation: Deduplicate and remove golden queries from prompts.
+fix: retrieval-lab validate
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: retrieval-lab/src/retrieval_lab
+testability: Offline pytest fixtures in retrieval-lab/tests.
+tests:
+  positive:
+  - retrieval-lab/tests/test_validate.py::FND-RET-004 positive
+  negative:
+  - retrieval-lab/tests/test_validate.py::FND-RET-004 negative
+  skipped:
+  - no golden set folder
+notes: 'Foundry Kit PRD v1 ID: RET-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: retrieval-lab
+dataAccess: source
+packs:
+- retrieval-lab
+fixClass: none
+previewSubject: false

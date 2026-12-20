@@ -1,0 +1,80 @@
+id: FND-FIT-002
+version: 1
+group: FIT
+title: Hand-coded model switching
+description: Code picks a model with a conditional expression. A model router chooses per request and adapts as models change.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'A conditional (Python if/else expression, or ?: in C#, TypeScript, JavaScript and Java) chooses between two
+    model name literals.'
+  confidence: uncertain
+recommendation: Consider a model router deployment, or keep the rule in configuration.
+fix: model = settings.router_deployment
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-FIT-002; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-FIT-002/positive
+  negative:
+  - samples/lint/FND-FIT-002/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FIT-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-fit
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']\s+if\s+.+\s+else\s+[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']
+  - (?i)\?\s*[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']\s*:\s*[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']
+  message: model chosen in code between $1 and $2

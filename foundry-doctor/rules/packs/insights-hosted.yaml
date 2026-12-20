@@ -1,0 +1,17 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: insights-hosted
+version: 1
+product: insights
+defaultEnabled: false
+description: >-
+  Hosted agent sizing, idle timeout and session pooling from telemetry.
+detects:
+  - hosted agents
+rules:
+  - FND-COST-005
+  - FND-HOST-001
+  - FND-HOST-002
+  - FND-HOST-004
+  - FND-HOST-005
+  - FND-HOST-008

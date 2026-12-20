@@ -1,0 +1,79 @@
+id: FND-IDN-012
+version: 1
+group: IDN
+title: x-client headers expected to reach downstream tools
+description: Code sets x-client-* headers on agent calls expecting the toolbox to forward them to downstream tools. They are
+  not forwarded, so downstream authorisation that relies on them fails or is bypassed.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An x-client-* header literal in code.
+  confidence: uncertain
+recommendation: Pass user context through a supported mechanism (OAuth identity passthrough or a project connection).
+fix: '# user context passed through the toolbox OAuth flow'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IDN-012; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IDN-012/positive
+  negative:
+  - samples/lint/FND-IDN-012/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ID-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; copy
+  its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)[\"'](x-client-[a-z\-]+)[\"']
+  message: $1 header is not forwarded to downstream tools

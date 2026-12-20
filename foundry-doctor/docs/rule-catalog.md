@@ -2,21 +2,28 @@
 
 # Foundry Doctor rule catalogue
 
-108 rules. Generated from `rules/catalog/`.
+269 rules. Generated from `rules/catalog/`.
 
 ## Summary
 
 | Status | Rules |
 |---|---|
 | verified | 82 |
-| product-opinion | 26 |
+| product-opinion | 187 |
+
+| Product | Rules |
+|---|---|
+| doctor | 156 |
+| lint | 89 |
+| insights | 20 |
+| retrieval-lab | 4 |
 
 | Overlap decision | Rules |
 |---|---|
 | reuse | 1 |
 | wrap | 1 |
 | adapt | 38 |
-| native | 68 |
+| native | 229 |
 
 ## Phase 1 MVP set (38 rules)
 
@@ -63,170 +70,401 @@ Rules whose phases include 1, including those shared with a later phase. The PRD
 | FND-SEC-006 | Firewall rules reject private/open ranges | 1 | verified | native |
 | FND-SEC-014 | Secrets not emitted as Bicep outputs | 1 | verified | wrap |
 
+## AGT
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-AGT-001 | Downstream credential in agent code | lint | lint-agents | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-AGT-002 | Large toolbox without tool search | lint | lint-agents | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-AGT-003 | Toolbox tool without a description | lint | lint-agents | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-AGT-004 | Two unnamed tools of the same type in one toolbox | lint | lint-agents | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-AGT-005 | Version-specific toolbox endpoint without a reason | lint | lint-agents | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-AGT-006 | Invalid SKILL.md | lint | lint-agents | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-AGT-007 | Long SKILL.md without references | lint | lint-agents | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-AGT-008 | Skill default version promoted without evaluation | doctor | foundry-delivery-live | data-plane-metadata | m4 | product-opinion | native | info/warning/error | product opinion |
+| FND-AGT-009 | Prompt hygiene | lint | lint-agents | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-AGT-010 | Untrusted content inserted into prompts without delimiting | lint | lint-agents | source | m3 | product-opinion | native | warning/warning/error | product opinion |
+| FND-AGT-011 | MCP tools with approval disabled | lint | lint-agents | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-AGT-012 | External MCP server without a data-handling note | lint | lint-agents | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-AGT-013 | Connectors with broad scopes or shared service accounts | doctor | foundry-identity-live | data-plane-metadata | m4 | product-opinion | native | warning/warning/error | product opinion |
+| FND-AGT-014 | Harness-managed fields set on a Copilot-harness agent | lint | lint-agents | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-AGT-015 | Too many skill references on a harness agent | lint | lint-agents | source | m3 | product-opinion | native | info/info/info | product opinion |
+
+## APP
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-APP-001 | Browser or mobile code calls model endpoints directly | lint | lint-app | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-APP-002 | AI code reads data stores directly | lint | lint-app | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-APP-003 | Retry without exponential backoff and jitter | lint | lint-app | source | m3 | product-opinion | native | warning/warning/error | product opinion |
+| FND-APP-004 | No timeout on model, tool or search clients | lint | lint-app | source | m3 | product-opinion | native | warning/warning/error | product opinion |
+| FND-APP-005 | No streaming for chat responses | lint | lint-app | source | m3 | product-opinion | native | info/info/warning | product opinion |
+| FND-APP-006 | No output token limit | lint | lint-app | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-APP-007 | Unbounded conversation history | lint | lint-app | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-APP-008 | Tool output passed to the model without a size cap | lint | lint-app | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-APP-009 | az rest to the Foundry data plane without a resource audience | lint | lint-app | source | m3 | product-opinion | native | info/info/info | product opinion |
+
 ## CFG
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-CFG-001 | Valid YAML, duplicate-key detection and compatible azure.ai.* schema | 1 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-05) |
-| FND-CFG-002 | Unique service names by kind | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-04) |
-| FND-CFG-003 | All inter-service references resolve | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/author-azure-yaml>) (2026-10-04) |
-| FND-CFG-004 | Prompt model or hosted source/image is valid | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-05) |
-| FND-CFG-005 | No raw secrets in YAML/Bicep/environment blocks | 1 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-05) |
-| FND-CFG-006 | Every variable has an environment or infrastructure producer | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-04) |
-| FND-CFG-007 | Outbound endpoints use HTTPS and reject unsafe local/metadata targets | 1 | product-opinion | native | info/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/tools/model-context-protocol>) (2026-10-04) |
-| FND-CFG-008 | MCP tools use allow lists | later | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/tools/model-context-protocol>) (2026-10-04) |
-| FND-CFG-009 | Cron expressions are valid | later | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/use-routines>) (2026-10-04) |
-| FND-CFG-010 | Model versions pinned in stricter profiles | later | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/openai/how-to/working-with-models>) (2026-10-04) |
-| FND-CFG-011 | Preview/retired fields are version-aware | 1 | verified | native | warning/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-04) |
-| FND-CFG-012 | Azure region values are valid | 1 | product-opinion | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/subscriptions.json>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-CFG-001 | Valid YAML, duplicate-key detection and compatible azure.ai.* schema | doctor | foundry-core | source | 1 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-05) |
+| FND-CFG-002 | Unique service names by kind | doctor | foundry-core | source | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-04) |
+| FND-CFG-003 | All inter-service references resolve | doctor | foundry-core | source | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/author-azure-yaml>) (2026-10-04) |
+| FND-CFG-004 | Prompt model or hosted source/image is valid | doctor | foundry-core | source | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-05) |
+| FND-CFG-005 | No raw secrets in YAML/Bicep/environment blocks | doctor | foundry-core | source | 1 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-05) |
+| FND-CFG-006 | Every variable has an environment or infrastructure producer | doctor | foundry-core | source | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-04) |
+| FND-CFG-007 | Outbound endpoints use HTTPS and reject unsafe local/metadata targets | doctor | foundry-core | source | 1 | product-opinion | native | info/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/tools/model-context-protocol>) (2026-10-04) |
+| FND-CFG-008 | MCP tools use allow lists | doctor | foundry-core | source | later | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/tools/model-context-protocol>) (2026-10-04) |
+| FND-CFG-009 | Cron expressions are valid | doctor | foundry-core | source | later | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/use-routines>) (2026-10-04) |
+| FND-CFG-010 | Model versions pinned in stricter profiles | doctor | foundry-core | source | later | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/openai/how-to/working-with-models>) (2026-10-04) |
+| FND-CFG-011 | Preview/retired fields are version-aware | doctor | foundry-core | source | 1 | verified | native | warning/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference>) (2026-10-04) |
+| FND-CFG-012 | Azure region values are valid | doctor | foundry-core | control-plane | 1 | product-opinion | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/subscriptions.json>) (2026-10-04) |
 
 ## COST
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-COST-001 | Budget and alerts exist | 2 | product-opinion | native | info/info/warning | [link](<https://github.com/Azure/azure-rest-api-specs/tree/main/specification/consumption/resource-manager/Microsoft.Consumption/Consumption/stable/2023-11-01>) (2026-10-04) |
-| FND-COST-002 | Dev avoids production-sized fixed SKUs | 1 | product-opinion | native | warning/info/info | [link](<https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types>) (2026-10-18) |
-| FND-COST-003 | Gateway token limits exist | 8 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/api-management/llm-token-limit-policy>) (2026-10-04) |
-| FND-COST-004 | Informational monthly fixed-capacity estimate | 7 | product-opinion | native | info/info/info | [link](<https://learn.microsoft.com/azure/search/search-sku-tier>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-COST-001 | Budget and alerts exist | doctor | foundry-core | source | 2 | product-opinion | native | info/info/warning | [link](<https://github.com/Azure/azure-rest-api-specs/tree/main/specification/consumption/resource-manager/Microsoft.Consumption/Consumption/stable/2023-11-01>) (2026-10-04) |
+| FND-COST-002 | Dev avoids production-sized fixed SKUs | doctor | foundry-core | source | 1 | product-opinion | native | warning/info/info | [link](<https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types>) (2026-10-18) |
+| FND-COST-003 | Gateway token limits exist | doctor | foundry-core | control-plane | 8 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/api-management/llm-token-limit-policy>) (2026-10-04) |
+| FND-COST-004 | Informational monthly fixed-capacity estimate | doctor | foundry-core | source | 7 | product-opinion | native | info/info/info | [link](<https://learn.microsoft.com/azure/search/search-sku-tier>) (2026-10-04) |
+| FND-COST-005 | Hosted compute estimate | insights | insights-hosted | telemetry-aggregate | m6 | product-opinion | native | info/info/info | product opinion |
 
 ## DEP
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-DEP-001 | Signed into matching tenant/subscription | 2 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/subscriptions.json>) (2026-10-04) |
-| FND-DEP-002 | Required providers registered | 2 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/resources/stable/2025-04-01/resources.json>) (2026-10-04) |
-| FND-DEP-003 | Deployer can create resources and role assignments | 2 | verified | adapt | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/authorization-RoleDefinitionsCalls.json>) (2026-10-04) |
-| FND-DEP-004 | Model/version/SKU offered in target region | 2 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
-| FND-DEP-005 | Quota covers requested capacity | 2 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/openai/how-to/quota>) (2026-10-04) |
-| FND-DEP-006 | No blocking soft-deleted resource/name | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/ai-services/recover-purge-resources>) (2026-10-04) |
-| FND-DEP-007 | Globally unique names available | 2 | verified | adapt | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
-| FND-DEP-008 | What-if has no unexpected delete | 2 | verified | native | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/deployments/stable/2026-06-01/deployments.json>) (2026-10-04) |
-| FND-DEP-009 | Likely policy denials identified | 2 | verified | adapt | warning/warning/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/policyinsights/resource-manager/Microsoft.PolicyInsights/PolicyInsights/stable/2024-10-01/openapi.json>) (2026-10-04) |
-| FND-DEP-010 | Locks do not block change | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/azure-resource-manager/management/lock-resources>) (2026-10-04) |
-| FND-DEP-011 | Subnet delegation/capacity/use is compatible | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
-| FND-DEP-012 | Target region supports selected setup | 2 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/limits-quotas-regions>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-DEP-001 | Signed into matching tenant/subscription | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/subscriptions.json>) (2026-10-04) |
+| FND-DEP-002 | Required providers registered | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/resources/stable/2025-04-01/resources.json>) (2026-10-04) |
+| FND-DEP-003 | Deployer can create resources and role assignments | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | adapt | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/authorization-RoleDefinitionsCalls.json>) (2026-10-04) |
+| FND-DEP-004 | Model/version/SKU offered in target region | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
+| FND-DEP-005 | Quota covers requested capacity | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/openai/how-to/quota>) (2026-10-04) |
+| FND-DEP-006 | No blocking soft-deleted resource/name | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/ai-services/recover-purge-resources>) (2026-10-04) |
+| FND-DEP-007 | Globally unique names available | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | adapt | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
+| FND-DEP-008 | What-if has no unexpected delete | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/deployments/stable/2026-06-01/deployments.json>) (2026-10-04) |
+| FND-DEP-009 | Likely policy denials identified | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | adapt | warning/warning/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/policyinsights/resource-manager/Microsoft.PolicyInsights/PolicyInsights/stable/2024-10-01/openapi.json>) (2026-10-04) |
+| FND-DEP-010 | Locks do not block change | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/azure-resource-manager/management/lock-resources>) (2026-10-04) |
+| FND-DEP-011 | Subnet delegation/capacity/use is compatible | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
+| FND-DEP-012 | Target region supports selected setup | doctor | foundry-core, foundry-preflight | control-plane | 2 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/limits-quotas-regions>) (2026-10-04) |
 
 ## ENV
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-ENV-001 | Environments do not unintentionally share resource groups | 1 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
-| FND-ENV-002 | Environment-bound names/IDs/rules were not copied unchanged | 1 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
-| FND-ENV-003 | Prod does not reference non-prod resource IDs | 1 | product-opinion | native | info/warning/error | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
-| FND-ENV-004 | Informational difference summary | 1 | product-opinion | native | info/info/info | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-ENV-001 | Environments do not unintentionally share resource groups | doctor | foundry-core | source | 1 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
+| FND-ENV-002 | Environment-bound names/IDs/rules were not copied unchanged | doctor | foundry-core | source | 1 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
+| FND-ENV-003 | Prod does not reference non-prod resource IDs | doctor | foundry-core | source | 1 | product-opinion | native | info/warning/error | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
+| FND-ENV-004 | Informational difference summary | doctor | foundry-core | source | 1 | product-opinion | native | info/info/info | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/environments-overview>) (2026-10-05) |
+
+## EVL
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-EVL-001 | Evaluation dataset quality | lint | lint-pipeline | source | m3 | product-opinion | native | info/warning/error | product opinion |
+
+## FIT
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-FIT-001 | Classification or scoring prompt sent to a large chat model | lint | lint-fit | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-FIT-002 | Hand-coded model switching | lint | lint-fit | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-FIT-003 | model auto used in production code | lint | lint-fit | source | m3 | product-opinion | native | warning/warning/warning | product opinion |
+| FND-FIT-004 | Model router without a model subset | lint | lint-fit | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-FIT-005 | Dynamic values at the start of the system prompt | lint | lint-fit | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-FIT-006 | No prompt cache key on cached calls | lint | lint-fit | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-FIT-007 | Repeated identical prompts without a semantic cache | insights | insights-core | telemetry-aggregate | m6 | product-opinion | native | info/info/warning | product opinion |
+| FND-FIT-008 | Model output is the sole basis of a decision about a person | lint | lint-fit | source | m3 | product-opinion | native | error/error/error | product opinion |
 
 ## GW
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-GW-001 | JWT validates issuer, audience and tenant | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/validate-jwt-policy>) (2026-10-04) |
-| FND-GW-002 | Verified token-limit/metric policies are present | 8 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/api-management/llm-token-limit-policy>) (2026-10-04) |
-| FND-GW-003 | Routes resolve to existing backends | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/set-backend-service-policy>) (2026-10-04) |
-| FND-GW-004 | Route paths unique | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/import-and-publish>) (2026-10-04) |
-| FND-GW-005 | Gateway calls Foundry using managed identity | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/api-management-authenticate-authorize-ai-apis>) (2026-10-04) |
-| FND-GW-006 | Telemetry sink exists for token tracking | 8 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-GW-001 | JWT validates issuer, audience and tenant | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/validate-jwt-policy>) (2026-10-04) |
+| FND-GW-002 | Verified token-limit/metric policies are present | doctor | foundry-core, foundry-gateway | control-plane | 8 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/api-management/llm-token-limit-policy>) (2026-10-04) |
+| FND-GW-003 | Routes resolve to existing backends | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/set-backend-service-policy>) (2026-10-04) |
+| FND-GW-004 | Route paths unique | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/import-and-publish>) (2026-10-04) |
+| FND-GW-005 | Gateway calls Foundry using managed identity | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/api-management-authenticate-authorize-ai-apis>) (2026-10-04) |
+| FND-GW-006 | Telemetry sink exists for token tracking | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy>) (2026-10-04) |
+| FND-GW-007 | Token metric policy with too many or high-cardinality dimensions | doctor | foundry-gateway | source | m4 | product-opinion | native | warning/error/error | product opinion |
+| FND-GW-008 | Email or UPN used as a metric dimension | doctor | foundry-gateway | source | m4 | product-opinion | native | error/error/error | product opinion |
+| FND-GW-009 | Chargeback on streamed calls without an estimate note | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-GW-010 | Old AI Gateway resource type nearing end of support | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-GW-011 | Semantic cache without a vector-capable Redis | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
+
+## HOST
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-HOST-001 | Idle timeout far above user return gap | insights | insights-hosted | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-HOST-002 | Idle timeout below user return gap | insights | insights-hosted | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-HOST-003 | Batch caller never stops sessions | lint | lint-isolation | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-HOST-004 | Memory allocation far above peak use | insights | insights-hosted | telemetry-aggregate | m6 | product-opinion | native | info/info/info | product opinion |
+| FND-HOST-005 | CPU use low for 7 days | insights | insights-hosted | telemetry-aggregate | m6 | product-opinion | native | info/info/info | product opinion |
+| FND-HOST-006 | New session per call in a loop | lint | lint-isolation | source | m3 | product-opinion | native | warning/warning/error | product opinion |
+| FND-HOST-007 | session_quota_exceeded handled without backoff | lint | lint-isolation | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-HOST-008 | One session per user and no pool | insights | insights-hosted | telemetry-aggregate | m6 | product-opinion | native | info/warning/error | product opinion |
+| FND-HOST-009 | Multi-user app without a session owner (BFF) | lint | lint-isolation | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-HOST-010 | Python image without PYTHONNOUSERSITE | lint | lint-isolation | source | m3 | product-opinion | native | warning/warning/warning | product opinion |
+| FND-HOST-011 | Prod endpoint routed to latest | doctor | foundry-delivery-live | data-plane-metadata | m4 | product-opinion | native | info/warning/error | product opinion |
+| FND-HOST-012 | No session-pinned rollout plan | lint | lint-isolation | source | m3 | product-opinion | native | info/warning/warning | product opinion |
 
 ## IDN
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-IDN-001 | Managed identities used for Foundry and workloads | 1 | verified | adapt | warning/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/standard-agent-setup>) (2026-10-04) |
-| FND-IDN-002 | Project identity has required data roles | 1/2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/standard-agent-setup>) (2026-10-04) |
-| FND-IDN-003 | Role assignments use object IDs and principalType | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/role-based-access-control/role-assignments-template>) (2026-10-04) |
-| FND-IDN-004 | No broad Owner/Contributor for application identities | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/role-based-access-control/role-assignments-steps>) (2026-10-04) |
-| FND-IDN-005 | Standing human admin access reviewed | 2/4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/role-based-access-control/best-practices>) (2026-10-04) |
-| FND-IDN-006 | Federated credentials use HTTPS issuer and specific subject | 1 | verified | adapt | warning/error/error | [link](<https://openid.net/specs/openid-connect-discovery-1_0.html#IssuerDiscovery>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-IDN-001 | Managed identities used for Foundry and workloads | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/standard-agent-setup>) (2026-10-04) |
+| FND-IDN-002 | Project identity has required data roles | doctor | foundry-core | control-plane | 1/2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/standard-agent-setup>) (2026-10-04) |
+| FND-IDN-003 | Role assignments use object IDs and principalType | doctor | foundry-core | source | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/role-based-access-control/role-assignments-template>) (2026-10-04) |
+| FND-IDN-004 | No broad Owner/Contributor for application identities | doctor | foundry-core | control-plane | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/role-based-access-control/role-assignments-steps>) (2026-10-04) |
+| FND-IDN-005 | Standing human admin access reviewed | doctor | foundry-core | control-plane | 2/4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/role-based-access-control/best-practices>) (2026-10-04) |
+| FND-IDN-006 | Federated credentials use HTTPS issuer and specific subject | doctor | foundry-core | source | 1 | verified | adapt | warning/error/error | [link](<https://openid.net/specs/openid-connect-discovery-1_0.html#IssuerDiscovery>) (2026-10-04) |
+| FND-IDN-007 | DefaultAzureCredential in production code | lint | lint-security | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-IDN-008 | Old role display name in docs or scripts | lint | lint-security | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-IDN-009 | User-scoped data called with the app identity | lint | lint-security | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-IDN-010 | x-ms-user-identity header sent | lint | lint-security | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-IDN-011 | OpenAPI tool configured for OAuth identity passthrough | doctor | foundry-identity-live | data-plane-metadata | m4 | product-opinion | native | warning/error/error | product opinion |
+| FND-IDN-012 | x-client headers expected to reach downstream tools | lint | lint-security | source | m3 | product-opinion | native | warning/warning/warning | product opinion |
+| FND-IDN-013 | Toolbox user-token flow without project role for end users | doctor | foundry-identity-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IDN-014 | Required data roles missing | doctor | foundry-identity-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
 
 ## IQ
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-IQ-001 | Filter fields/claims reference filterable fields | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-search-index>) (2026-10-04) |
-| FND-IQ-002 | Required key/content/title/vector/semantic fields | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-index>) (2026-10-04) |
-| FND-IQ-003 | Vector field type, dimensions and profile | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/vector-search-how-to-create-index>) (2026-10-04) |
-| FND-IQ-004 | Vector dimensions match embedding deployment metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/vector-search-how-to-create-index>) (2026-10-04) |
-| FND-IQ-005 | Retrieval mode supported by index and service tier | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-set-retrieval-reasoning-effort>) (2026-10-04) |
-| FND-IQ-006 | Chunk overlap and hybrid weights valid | 8 | verified | native | warning/warning/warning | [link](<https://learn.microsoft.com/azure/search/cognitive-search-skill-textsplit>) (2026-10-04) |
-| FND-IQ-007 | Knowledge source type/API and planning model supported | 8 | verified | native | warning/warning/warning | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-knowledge-base>) (2026-10-04) |
-| FND-IQ-008 | Source connection uses managed identity | 8 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/search/search-how-to-managed-identities>) (2026-10-04) |
-| FND-IQ-009 | Document-level access control configured when required | 8 | product-opinion | native | warning/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-retrieve>) (2026-10-04) |
-| FND-IQ-010 | ADLS Gen2 hierarchical namespace enabled | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/search-how-to-index-azure-data-lake-storage>) (2026-10-04) |
-| FND-IQ-011 | Refresh schedule valid and supportable | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/search-howto-schedule-indexers>) (2026-10-04) |
-| FND-IQ-012 | Semantic ranking enabled when used | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/search/semantic-how-to-enable-disable>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-IQ-001 | Filter fields/claims reference filterable fields | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-search-index>) (2026-10-04) |
+| FND-IQ-002 | Required key/content/title/vector/semantic fields | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-index>) (2026-10-04) |
+| FND-IQ-003 | Vector field type, dimensions and profile | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/vector-search-how-to-create-index>) (2026-10-04) |
+| FND-IQ-004 | Vector dimensions match embedding deployment metadata | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/vector-search-how-to-create-index>) (2026-10-04) |
+| FND-IQ-005 | Retrieval mode supported by index and service tier | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-set-retrieval-reasoning-effort>) (2026-10-04) |
+| FND-IQ-006 | Chunk overlap and hybrid weights valid | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | warning/warning/warning | [link](<https://learn.microsoft.com/azure/search/cognitive-search-skill-textsplit>) (2026-10-04) |
+| FND-IQ-007 | Knowledge source type/API and planning model supported | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | warning/warning/warning | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-knowledge-base>) (2026-10-04) |
+| FND-IQ-008 | Source connection uses managed identity | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/search/search-how-to-managed-identities>) (2026-10-04) |
+| FND-IQ-009 | Document-level access control configured when required | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | product-opinion | native | warning/error/error | [link](<https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-retrieve>) (2026-10-04) |
+| FND-IQ-010 | ADLS Gen2 hierarchical namespace enabled | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/search-how-to-index-azure-data-lake-storage>) (2026-10-04) |
+| FND-IQ-011 | Refresh schedule valid and supportable | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/search/search-howto-schedule-indexers>) (2026-10-04) |
+| FND-IQ-012 | Semantic ranking enabled when used | doctor | foundry-core, foundry-iq | data-plane-metadata | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/search/semantic-how-to-enable-disable>) (2026-10-04) |
+| FND-IQ-013 | Vector field without quantization | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-014 | Binary quantization on small vectors | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-015 | text-embedding-3 without dimension truncation | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-016 | Vectors with stored false updated by merge | lint | lint-retrieval | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-IQ-017 | Vector fields retrievable but never returned | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-018 | float32 vectors where half precision would do | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-019 | Vector-only queries without semantic ranking | lint | lint-retrieval | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-IQ-020 | HNSW parameters at defaults with high search latency | insights | insights-core | telemetry-aggregate | m6 | product-opinion | native | info/info/warning | product opinion |
+| FND-IQ-021 | Indexer without a schedule or slower than policy | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-022 | Several indexes queried separately | lint | lint-retrieval | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-023 | Knowledge base reasoning effort not set | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-024 | Knowledge sources without descriptions | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-025 | Remote knowledge source where citations are required | lint | lint-retrieval | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-026 | Custom chunking or embedding code | lint | lint-retrieval | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-IQ-027 | Custom Web API skill without auth, timeout or batch settings | doctor | foundry-iq | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+
+## ISO
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-ISO-001 | End users can manage every session | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | warning/error/error | product opinion |
+| FND-ISO-002 | Session ID taken from client input | lint | lint-isolation | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-ISO-003 | Code loaded from upload-writable paths | lint | lint-isolation | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-ISO-004 | Shared session writes without a per-user partition | lint | lint-isolation | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-ISO-005 | Session reused without cleaning per-job files | lint | lint-isolation | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-ISO-006 | Session file download without an ownership check | lint | lint-isolation | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-ISO-007 | Session ID format not accepted | lint | lint-isolation | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-ISO-008 | Invocations call without agent_session_id | lint | lint-isolation | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-ISO-009 | Isolation-key headers on container protocol 2.0.0 | lint | lint-isolation | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-ISO-010 | Hosted agent on container protocol 1.0.0 | doctor | foundry-isolation-live | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-ISO-011 | Upload without size or content-type check | lint | lint-isolation | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-ISO-012 | Delegated identity not repeated on session and file calls | lint | lint-isolation | source | m3 | product-opinion | native | info/info/info | product opinion |
+
+## LCM
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-LCM-001 | Model name hard-coded in application code | lint | lint-lifecycle | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-LCM-002 | Pinned deployment without an upgrade runbook | doctor | foundry-lifecycle | source | m4 | product-opinion | native | info/warning/error | product opinion |
+| FND-LCM-003 | Provisioned deployment without a replacement plan | doctor | foundry-lifecycle | source | m4 | product-opinion | native | info/warning/error | product opinion |
+| FND-LCM-004 | Preview model version in production | doctor | foundry-lifecycle | source | m4 | product-opinion | native | warning/error/error | product opinion |
+| FND-LCM-005 | No regression evaluation set for deployed models | lint | lint-lifecycle | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-LCM-006 | Fine-tuned model without a tracked retirement date | lint | lint-lifecycle | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-LCM-007 | Deployed model version retiring soon | doctor | foundry-lifecycle | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-LCM-008 | Deployment on a Legacy or Deprecated model | doctor | foundry-lifecycle | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-LCM-009 | Replacement model available but not evaluated | doctor | foundry-lifecycle | data-plane-metadata | m4 | product-opinion | native | info/info/info | product opinion |
+
+## MEM
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-MEM-001 | Memory scope not per user | lint | lint-memory | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-MEM-002 | Low-level memory call with a static scope | lint | lint-memory | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-MEM-003 | Profile extraction without sensitive-data exclusions | lint | lint-memory | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-MEM-004 | Memory store without retention | lint | lint-memory | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-MEM-005 | No forget-me path for memory | lint | lint-memory | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-MEM-006 | Memory store identity lacks the OpenAI user role | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-MEM-007 | Memory (preview) used | lint | lint-memory | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-MEM-008 | Memory user ID from untrusted input | lint | lint-memory | source | m3 | product-opinion | native | warning/error/error | product opinion |
 
 ## NET
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-NET-001 | Foundry public access/private endpoint posture | 1 | verified | adapt | info/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/networking-options>) (2026-10-04) |
-| FND-NET-002 | Dependent services public access/default-deny/private endpoints | 1 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
-| FND-NET-003 | Private endpoint DNS zone groups and VNet links | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/private-link/private-endpoint-dns>) (2026-10-04) |
-| FND-NET-004 | Agent subnet delegation and sizing | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
-| FND-NET-005 | Private-mode VNet/region consistency | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
-| FND-NET-006 | Private address space and overlap | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
-| FND-NET-007 | Restricted mode has allowed IP range | 1 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/how-to/configure-private-link>) (2026-10-04) |
-| FND-NET-008 | Search SKU supports private endpoints | 1 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/search/service-create-private-endpoint>) (2026-10-04) |
-| FND-NET-009 | APIM SKU supports required private backend connectivity | 8 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/virtual-network-concepts>) (2026-10-04) |
-| FND-NET-010 | Azure Monitor private-link choice is explicit | 4 | product-opinion | adapt | info/warning/warning | [link](<https://learn.microsoft.com/azure/azure-monitor/fundamentals/private-link-design>) (2026-10-04) |
-| FND-NET-011 | NSG/DDoS recommendations | 4 | verified | adapt | info/warning/warning | [link](<https://azure.github.io/PSRule.Rules.Azure/en/rules/Azure.VNET.UseNSGs/>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-NET-001 | Foundry public access/private endpoint posture | doctor | foundry-core | control-plane | 1 | verified | adapt | info/warning/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/networking-options>) (2026-10-04) |
+| FND-NET-002 | Dependent services public access/default-deny/private endpoints | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
+| FND-NET-003 | Private endpoint DNS zone groups and VNet links | doctor | foundry-core | control-plane | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/private-link/private-endpoint-dns>) (2026-10-04) |
+| FND-NET-004 | Agent subnet delegation and sizing | doctor | foundry-core | control-plane | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
+| FND-NET-005 | Private-mode VNet/region consistency | doctor | foundry-core | control-plane | 1 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
+| FND-NET-006 | Private address space and overlap | doctor | foundry-core | control-plane | 2 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
+| FND-NET-007 | Restricted mode has allowed IP range | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/how-to/configure-private-link>) (2026-10-04) |
+| FND-NET-008 | Search SKU supports private endpoints | doctor | foundry-core | control-plane | 1 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/search/service-create-private-endpoint>) (2026-10-04) |
+| FND-NET-009 | APIM SKU supports required private backend connectivity | doctor | foundry-core | control-plane | 8 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/virtual-network-concepts>) (2026-10-04) |
+| FND-NET-010 | Azure Monitor private-link choice is explicit | doctor | foundry-core | control-plane | 4 | product-opinion | adapt | info/warning/warning | [link](<https://learn.microsoft.com/azure/azure-monitor/fundamentals/private-link-design>) (2026-10-04) |
+| FND-NET-011 | NSG/DDoS recommendations | doctor | foundry-core | control-plane | 4 | verified | adapt | info/warning/warning | [link](<https://azure.github.io/PSRule.Rules.Azure/en/rules/Azure.VNET.UseNSGs/>) (2026-10-04) |
+| FND-NET-012 | Search private inbound but public egress from skills | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-013 | Too many public AI endpoints | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-014 | Private inbound with public egress | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-015 | Hosted agent without an egress policy | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-016 | Egress policy in audit mode in prod | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-017 | Egress default allow or wildcard rules | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-018 | Egress transform rules (preview) | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-019 | Managed VNet outbound mode change | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-NET-020 | TLS inspection CA on telemetry export | lint | lint-observability | source | m3 | product-opinion | native | warning/warning/error | product opinion |
+| FND-NET-021 | BYO-AKS egress allowed in only one layer | doctor | foundry-isolation-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
 
 ## OPS
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-OPS-001 | Diagnostic settings to Log Analytics | 4 | verified | adapt | info/warning/error | [link](<https://learn.microsoft.com/azure/azure-monitor/reference/supported-logs/microsoft-cognitiveservices-accounts-logs>) (2026-10-04) |
-| FND-OPS-002 | Application Insights connected | 4 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup>) (2026-10-04) |
-| FND-OPS-003 | Baseline alerts exist | 4 | product-opinion | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/stay-informed-service-health>) (2026-10-04) |
-| FND-OPS-004 | Required tags exist | 1 | product-opinion | adapt | info/warning/warning | [link](<https://learn.microsoft.com/azure/azure-resource-manager/management/tag-resources>) (2026-10-04) |
-| FND-OPS-005 | Resource-name provider constraints | 1 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/azure-resource-manager/management/resource-name-rules>) (2026-10-04) |
-| FND-OPS-006 | Log retention meets policy | 4 | product-opinion | adapt | info/warning/error | [link](<https://learn.microsoft.com/azure/azure-monitor/logs/data-retention-configure>) (2026-10-04) |
-| FND-OPS-007 | CI/CD pipeline exists | 1 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/configure-devops-pipeline>) (2026-10-05) |
-| FND-OPS-008 | Evaluations run before promotion | 4 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/set-up-ci-cd-cli>) (2026-10-04) |
-| FND-OPS-009 | Data-residency regions and deployment SKU | 1/2 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types>) (2026-10-04) |
-| FND-OPS-010 | Model allow/deny lists remain consistent | 1/8 | product-opinion | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/how-to/model-deployment-policy>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-OPS-001 | Diagnostic settings to Log Analytics | doctor | foundry-core | control-plane | 4 | verified | adapt | info/warning/error | [link](<https://learn.microsoft.com/azure/azure-monitor/reference/supported-logs/microsoft-cognitiveservices-accounts-logs>) (2026-10-04) |
+| FND-OPS-002 | Application Insights connected | doctor | foundry-core | control-plane | 4 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup>) (2026-10-04) |
+| FND-OPS-003 | Baseline alerts exist | doctor | foundry-core | control-plane | 4 | product-opinion | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/stay-informed-service-health>) (2026-10-04) |
+| FND-OPS-004 | Required tags exist | doctor | foundry-core | source | 1 | product-opinion | adapt | info/warning/warning | [link](<https://learn.microsoft.com/azure/azure-resource-manager/management/tag-resources>) (2026-10-04) |
+| FND-OPS-005 | Resource-name provider constraints | doctor | foundry-core | source | 1 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/azure-resource-manager/management/resource-name-rules>) (2026-10-04) |
+| FND-OPS-006 | Log retention meets policy | doctor | foundry-core | control-plane | 4 | product-opinion | adapt | info/warning/error | [link](<https://learn.microsoft.com/azure/azure-monitor/logs/data-retention-configure>) (2026-10-04) |
+| FND-OPS-007 | CI/CD pipeline exists | doctor | foundry-core | source | 1 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/developer/azure-developer-cli/configure-devops-pipeline>) (2026-10-05) |
+| FND-OPS-008 | Evaluations run before promotion | doctor | foundry-core | source | 4 | product-opinion | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/set-up-ci-cd-cli>) (2026-10-04) |
+| FND-OPS-009 | Data-residency regions and deployment SKU | doctor | foundry-core | control-plane | 1/2 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types>) (2026-10-04) |
+| FND-OPS-010 | Model allow/deny lists remain consistent | doctor | foundry-core | control-plane | 1/8 | product-opinion | adapt | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/how-to/model-deployment-policy>) (2026-10-04) |
+| FND-OPS-011 | Message content capture enabled | lint | lint-observability | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-OPS-012 | No continuous or scheduled evaluation | doctor | foundry-delivery-live | data-plane-metadata | m4 | product-opinion | native | info/warning/error | product opinion |
+| FND-OPS-013 | No scheduled red teaming | doctor | foundry-delivery-live | data-plane-metadata | m4 | product-opinion | native | info/warning/warning | product opinion |
+| FND-OPS-014 | No OpenTelemetry tracing | lint | lint-observability | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-OPS-015 | No custom dimensions on telemetry | lint | lint-observability | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-OPS-016 | Custom metrics without dimensions while gateway metrics are used | doctor | foundry-delivery-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-OPS-017 | Protected log tables without a reader role for dashboards | doctor | foundry-delivery-live | control-plane | m4 | product-opinion | native | info/warning/warning | product opinion |
+
+## ORP
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-ORP-001 | Deployment with no traffic | insights | insights-hygiene | telemetry-aggregate | m6 | product-opinion | native | info/info/warning | product opinion |
+| FND-ORP-002 | Unused AI resources | insights | insights-hygiene | telemetry-aggregate | m6 | product-opinion | native | info/info/warning | product opinion |
+| FND-ORP-003 | Stopped sessions near deletion | insights | insights-hygiene | telemetry-aggregate | m6 | product-opinion | native | info/info/warning | product opinion |
+| FND-ORP-004 | Old ephemeral environments | insights | insights-hygiene | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+
+## PIPE
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-PIPE-001 | No infrastructure as code | lint | lint-pipeline | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-PIPE-002 | Production deploy job without an approval gate | lint | lint-pipeline | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-PIPE-003 | Pipeline uses stored secrets instead of OIDC | lint | lint-pipeline | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-PIPE-004 | Foundry Doctor not run in the pipeline | lint | lint-pipeline | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-PIPE-005 | No teardown of ephemeral environments | lint | lint-pipeline | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-PIPE-006 | No rollback path for agent versions | doctor | foundry-delivery-live | data-plane-metadata | m4 | product-opinion | native | info/warning/error | product opinion |
+| FND-PIPE-007 | No load test | lint | lint-pipeline | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-PIPE-008 | One-way network settings without an approval label gate | lint | lint-pipeline | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-PIPE-009 | Prod agent version created outside the pipeline | doctor | foundry-delivery-live | data-plane-metadata | m4 | product-opinion | native | info/warning/error | product opinion |
+
+## PRV
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-PRV-001 | Preview api-version on a Foundry project endpoint call | lint | lint-preview | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-PRV-002 | Foundry-Features header requests a preview feature | lint | lint-preview | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-PRV-003 | Preview API version literal | lint | lint-preview | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-PRV-004 | Foundry-Features header set from a variable | lint | lint-preview | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-PRV-005 | Pre-release Foundry SDK dependency | lint | lint-preview | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-PRV-006 | Preview features allowed on a test or prod project | doctor | foundry-delivery-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-PRV-007 | Preview evaluation GitHub Action in the pipeline | lint | lint-preview | source | m3 | product-opinion | native | info/info/info | product opinion |
+
+## PUB
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-PUB-001 | Network-isolated project published without private publishing | doctor | foundry-identity-live | control-plane | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-PUB-002 | Agent endpoint auth patch drops a protocol | lint | lint-publish | source | m3 | product-opinion | native | info/info/info | product opinion |
+| FND-PUB-003 | Teams agent without a session pool | lint | lint-publish | source | m3 | product-opinion | native | info/warning/warning | product opinion |
 
 ## REL
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-REL-001 | Search replica/SLA posture | 4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/search/search-limits-quotas-capacity>) (2026-10-04) |
-| FND-REL-002 | Storage redundancy posture | 4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
-| FND-REL-003 | Cosmos zone redundancy and continuous backup | 4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
-| FND-REL-004 | Delete locks on stateful services | 4 | verified | native | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
-| FND-REL-005 | Search sizing within platform limits | 1 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json>) (2026-10-04) |
-| FND-REL-006 | Gateway retry/circuit breaker | 8 | verified | native | info/info/warning | [link](<https://learn.microsoft.com/azure/api-management/backends>) (2026-10-04) |
-| FND-REL-007 | Multi-region/DR plan question | 4 | product-opinion | native | info/info/info | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
-| FND-REL-008 | Provisioned throughput spillover recommendation | 4 | verified | native | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/openai/how-to/spillover-traffic-management>) (2026-10-04) |
-| FND-REL-009 | APIM availability tier recommendation | 4/8 | product-opinion | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/api-management/api-management-features>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-REL-001 | Search replica/SLA posture | doctor | foundry-core | control-plane | 4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/search/search-limits-quotas-capacity>) (2026-10-04) |
+| FND-REL-002 | Storage redundancy posture | doctor | foundry-core | control-plane | 4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
+| FND-REL-003 | Cosmos zone redundancy and continuous backup | doctor | foundry-core | control-plane | 4 | verified | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
+| FND-REL-004 | Delete locks on stateful services | doctor | foundry-core | control-plane | 4 | verified | native | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
+| FND-REL-005 | Search sizing within platform limits | doctor | foundry-core | control-plane | 1 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json>) (2026-10-04) |
+| FND-REL-006 | Gateway retry/circuit breaker | doctor | foundry-core | control-plane | 8 | verified | native | info/info/warning | [link](<https://learn.microsoft.com/azure/api-management/backends>) (2026-10-04) |
+| FND-REL-007 | Multi-region/DR plan question | doctor | foundry-core | source | 4 | product-opinion | native | info/info/info | [link](<https://learn.microsoft.com/azure/foundry/how-to/high-availability-resiliency>) (2026-10-04) |
+| FND-REL-008 | Provisioned throughput spillover recommendation | doctor | foundry-core | control-plane | 4 | verified | native | info/info/warning | [link](<https://learn.microsoft.com/azure/foundry/openai/how-to/spillover-traffic-management>) (2026-10-04) |
+| FND-REL-009 | APIM availability tier recommendation | doctor | foundry-core | control-plane | 4/8 | product-opinion | adapt | info/info/warning | [link](<https://learn.microsoft.com/azure/api-management/api-management-features>) (2026-10-04) |
+
+## RET
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-RET-001 | RAG application without a golden set | lint | lint-retrieval | source | m3 | product-opinion | native | info/warning/error | product opinion |
+| FND-RET-002 | Golden set schema invalid | retrieval-lab | retrieval-lab | source | m7 | product-opinion | native | error/error/error | product opinion |
+| FND-RET-003 | Golden set too small | retrieval-lab | retrieval-lab | source | m7 | product-opinion | native | info/warning/warning | product opinion |
+| FND-RET-004 | Duplicate queries or leakage into few-shot examples | retrieval-lab | retrieval-lab | source | m7 | product-opinion | native | warning/warning/error | product opinion |
+| FND-RET-005 | Golden set without thresholds | lint | lint-retrieval | source | m3 | product-opinion | native | info/warning/warning | product opinion |
+| FND-RET-006 | Retrieval Lab result below thresholds | doctor | foundry-iq | source | m4 | product-opinion | native | warning/error/error | product opinion |
+| FND-RET-007 | Golden labels reference missing documents | retrieval-lab | retrieval-lab | data-plane-metadata | m7 | product-opinion | native | warning/warning/error | product opinion |
 
 ## RUN
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-RUN-001 | Effective project identity access | 2/3 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/standard-agent-setup>) (2026-10-04) |
-| FND-RUN-002 | Private DNS resolves from an appropriate vantage point | 3 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
-| FND-RUN-003 | Capability host and project connections healthy | 3 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-17) |
-| FND-RUN-004 | Model deployment state and throttling signal | 3 | verified | native | warning/warning/error | [link](<https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-cognitiveservices-accounts-metrics>) (2026-10-18) |
-| FND-RUN-005 | Agent tools/connections respond | 3 | product-opinion | adapt | info/warning/warning | [link](<https://github.com/Azure/azure-dev/blob/main/cli/azd/extensions/azure.ai.agents/internal/project/service_target_agent.go>) (2026-10-18) |
-| FND-RUN-006 | Search index/documents/vector/indexer health | 3 | verified | native | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json>) (2026-10-17) |
-| FND-RUN-007 | Diagnostic logs are arriving | 3 | verified | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging>) (2026-10-04) |
-| FND-RUN-008 | Deployed properties versus compiled template drift | 3 | product-opinion | adapt | info/info/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-19) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-RUN-001 | Effective project identity access | doctor | foundry-core, foundry-runtime | control-plane | 2/3 | verified | adapt | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/concepts/standard-agent-setup>) (2026-10-04) |
+| FND-RUN-002 | Private DNS resolves from an appropriate vantage point | doctor | foundry-core, foundry-runtime | control-plane | 3 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks>) (2026-10-04) |
+| FND-RUN-003 | Capability host and project connections healthy | doctor | foundry-core, foundry-runtime | control-plane | 3 | verified | native | error/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-17) |
+| FND-RUN-004 | Model deployment state and throttling signal | doctor | foundry-core, foundry-runtime | control-plane | 3 | verified | native | warning/warning/error | [link](<https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-cognitiveservices-accounts-metrics>) (2026-10-18) |
+| FND-RUN-005 | Agent tools/connections respond | doctor | foundry-core, foundry-runtime | data-plane-metadata | 3 | product-opinion | adapt | info/warning/warning | [link](<https://github.com/Azure/azure-dev/blob/main/cli/azd/extensions/azure.ai.agents/internal/project/service_target_agent.go>) (2026-10-18) |
+| FND-RUN-006 | Search index/documents/vector/indexer health | doctor | foundry-core, foundry-runtime | data-plane-metadata | 3 | verified | native | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json>) (2026-10-17) |
+| FND-RUN-007 | Diagnostic logs are arriving | doctor | foundry-core, foundry-runtime | data-plane-metadata | 3 | verified | native | info/warning/warning | [link](<https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging>) (2026-10-04) |
+| FND-RUN-008 | Deployed properties versus compiled template drift | doctor | foundry-core, foundry-runtime | control-plane | 3 | product-opinion | adapt | info/info/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-19) |
 
 ## SEC
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-SEC-001 | Foundry local authentication disabled | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
-| FND-SEC-002 | AI Search key authentication disabled or RBAC-only | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json>) (2026-10-04) |
-| FND-SEC-003 | Cosmos DB local authentication disabled | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cosmos-db/resource-manager/Microsoft.DocumentDB/DocumentDB/stable/2026-03-15/openapi.json>) (2026-10-04) |
-| FND-SEC-004 | Storage shared key/anonymous access disabled; HTTPS/TLS required | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/storage/resource-manager/Microsoft.Storage/stable/2026-06-01/openapi.json>) (2026-10-04) |
-| FND-SEC-005 | Key Vault soft delete, purge protection and RBAC | later | verified | reuse | info/warning/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/keyvault/resource-manager/Microsoft.KeyVault/KeyVault/stable/2026-05-15/openapi.json>) (2026-10-04) |
-| FND-SEC-006 | Firewall rules reject private/open ranges | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/storage/common/storage-network-security-limitations>) (2026-10-04) |
-| FND-SEC-007 | RAI/content filter bound to chat deployments | later | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/guardrails/guardrails-overview>) (2026-10-04) |
-| FND-SEC-008 | Relevant Defender plans enabled | 2/4 | verified | adapt | info/warning/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/security/resource-manager/Microsoft.Security/Security/stable/2026-07-01/pricings.json>) (2026-10-04) |
-| FND-SEC-009 | Policy coverage and compliance evidence | 2/4 | product-opinion | native | info/info/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Authorization/policy/stable/2025-01-01/policyAssignments.json>) (2026-10-04) |
-| FND-SEC-010 | Customer-managed keys informational | 4 | verified | adapt | info/info/info | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
-| FND-SEC-011 | Controlled outbound egress informational | 4 | verified | native | info/info/info | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
-| FND-SEC-012 | Gateway telemetry avoids raw prompt/completion logging | 8 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs>) (2026-10-04) |
-| FND-SEC-013 | Gateway tenant validation is robust | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/validate-azure-ad-token-policy>) (2026-10-04) |
-| FND-SEC-014 | Secrets not emitted as Bicep outputs | 1 | verified | wrap | warning/error/error | [link](<https://learn.microsoft.com/azure/azure-resource-manager/bicep/linter-rule-outputs-should-not-contain-secrets>) (2026-10-16) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-SEC-001 | Foundry local authentication disabled | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
+| FND-SEC-002 | AI Search key authentication disabled or RBAC-only | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json>) (2026-10-04) |
+| FND-SEC-003 | Cosmos DB local authentication disabled | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cosmos-db/resource-manager/Microsoft.DocumentDB/DocumentDB/stable/2026-03-15/openapi.json>) (2026-10-04) |
+| FND-SEC-004 | Storage shared key/anonymous access disabled; HTTPS/TLS required | doctor | foundry-core | control-plane | 1 | verified | adapt | warning/error/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/storage/resource-manager/Microsoft.Storage/stable/2026-06-01/openapi.json>) (2026-10-04) |
+| FND-SEC-005 | Key Vault soft delete, purge protection and RBAC | doctor | foundry-core | control-plane | later | verified | reuse | info/warning/error | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/keyvault/resource-manager/Microsoft.KeyVault/KeyVault/stable/2026-05-15/openapi.json>) (2026-10-04) |
+| FND-SEC-006 | Firewall rules reject private/open ranges | doctor | foundry-core | control-plane | 1 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/storage/common/storage-network-security-limitations>) (2026-10-04) |
+| FND-SEC-007 | RAI/content filter bound to chat deployments | doctor | foundry-core | control-plane | later | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/foundry/guardrails/guardrails-overview>) (2026-10-04) |
+| FND-SEC-008 | Relevant Defender plans enabled | doctor | foundry-core | control-plane | 2/4 | verified | adapt | info/warning/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/security/resource-manager/Microsoft.Security/Security/stable/2026-07-01/pricings.json>) (2026-10-04) |
+| FND-SEC-009 | Policy coverage and compliance evidence | doctor | foundry-core | control-plane | 2/4 | product-opinion | native | info/info/warning | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Authorization/policy/stable/2025-01-01/policyAssignments.json>) (2026-10-04) |
+| FND-SEC-010 | Customer-managed keys informational | doctor | foundry-core | control-plane | 4 | verified | adapt | info/info/info | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
+| FND-SEC-011 | Controlled outbound egress informational | doctor | foundry-core | control-plane | 4 | verified | native | info/info/info | [link](<https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json>) (2026-10-04) |
+| FND-SEC-012 | Gateway telemetry avoids raw prompt/completion logging | doctor | foundry-core | control-plane | 8 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs>) (2026-10-04) |
+| FND-SEC-013 | Gateway tenant validation is robust | doctor | foundry-core | control-plane | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/validate-azure-ad-token-policy>) (2026-10-04) |
+| FND-SEC-014 | Secrets not emitted as Bicep outputs | doctor | foundry-core | source | 1 | verified | wrap | warning/error/error | [link](<https://learn.microsoft.com/azure/azure-resource-manager/bicep/linter-rule-outputs-should-not-contain-secrets>) (2026-10-16) |
+| FND-SEC-015 | Secret in code or configuration | lint | lint-security | source | m3 | product-opinion | native | error/error/error | product opinion |
+| FND-SEC-016 | Key-based authentication in code | lint | lint-security | source | m3 | product-opinion | native | warning/error/error | product opinion |
+| FND-SEC-017 | Key Vault secrets or certificates expiring soon | doctor | foundry-identity-live | data-plane-metadata | m4 | product-opinion | native | warning/error/error | product opinion |
+
+## TRC
+
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-TRC-001 | Tool call loop | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-002 | Swallowed tool errors | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-003 | Oversized tool output | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-004 | Slow agent runs or one dominant span type | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-005 | Low run success rate | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-006 | Low cache hit rate on long prompts | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-007 | Token growth after a version change | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |
+| FND-TRC-008 | Tool search misses | insights | insights-traces | telemetry-aggregate | m6 | product-opinion | native | info/warning/warning | product opinion |

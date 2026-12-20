@@ -1,0 +1,69 @@
+id: FND-LCM-002
+version: 1
+group: LCM
+title: Pinned deployment without an upgrade runbook
+description: A model deployment sets versionUpgradeOption NoAutoUpgrade and the repository has no model-upgrade runbook, so
+  the retirement date arrives without a plan.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Compiled ARM deployments with versionUpgradeOption NoAutoUpgrade, and no docs/runbooks/model-upgrade*.md.
+  confidence: likely
+recommendation: 'Write a model-upgrade runbook: evaluation set, owner, replacement version and date.'
+fix: docs/runbooks/model-upgrade.md
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: LIFE-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-CFG-010

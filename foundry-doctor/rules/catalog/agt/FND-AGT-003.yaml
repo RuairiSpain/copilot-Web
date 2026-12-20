@@ -1,0 +1,76 @@
+id: FND-AGT-003
+version: 1
+group: AGT
+title: Toolbox tool without a description
+description: A toolbox tool has no description. The model chooses tools from their descriptions, so an undescribed tool is
+  chosen badly or not at all.
+status: product-opinion
+phases:
+- m3
+inputs:
+- azure.yaml
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An item under services.<name>.tools in azure.yaml with no description key.
+  confidence: likely
+recommendation: Add a one-sentence description of what the tool does and when to use it.
+fix: '- {type: mcp, name: crm, description: Look up customer orders by order ID.}'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-003/positive
+  negative:
+  - samples/lint/FND-AGT-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-003 (Suite PRD section 9). Target severity after verification: W/W/W. UNVERIFIED: That
+  toolbox tools accept a description field in azure.yaml was not read from the azure.ai.toolbox schema. Shipped as product
+  opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: structured
+  paths:
+  - azure.yaml
+  - '**/azure.yaml'
+  query: services.*.tools
+  missingKey: description
+  message: toolbox tool $1 has no description

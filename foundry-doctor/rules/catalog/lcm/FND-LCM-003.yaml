@@ -1,0 +1,70 @@
+id: FND-LCM-003
+version: 1
+group: LCM
+title: Provisioned deployment without a replacement plan
+description: A provisioned-throughput deployment has no recorded replacement model in .foundry-doctor/lifecycle.yaml. Reservations
+  are tied to a model and need planning before retirement.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Provisioned deployment SKUs in compiled ARM, and no lifecycle.yaml entry with a replacement for that deployment.
+  confidence: likely
+recommendation: Record the replacement model and switch date for each provisioned deployment.
+fix: |
+  models:
+    - deployment: chat-ptu
+      replacement: gpt-5-mini
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: LIFE-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false

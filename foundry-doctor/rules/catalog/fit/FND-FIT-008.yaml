@@ -1,0 +1,82 @@
+id: FND-FIT-008
+version: 1
+group: FIT
+title: Model output is the sole basis of a decision about a person
+description: A model's output directly sets an approve, reject, deny, hire or eligibility outcome about a person, with no
+  human review step. Consequential decisions about people need human oversight.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: error
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An assignment to an approve, approved, reject, deny, eligible, hire or loan_decision variable reads the model
+    response (choices, output_text or content) on the same line.
+  confidence: uncertain
+recommendation: Route consequential decisions to a human reviewer and keep the model output as advice.
+fix: 'recommendation = resp.output_text  # shown to a reviewer, who decides'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-FIT-008; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-FIT-008/positive
+  negative:
+  - samples/lint/FND-FIT-008/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FIT-009 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-fit
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)\b(approved?|reject(ed)?|deny|denied|eligib\w*|hire|hired|loan_decision|credit_decision)\s*=\s*.*\b(resp(onse)?|completion|result)\.(choices|output_text|output|content)
+  negative:
+  - (?i)human[_ -]?review|reviewer|manual[_ -]?review|approval_queue
+  message: model output sets a consequential decision ($1) with no human review in the file

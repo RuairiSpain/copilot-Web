@@ -14,24 +14,62 @@ when marked provisional or when any configured tool remains unresearched.
 
 | Group | reuse | wrap | adapt | native | drop | no decision | total |
 |---|---|---|---|---|---|---|---|
+| AGT | 0 | 0 | 0 | 15 | 0 | 0 | 15 |
+| APP | 0 | 0 | 0 | 9 | 0 | 0 | 9 |
 | CFG | 0 | 0 | 3 | 9 | 0 | 0 | 12 |
-| COST | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
+| COST | 0 | 0 | 0 | 5 | 0 | 0 | 5 |
 | DEP | 0 | 0 | 4 | 8 | 0 | 0 | 12 |
 | ENV | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
-| GW | 0 | 0 | 0 | 6 | 0 | 0 | 6 |
-| IDN | 0 | 0 | 3 | 3 | 0 | 0 | 6 |
-| IQ | 0 | 0 | 1 | 11 | 0 | 0 | 12 |
-| NET | 0 | 0 | 7 | 4 | 0 | 0 | 11 |
-| OPS | 0 | 0 | 7 | 3 | 0 | 0 | 10 |
+| EVL | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
+| FIT | 0 | 0 | 0 | 8 | 0 | 0 | 8 |
+| GW | 0 | 0 | 0 | 11 | 0 | 0 | 11 |
+| HOST | 0 | 0 | 0 | 12 | 0 | 0 | 12 |
+| IDN | 0 | 0 | 3 | 11 | 0 | 0 | 14 |
+| IQ | 0 | 0 | 1 | 26 | 0 | 0 | 27 |
+| ISO | 0 | 0 | 0 | 12 | 0 | 0 | 12 |
+| LCM | 0 | 0 | 0 | 9 | 0 | 0 | 9 |
+| MEM | 0 | 0 | 0 | 8 | 0 | 0 | 8 |
+| NET | 0 | 0 | 7 | 14 | 0 | 0 | 21 |
+| OPS | 0 | 0 | 7 | 10 | 0 | 0 | 17 |
+| ORP | 0 | 0 | 0 | 4 | 0 | 0 | 4 |
+| PIPE | 0 | 0 | 0 | 9 | 0 | 0 | 9 |
+| PRV | 0 | 0 | 0 | 7 | 0 | 0 | 7 |
+| PUB | 0 | 0 | 0 | 3 | 0 | 0 | 3 |
 | REL | 0 | 0 | 4 | 5 | 0 | 0 | 9 |
+| RET | 0 | 0 | 0 | 7 | 0 | 0 | 7 |
 | RUN | 0 | 0 | 3 | 5 | 0 | 0 | 8 |
-| SEC | 1 | 1 | 6 | 6 | 0 | 0 | 14 |
-| **all** | 1 | 1 | 38 | 68 | 0 | 0 | 108 |
+| SEC | 1 | 1 | 6 | 9 | 0 | 0 | 17 |
+| TRC | 0 | 0 | 0 | 8 | 0 | 0 | 8 |
+| **all** | 1 | 1 | 38 | 229 | 0 | 0 | 269 |
 
 ## Per-rule matrix
 
 | Rule | Decision | Provisional | Coverage | PSRule | Azure Policy | Bicep linter | Checkov | Defender | Advisor |
 |---|---|---|---|---|---|---|---|---|---|
+| FND-AGT-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-010 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-013 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-014 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-AGT-015 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-APP-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-CFG-001 | adapt | true | partial | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-CFG-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-CFG-003 | native | true | partial | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
@@ -48,6 +86,7 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-COST-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-COST-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-COST-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-COST-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-DEP-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-DEP-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-DEP-003 | adapt | true | partial | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
@@ -64,18 +103,52 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-ENV-002 | native | false | none | searched-none | searched-none | searched-none | searched-none | searched-none | searched-none |
 | FND-ENV-003 | native | false | none | searched-none | searched-none | searched-none | searched-none | searched-none | searched-none |
 | FND-ENV-004 | native | false | none | searched-none | searched-none | searched-none | searched-none | searched-none | searched-none |
+| FND-EVL-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-FIT-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-GW-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-GW-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-GW-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-GW-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-GW-005 | native | true | partial | searched-match: `Azure.APIM.ManagedIdentity` | searched-match: `c15dcc82-b93c-4dcb-9332-fbf121685b54` | unresearched | unresearched | unresearched | unresearched |
 | FND-GW-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-GW-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-GW-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-GW-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-GW-010 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-GW-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-010 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-HOST-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IDN-001 | adapt | true | partial | searched-match: `Azure.AI.ManagedIdentity`, `Azure.ContainerApp.ManagedIdentity`, `Azure.AppService.ManagedIdentity` | searched-match: `fe3fd216-4f83-4fc1-8984-2bbec80a3418 (Cognitive Services accounts should use a managed identity)` | unresearched | searched-match: `CKV_AZURE_238` | unresearched | unresearched |
 | FND-IDN-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IDN-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IDN-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IDN-005 | adapt | true | partial | unresearched | searched-match: `4f11b553-d42e-4e3a-89be-32ca364cad4c (A maximum of 3 owners should be designated for your subscription)`, `09024ccc-0c5f-475e-9457-b7c0d9ed487b (There should be more than one owner assigned to your subscription)`, `339353f6-2387-4a45-abe4-7f529d121046 (Guest accounts with owner permissions on Azure resources should be removed)`, `0cfea604-3201-4e14-88fc-fae4c427a6c5 (Blocked accounts with owner permissions on Azure resources should be removed)`, `25237d14-4a47-4cb6-bc7c-8bbdd4671f31 (Azure role assignment management should be restricted to Microsoft Entra Privileged Identity Management)` | unresearched | unresearched | searched-match: `assessment 6f90a6d6-d4d6-0794-0ec1-98fa77878c2e (maximum of 3 owners; from policy 4f11b553)`, `assessment 2c79b4af-f830-b61e-92b9-63dfa30f16e4 (more than one owner; from policy 09024ccc)`, `assessment 20606e75-05c4-48c0-9d97-add6daa2109a (guest accounts with owner permissions; from policy 339353f6)`, `assessment 050ac097-3dda-4d24-ab6d-82568e7a50cf (blocked accounts with owner permissions; from policy 0cfea604)` | unresearched |
 | FND-IDN-006 | adapt | true | partial | unresearched | searched-match: `2571b7c3-3056-4a61-b00a-9bc5232234f5 ([Preview] Managed Identity Federated Credentials should be from allowed issuer types)`, `fd1a8e20-2c4f-4a6c-9354-b58d786d9a1f ([Preview] Managed Identity Federated Credentials from GitHub should be from trusted repository owners)`, `ae62c456-33de-4dc8-b100-7ce9028a7d99 ([Preview] Managed Identity Federated Credentials from Azure Kubernetes should be from trusted sources)` | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-010 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-013 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IDN-014 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IQ-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IQ-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IQ-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
@@ -88,6 +161,50 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-IQ-010 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IQ-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-IQ-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-013 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-014 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-015 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-016 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-017 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-018 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-019 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-020 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-021 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-022 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-023 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-024 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-025 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-026 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-IQ-027 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-010 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ISO-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-LCM-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-MEM-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-NET-001 | adapt | true | partial | searched-match: `Azure.AI.PublicAccess`, `Azure.AI.PrivateEndpoints` | searched-match: `037eea7a-bd0a-46c5-9a66-03aea78705d3 (Azure AI Services resources should restrict network access)`, `d6759c02-b87f-42b7-892e-71b3f471d782 (Azure AI Services resources should use Azure Private Link)`, `47ba1dd7-28d9-4b07-a8d5-9813bed64e0c (Configure Cognitive Services accounts to disable public network access)`, `db630ad5-52e9-4f4d-9c44-53912fe40053 (Configure Cognitive Services accounts with private endpoints)` | unresearched | searched-match: `CKV_AZURE_134` | unresearched | unresearched |
 | FND-NET-002 | adapt | true | partial | searched-match: `Azure.Storage.Firewall`, `Azure.Cosmos.PublicAccess` | searched-match: `ee980b6d-0eca-4501-8d54-f6290fd512c3 (Azure AI Search services should disable public network access)`, `b2982f36-99f2-4db5-8eff-283140c09693 (Storage accounts should disable public network access)`, `797b37f7-06b8-444c-b1ad-fc62867f335a (Azure Cosmos DB should disable public network access)` | unresearched | searched-match: `CKV_AZURE_35`, `CKV_AZURE_101` | unresearched | unresearched |
 | FND-NET-003 | native | true | partial | unresearched | searched-match: `c4bc6f10-cb41-49eb-b000-d5ab82e2a091 (Configure Cognitive Services accounts to use private DNS zones)`, `fbc14a67-53e4-4932-abcc-2049c6706009 (Configure Azure AI Search services to use private DNS zones)`, `a63cc0bd-cda4-4178-b705-37dc439d3e0f (Configure CosmosDB accounts to use private DNS zones)`, `75973700-529f-4de2-b794-fb9b6781b6b0 (Configure a private DNS Zone ID for blob groupID)`, `ac673a9a-f77d-4846-b2d8-a57f8e1c01d4 (Configure Azure Key Vaults to use private DNS zones)` | unresearched | unresearched | unresearched | unresearched |
@@ -99,6 +216,16 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-NET-009 | adapt | true | partial | unresearched | searched-match: `73ef9241-5d81-4cd4-b483-8443d1730fe5 (API Management service should use a SKU that supports virtual networks)`, `ef619a2c-cc4d-4d03-b2ba-8c94a834d85b (API Management services should use a virtual network)` | unresearched | searched-match: `CKV_AZURE_107`, `CKV_AZURE_174` | unresearched | unresearched |
 | FND-NET-010 | adapt | true | partial | unresearched | searched-match: `0fc55270-f8bf-4feb-b7b8-5e7e7eacc6a6 (Azure Monitor Private Link Scope should use private link)`, `a499fed8-bcc8-4195-b154-641f14743757 (Azure Monitor Private Link Scope should block access to non private link resources)`, `bec5db8e-c4e3-40f9-a545-e0bd00065c82 (Configure Azure Monitor Private Link Scope to block access to non private link resources)`, `e8185402-357b-4768-8058-f620bc0ae6b5 (Configure Azure Monitor Private Link Scopes with private endpoints)`, `437914ee-c176-4fff-8986-7e05eb971365 (Configure Azure Monitor Private Link Scope to use private DNS zones)`, `1bc02227-0cb6-4e11-8f53-eb0b22eab7e8 (Application Insights components should block log ingestion and querying from public networks)`, `6c53d030-cc64-46f0-906d-2bc061cd1334 (Log Analytics workspaces should block log ingestion and querying from public networks)` | unresearched | unresearched | unresearched | unresearched |
 | FND-NET-011 | adapt | true | partial | searched-match: `Azure.VNET.UseNSGs`, `Azure.NSG.AnyInboundSource` | searched-match: `e71308d3-144b-4262-b144-efdc3cc90517 (Subnets should be associated with a Network Security Group)`, `94de2ad3-e0c1-4caf-ad78-5d47bbc83d3d (Virtual networks should be protected by Azure DDoS Protection)`, `a7aca53f-2ed4-4466-a25e-0b45ade68efd (Azure DDoS Protection should be enabled)`, `752154a7-1e0f-45c6-a880-ac75a7e4f648 (Public IP addresses should have resource logs enabled for Azure DDoS Protection)` | unresearched | searched-match: `CKV_AZURE_9`, `CKV_AZURE_10`, `CKV_AZURE_160` | searched-match: `assessment eade5b56-eefd-444f-95c8-23f29e5d93cb (subnets should be associated with a network security group; from policy e71308d3)`, `assessment e3de1cc0-f4dd-3b34-e496-8b5381ba2d70 (Azure DDoS Protection should be enabled; from policy a7aca53f)` | unresearched |
+| FND-NET-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-013 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-014 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-015 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-016 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-017 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-018 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-019 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-020 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-NET-021 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-OPS-001 | adapt | true | partial | unresearched | searched-match: `55d1f543-d1b0-4811-9663-d6d0dbc6326d`, `1b4d1c4e-934c-4703-944c-27c82c06bebb`, `8def4bdd-4362-4ed6-a26f-7bf8f2c58839`, `b4330a05-a843-4bc8-bf9a-cacce50c67f4`, `567c93f7-3661-494f-a30f-0a94d9bfebf8`, `68ba9fc9-71b9-4e6f-9cf5-ecc07722324c`, `b4fe1a3b-0715-4c6c-a5ea-ffc33cf823cb` | unresearched | unresearched | unresearched | unresearched |
 | FND-OPS-002 | native | true | none | searched-match: `Azure.AppInsights.Workspace` | searched-match: `d550e854-df1a-4de9-bf44-cd894b39a95e` | unresearched | unresearched | unresearched | unresearched |
 | FND-OPS-003 | adapt | true | partial | searched-match: `Azure.Monitor.ServiceHealth` | searched-match: `98903777-a9f6-47f5-90a9-acaf62ab01a8`, `b954148f-4c11-4c38-8221-be76711e194a` | unresearched | unresearched | unresearched | unresearched |
@@ -109,6 +236,36 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-OPS-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-OPS-009 | adapt | true | partial | searched-match: `Azure.Resource.AllowedRegions` | searched-match: `e56962a6-4747-49cd-b67b-bf8b01975c4c`, `0473574d-2d43-4217-aefe-941fcdf7e684` | unresearched | unresearched | unresearched | unresearched |
 | FND-OPS-010 | adapt | true | partial | unresearched | searched-match: `aafe3651-cb78-4f68-9f81-e7e41509110f`, `8791d062-ba96-4c34-b604-8538f7e30ca0` | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-011 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-013 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-014 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-015 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-016 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-OPS-017 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ORP-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ORP-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ORP-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-ORP-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PIPE-009 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PRV-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PUB-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PUB-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-PUB-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-REL-001 | adapt | true | partial | searched-match: `Azure.Search.QuerySLA`, `Azure.Search.IndexSLA` | unresearched | unresearched | searched-match: `CKV_AZURE_209`, `CKV_AZURE_208` | unresearched | unresearched |
 | FND-REL-002 | adapt | true | partial | searched-match: `Azure.Storage.UseReplication` | searched-match: `bf045164-79ba-4215-8f95-f8048dc1780b` | unresearched | unresearched | unresearched | unresearched |
 | FND-REL-003 | adapt | true | partial | searched-match: `Azure.Cosmos.AvailabilityZone`, `Azure.Cosmos.ContinuousBackup` | unresearched | unresearched | unresearched | unresearched | unresearched |
@@ -118,6 +275,13 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-REL-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-REL-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-REL-009 | adapt | true | partial | searched-match: `Azure.APIM.AvailabilityZone`, `Azure.APIM.MultiRegion` | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-RET-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-RUN-001 | adapt | true | partial | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-RUN-002 | native | true | none | searched-match: `Azure.AI.PrivateEndpoints` | searched-match: `c4bc6f10-cb41-49eb-b000-d5ab82e2a091` | unresearched | unresearched | unresearched | unresearched |
 | FND-RUN-003 | native | true | partial | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
@@ -140,3 +304,14 @@ when marked provisional or when any configured tool remains unresearched.
 | FND-SEC-012 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-SEC-013 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
 | FND-SEC-014 | wrap | true | full | unresearched | unresearched | searched-match: `outputs-should-not-contain-secrets` | unresearched | unresearched | unresearched |
+| FND-SEC-015 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-SEC-016 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-SEC-017 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-001 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-002 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-003 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-004 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-005 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-006 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-007 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |
+| FND-TRC-008 | native | true | none | unresearched | unresearched | unresearched | unresearched | unresearched | unresearched |

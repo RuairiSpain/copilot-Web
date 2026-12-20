@@ -1,0 +1,13 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: insights-core
+version: 1
+product: insights
+defaultEnabled: false
+description: >-
+  Insights KQL catalogue and reports, plus FIT-007 (semantic cache) and IQ-020 (HNSW latency).
+detects:
+  - insights.workspaceId set
+rules:
+  - FND-FIT-007
+  - FND-IQ-020

@@ -1,0 +1,93 @@
+id: FND-PRV-001
+version: 1
+group: PRV
+title: Preview api-version on a Foundry project endpoint call
+description: Code calls the Foundry project endpoint (https://<account>.services.ai.azure.com/api/projects/<project>) with
+  an api-version ending in -preview. When the project disables preview features, project-endpoint calls that use preview functionality
+  fail with HTTP 403 PreviewFeaturesDisabled. The setting does not cover ARM, account-level endpoints, Azure Policy, preview
+  metrics or Azure AI Search, so only project-endpoint calls are reported.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A line sets api-version (query string, header or SDK option) to a YYYY-MM-DD-preview value, and a project endpoint
+    (services.ai.azure.com/api/projects, AIProjectClient or a PROJECT_ENDPOINT setting) appears within 15 lines. Bicep and
+    Terraform files are excluded because ARM API versions are not affected.
+  confidence: uncertain
+recommendation: Move the call to a GA api-version, or keep preview features enabled on the project and record the dependency.
+fix: 'client = AIProjectClient(endpoint=os.environ[''PROJECT_ENDPOINT''], credential=cred)  # SDK default GA api-version'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PRV-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PRV-001/positive
+  negative:
+  - samples/lint/FND-PRV-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FPS-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-preview
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - shell
+  - powershell
+  - yaml
+  - json
+  patterns:
+  - (?i)api[-_]?version[\"']?\s*[:=,]\s*[\"']?(\d{4}-\d{2}-\d{2}-preview)
+  - (?i)api-version=(\d{4}-\d{2}-\d{2}-preview)
+  near:
+    patterns:
+    - (?i)services\.ai\.azure\.com/api/projects|/api/projects/|AIProjectClient|project_?endpoint|PROJECT_ENDPOINT
+    lines: 15
+  message: api-version $1 on a Foundry project endpoint call; it fails with 403 PreviewFeaturesDisabled when preview features
+    are disabled

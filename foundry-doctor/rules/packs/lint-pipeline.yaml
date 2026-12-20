@@ -1,0 +1,21 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-pipeline
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Delivery pipeline and release practice: CI/CD presence, approvals, OIDC, evaluations, load tests,
+  evaluation dataset quality.
+detects:
+  - .github/workflows
+  - azure-pipelines.yml
+rules:
+  - FND-EVL-001
+  - FND-PIPE-001
+  - FND-PIPE-002
+  - FND-PIPE-003
+  - FND-PIPE-004
+  - FND-PIPE-005
+  - FND-PIPE-007
+  - FND-PIPE-008

@@ -1,0 +1,66 @@
+id: FND-COST-005
+version: 1
+group: COST
+title: Hosted compute estimate
+description: 'Informational estimate of hosted compute: vCPU-hours and GiB-hours, active plus idle.'
+status: product-opinion
+phases:
+- m6
+inputs:
+- telemetry
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Allocated size and session hours (aggregate).
+  confidence: likely
+recommendation: Review the estimate with the sizing and sessions advisors.
+fix: See foundry-doctor insights advise.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/insights
+testability: Offline against recorded query results under samples/insights.
+tests:
+  positive:
+  - samples/insights/FND-COST-005/positive.json
+  negative:
+  - samples/insights/FND-COST-005/negative.json
+  skipped:
+  - no workspace configured (insights.workspaceId unset)
+notes: 'Foundry Kit PRD v1 ID: HOST-012 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: insights
+dataAccess: telemetry-aggregate
+packs:
+- insights-hosted
+fixClass: none
+previewSubject: false

@@ -1,0 +1,69 @@
+id: FND-PUB-001
+version: 1
+group: PUB
+title: Network-isolated project published without private publishing
+description: A network-isolated project publishes agents to Teams or Microsoft 365 without the documented private-publishing
+  setting.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+- control-plane
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Project network isolation and publishing configuration.
+  confidence: likely
+recommendation: Configure private publishing before publishing.
+fix: See the publishing documentation.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/pub
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: PUB-001 (Suite PRD section 9). Target severity after verification: W/E/E. UNVERIFIED: [VERIFY]
+  in the Suite PRD: the private-publishing property. Shipped as product opinion at info until verified from a primary source
+  (Suite PRD 18.4).'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-identity-live
+fixClass: none
+previewSubject: false

@@ -1,0 +1,15 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: insights-hygiene
+version: 1
+product: insights
+defaultEnabled: false
+description: >-
+  Orphaned and unused resources (ORP).
+detects:
+  - always (when enabled)
+rules:
+  - FND-ORP-001
+  - FND-ORP-002
+  - FND-ORP-003
+  - FND-ORP-004

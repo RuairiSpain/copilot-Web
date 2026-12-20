@@ -1,9 +1,14 @@
-schema: pack-v1
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
 id: foundry-core
 version: 1
+product: doctor
+defaultEnabled: true
 description: >-
-  The Phase 1 offline rule set: every catalogue rule allocated to phase 1. FND-SEC-014 is delivered by
-  the Bicep compiler diagnostics path, not by a Go rule.
+  The Foundry Doctor v1 rule set: every rule delivered before the suite (ADR-030). Offline rules run
+  with --local; live rules need sign-in.
+detects:
+  - azure.yaml with azure.ai.* hosts
 rules:
   - FND-CFG-001
   - FND-CFG-002
@@ -12,34 +17,104 @@ rules:
   - FND-CFG-005
   - FND-CFG-006
   - FND-CFG-007
+  - FND-CFG-008
+  - FND-CFG-009
+  - FND-CFG-010
   - FND-CFG-011
   - FND-CFG-012
+  - FND-COST-001
   - FND-COST-002
+  - FND-COST-003
+  - FND-COST-004
+  - FND-DEP-001
+  - FND-DEP-002
+  - FND-DEP-003
+  - FND-DEP-004
+  - FND-DEP-005
+  - FND-DEP-006
+  - FND-DEP-007
+  - FND-DEP-008
+  - FND-DEP-009
+  - FND-DEP-010
+  - FND-DEP-011
+  - FND-DEP-012
   - FND-ENV-001
   - FND-ENV-002
   - FND-ENV-003
   - FND-ENV-004
+  - FND-GW-001
+  - FND-GW-002
+  - FND-GW-003
+  - FND-GW-004
+  - FND-GW-005
+  - FND-GW-006
   - FND-IDN-001
   - FND-IDN-002
   - FND-IDN-003
   - FND-IDN-004
+  - FND-IDN-005
   - FND-IDN-006
+  - FND-IQ-001
+  - FND-IQ-002
+  - FND-IQ-003
+  - FND-IQ-004
+  - FND-IQ-005
+  - FND-IQ-006
+  - FND-IQ-007
+  - FND-IQ-008
+  - FND-IQ-009
+  - FND-IQ-010
+  - FND-IQ-011
+  - FND-IQ-012
   - FND-NET-001
   - FND-NET-002
   - FND-NET-003
   - FND-NET-004
   - FND-NET-005
+  - FND-NET-006
   - FND-NET-007
   - FND-NET-008
+  - FND-NET-009
+  - FND-NET-010
+  - FND-NET-011
+  - FND-OPS-001
+  - FND-OPS-002
+  - FND-OPS-003
   - FND-OPS-004
   - FND-OPS-005
+  - FND-OPS-006
   - FND-OPS-007
+  - FND-OPS-008
   - FND-OPS-009
   - FND-OPS-010
+  - FND-REL-001
+  - FND-REL-002
+  - FND-REL-003
+  - FND-REL-004
   - FND-REL-005
+  - FND-REL-006
+  - FND-REL-007
+  - FND-REL-008
+  - FND-REL-009
+  - FND-RUN-001
+  - FND-RUN-002
+  - FND-RUN-003
+  - FND-RUN-004
+  - FND-RUN-005
+  - FND-RUN-006
+  - FND-RUN-007
+  - FND-RUN-008
   - FND-SEC-001
   - FND-SEC-002
   - FND-SEC-003
   - FND-SEC-004
+  - FND-SEC-005
   - FND-SEC-006
+  - FND-SEC-007
+  - FND-SEC-008
+  - FND-SEC-009
+  - FND-SEC-010
+  - FND-SEC-011
+  - FND-SEC-012
+  - FND-SEC-013
   - FND-SEC-014

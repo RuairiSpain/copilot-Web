@@ -1,0 +1,90 @@
+id: FND-PIPE-003
+version: 1
+group: PIPE
+title: Pipeline uses stored secrets instead of OIDC
+description: The pipeline signs in to Azure with a stored client secret. Workload identity federation (OIDC) removes the long-lived
+  secret.
+status: product-opinion
+phases:
+- m3
+inputs:
+- pipeline
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'In workflow files: azure/login with creds from secrets, AZURE_CLIENT_SECRET, client-secret or --password from
+    secrets.'
+  confidence: uncertain
+recommendation: 'Use workload identity federation (azure/login with client-id, tenant-id and subscription-id, and id-token:
+  write).'
+fix: |
+  - uses: azure/login@v2
+    with:
+      client-id: ${{ vars.AZURE_CLIENT_ID }}
+      tenant-id: ${{ vars.AZURE_TENANT_ID }}
+      subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PIPE-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PIPE-003/positive
+  negative:
+  - samples/lint/FND-PIPE-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: REL-006 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-pipeline
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - yaml
+  paths:
+  - .github/workflows/*.yml
+  - .github/workflows/*.yaml
+  - azure-pipelines.yml
+  - '**/azure-pipelines*.yml'
+  - .azdo/pipelines/*.yml
+  patterns:
+  - (?i)\bcreds:\s*\$\{\{\s*secrets\.
+  - (?i)AZURE_CLIENT_SECRET
+  - '(?i)client-secret:'
+  - (?i)--password\s+\$\{\{\s*secrets\.
+  message: pipeline signs in with a stored secret

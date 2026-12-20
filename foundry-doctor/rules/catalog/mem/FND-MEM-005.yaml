@@ -1,0 +1,82 @@
+id: FND-MEM-005
+version: 1
+group: MEM
+title: No forget-me path for memory
+description: The application stores user memories but has no code that deletes a user's memories. Users cannot exercise a
+  right to be forgotten.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Memory is used and no file contains a delete or forget operation on memories or scopes.
+  confidence: likely
+recommendation: Add a user-triggered path that deletes the user's memory scope.
+fix: client.memory_stores.delete_scope(name=store, scope=user_id)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-MEM-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-MEM-005/positive
+  negative:
+  - samples/lint/FND-MEM-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: MEM-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-memory
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
+    languages: &id001
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+  content: (?i)delete_scope|delete_memor|DeleteScope|DeleteMemor|forget_?me|forget_user
+  languages: *id001
+  message: memories are stored but no forget-me path exists

@@ -1,0 +1,80 @@
+id: FND-MEM-002
+version: 1
+group: MEM
+title: Low-level memory call with a static scope
+description: A low-level memory update or search call passes a fixed scope string, so every user reads and writes one memory.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: update_memories, search_memories, begin_update_memories, UpdateMemories or SearchMemories called with scope
+    set to a string literal.
+  confidence: likely
+recommendation: Pass the authenticated user's ID as the scope.
+fix: client.memory_stores.search_memories(name=store, scope=user.id, items=items)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-MEM-002; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-MEM-002/positive
+  negative:
+  - samples/lint/FND-MEM-002/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: MEM-002 (Suite PRD section 9). UNVERIFIED: Memory SDK method and parameter names were not read
+  from a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-memory
+fixClass: none
+previewSubject: false
+detector:
+  kind: call
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?:begin_)?update_memories|search_memories|UpdateMemories\w*|SearchMemories\w*
+  argsMatch: (?i)scope\s*[:=]\s*[\"'][^\"'{$]+[\"']
+  message: memory call with a static scope

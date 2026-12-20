@@ -1,0 +1,76 @@
+id: FND-PRV-007
+version: 1
+group: PRV
+title: Preview evaluation GitHub Action in the pipeline
+description: A workflow uses the Azure AI agent evaluation GitHub Action, which calls preview evaluation APIs. If the target
+  project disables preview features the step fails.
+status: product-opinion
+phases:
+- m3
+inputs:
+- pipeline
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A GitHub Actions step uses microsoft/ai-agent-evals.
+  confidence: likely
+recommendation: Confirm the target project allows preview features, or run evaluations with a GA path.
+fix: '- run: azd ai agent eval run --no-prompt'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PRV-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PRV-007/positive
+  negative:
+  - samples/lint/FND-PRV-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: PROD-009 (Suite PRD section 9). UNVERIFIED: The action name and that it calls preview APIs,
+  and the Kit severity W/W/W, were not read from a primary source. Shipped as product opinion at info until verified from
+  a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-preview
+fixClass: none
+previewSubject: false
+detector:
+  kind: structured
+  paths:
+  - .github/workflows/*.yml
+  - .github/workflows/*.yaml
+  query: jobs.*.steps.*.uses
+  match: (?i)^microsoft/ai-agent-evals
+  message: preview evaluation action used; it fails if the target project disables preview features

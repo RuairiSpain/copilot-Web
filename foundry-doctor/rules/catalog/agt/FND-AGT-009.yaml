@@ -1,0 +1,84 @@
+id: FND-AGT-009
+version: 1
+group: AGT
+title: Prompt hygiene
+description: An agent prompt or instruction file starts with dynamic content, lacks a refusal or escalation section or tool-use
+  rules, or exceeds the length budget (about 4,000 tokens by characters / 4).
+status: product-opinion
+phases:
+- m3
+inputs:
+- prompt
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'Prompt files (lint.prompts, default **/*.prompty, prompts/**, agents/**/*.md): placeholders in the first 3
+    lines; no section mentioning refuse/refusal/escalate; no section mentioning tools; approximate token count.'
+  confidence: uncertain
+recommendation: Put static instructions first, add refusal and escalation guidance and tool-use rules, and keep the prompt
+  within budget.
+fix: |
+  ## Tools
+  Use search before answering.
+  ## Refusals and escalation
+  Refuse ... escalate to a human when ...
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-009; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-009/positive
+  negative:
+  - samples/lint/FND-AGT-009/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-009 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: prompt
+  checks:
+  - dynamic-start
+  - sections
+  - length
+  maxTokens: 4000
+  sections:
+  - (?i)refus|declin|escalat
+  - (?i)\btools?\b
+  message: 'prompt: $1'

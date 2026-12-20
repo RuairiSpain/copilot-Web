@@ -440,17 +440,18 @@ type Tests struct {
 var (
 	statuses = map[Status]bool{StatusProposed: true, StatusVerified: true, StatusProductOpinion: true,
 		StatusImplemented: true, StatusDeprecated: true, StatusDropped: true}
-	decisions    = set("reuse", "wrap", "adapt", "native", "drop")
-	severities   = set("info", "warning", "error")
-	confidences  = set("certain", "likely", "uncertain")
-	categories   = set("must-have", "nice-to-have")
-	coverages    = set("none", "partial", "full")
-	pillars      = set("", "security", "reliability", "cost", "operations", "performance")
-	owners       = set("native", "psrule", "azure-policy", "defender", "advisor", "bicep", "checkov", "adapter")
-	inputPlanes  = set("azure.yaml", "bicep-arm", "azd-env", "control-plane", "data-plane", "network", "external-tool",
+	decisions   = set("reuse", "wrap", "adapt", "native", "drop")
+	severities  = set("info", "warning", "error")
+	confidences = set("certain", "likely", "uncertain")
+	categories  = set("must-have", "nice-to-have")
+	coverages   = set("none", "partial", "full")
+	pillars     = set("", "security", "reliability", "cost", "operations", "performance")
+	owners      = set("native", "psrule", "azure-policy", "defender", "advisor", "bicep", "checkov", "adapter")
+	inputPlanes = set("azure.yaml", "bicep-arm", "azd-env", "control-plane", "data-plane", "network", "external-tool",
 		"source-code", "prompt", "skill", "pipeline", "dataset", "dockerfile", "telemetry", "retrieval-results")
-	basisValues  = set("platform", "security", "waf", "wara", "opinion", "reliability", "cost", "operations")
-	phaseValues  = set("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "later", "future")
+	basisValues = set("platform", "security", "waf", "wara", "opinion", "reliability", "cost", "operations")
+	phaseValues = set("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "later", "future",
+		"m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9")
 	overlapTools = []string{"psrule", "azurePolicy", "defender", "advisor", "bicepLinter", "checkov"}
 	errEmptyTree = errors.New("catalogue is empty")
 )

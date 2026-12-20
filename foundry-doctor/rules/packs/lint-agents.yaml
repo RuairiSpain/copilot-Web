@@ -1,0 +1,27 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-agents
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Agent configuration: toolboxes, SKILL.md files, prompt hygiene, injection guidance, MCP servers.
+detects:
+  - prompt agents
+  - toolboxes
+  - MCP
+  - skills
+rules:
+  - FND-AGT-001
+  - FND-AGT-002
+  - FND-AGT-003
+  - FND-AGT-004
+  - FND-AGT-005
+  - FND-AGT-006
+  - FND-AGT-007
+  - FND-AGT-009
+  - FND-AGT-010
+  - FND-AGT-011
+  - FND-AGT-012
+  - FND-AGT-014
+  - FND-AGT-015

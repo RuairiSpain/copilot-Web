@@ -1,0 +1,28 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-isolation
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Session, file and artifact isolation and hosted-agent caller patterns in code.
+detects:
+  - hosted agents
+  - session or file APIs
+rules:
+  - FND-HOST-003
+  - FND-HOST-006
+  - FND-HOST-007
+  - FND-HOST-009
+  - FND-HOST-010
+  - FND-HOST-012
+  - FND-ISO-002
+  - FND-ISO-003
+  - FND-ISO-004
+  - FND-ISO-005
+  - FND-ISO-006
+  - FND-ISO-007
+  - FND-ISO-008
+  - FND-ISO-009
+  - FND-ISO-011
+  - FND-ISO-012

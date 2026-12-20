@@ -1,0 +1,84 @@
+id: FND-ISO-003
+version: 1
+group: ISO
+title: Code loaded from upload-writable paths
+description: The agent imports or executes code from a folder users can upload to. A user can then change agent behaviour
+  or run code with the agent's identity.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: error
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: importlib/__import__/exec/spec_from_file_location/Assembly.LoadFrom/require within 3 lines of an upload, /mnt/data,
+    session files or user files path.
+  confidence: uncertain
+recommendation: Load code only from the container image; treat uploads as data.
+fix: 'plugins = load_builtin_plugins()  # from the image only'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-ISO-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-ISO-003/positive
+  negative:
+  - samples/lint/FND-ISO-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ISO-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (importlib\.import_module|__import__|spec_from_file_location|\bexec|Assembly\.LoadFrom|require)\s*\(
+  near:
+    patterns:
+    - (?i)upload|/mnt/data|session[_-]?files|user[_-]?files
+    lines: 3
+  message: code loaded from an upload-writable path ($1)

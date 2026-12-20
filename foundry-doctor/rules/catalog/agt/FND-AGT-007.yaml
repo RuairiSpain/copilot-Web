@@ -1,0 +1,74 @@
+id: FND-AGT-007
+version: 1
+group: AGT
+title: Long SKILL.md without references
+description: A SKILL.md file is over 500 lines and its folder has no references/ directory. Long skills load in full on every
+  use; move detail into reference files loaded on demand.
+status: product-opinion
+phases:
+- m3
+inputs:
+- skill
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: SKILL.md line count above 500 and no references/ folder next to it.
+  confidence: likely
+recommendation: Move detail into references/*.md and link to it from SKILL.md.
+fix: skills/x/SKILL.md (short) + skills/x/references/details.md
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-007/positive
+  negative:
+  - samples/lint/FND-AGT-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: prompt
+  paths:
+  - '**/SKILL.md'
+  checks:
+  - line-count
+  message: 'SKILL.md: $1'

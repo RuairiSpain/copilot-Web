@@ -1,0 +1,79 @@
+id: FND-PIPE-002
+version: 1
+group: PIPE
+title: Production deploy job without an approval gate
+description: A workflow job deploys (azd deploy/up, az deployment, bicep or terraform apply) without a GitHub environment.
+  Without a protected environment there is no approval gate before production.
+status: product-opinion
+phases:
+- m3
+inputs:
+- pipeline
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A GitHub Actions job whose steps run a deploy command and which has no environment key.
+  confidence: likely
+recommendation: Run deploy jobs in a protected environment with required reviewers.
+fix: |
+  jobs:
+    deploy:
+      environment: production
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PIPE-002; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PIPE-002/positive
+  negative:
+  - samples/lint/FND-PIPE-002/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: REL-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-pipeline
+fixClass: none
+previewSubject: false
+detector:
+  kind: structured
+  paths:
+  - .github/workflows/*.yml
+  - .github/workflows/*.yaml
+  query: jobs.*
+  missingKey: environment
+  itemContains: (?i)azd (deploy|up|provision)|az deployment|terraform apply|azure/arm-deploy|bicep deploy
+  message: deploy job without an environment (approval gate)

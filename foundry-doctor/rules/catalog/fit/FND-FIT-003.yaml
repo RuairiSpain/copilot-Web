@@ -1,0 +1,87 @@
+id: FND-FIT-003
+version: 1
+group: FIT
+title: model auto used in production code
+description: Code sets model to "auto". Automatic model selection is a preview feature; production paths should name a deployment.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A model argument or assignment equal to the literal "auto".
+  confidence: uncertain
+recommendation: Name a deployment, or a model router deployment, explicitly.
+fix: model = os.environ["CHAT_DEPLOYMENT"]
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-FIT-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-FIT-003/positive
+  negative:
+  - samples/lint/FND-FIT-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FIT-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-fit
+fixClass: none
+previewSubject: true
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/samples/**'
+  - '**/fixtures/**'
+  patterns:
+  - (?i)\bmodel\s*[:=]\s*[\"']auto[\"']
+  message: model is set to auto (preview)

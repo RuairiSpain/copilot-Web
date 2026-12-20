@@ -1,0 +1,70 @@
+id: FND-RET-006
+version: 1
+group: RET
+title: Retrieval Lab result below thresholds
+description: The latest Retrieval Lab result file is below the thresholds in the thresholds file.
+status: product-opinion
+phases:
+- m4
+inputs:
+- retrieval-results
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Reads retrieval.results (metrics only, no query text or content; Suite PRD RL-04) and retrieval.thresholds
+    from the repository (L0).
+  confidence: likely
+recommendation: Fix retrieval quality, or update the thresholds with a recorded reason.
+fix: retrieval-lab run --config eval.yaml
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/ret
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: RET-006 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-iq
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-RET-001
+- FND-RET-005

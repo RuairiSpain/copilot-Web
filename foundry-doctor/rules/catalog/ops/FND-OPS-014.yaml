@@ -1,0 +1,91 @@
+id: FND-OPS-014
+version: 1
+group: OPS
+title: No OpenTelemetry tracing
+description: The application calls models but configures no OpenTelemetry tracing, so latency, errors and tool calls cannot
+  be traced in production.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: must-have
+pillar: operations
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Model SDK usage and no file that configures Azure Monitor OpenTelemetry or an OpenTelemetry tracer.
+  confidence: likely
+recommendation: Configure Azure Monitor OpenTelemetry (configure_azure_monitor / UseAzureMonitor) and enable Foundry tracing.
+fix: |
+  from azure.monitor.opentelemetry import configure_azure_monitor
+  configure_azure_monitor(connection_string=conn)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-OPS-014; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-OPS-014/positive
+  negative:
+  - samples/lint/FND-OPS-014/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: OPS-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-observability
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)chat\.completions\.create|responses\.create|GetChatCompletions|CompleteChat|ChatCompletionsClient|AzureOpenAI|AIProjectClient|get_openai_client
+    languages:
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+  content: (?i)configure_azure_monitor|UseAzureMonitor|AzureMonitorTraceExporter|@azure/monitor-opentelemetry|opentelemetry|OpenTelemetry|enable_telemetry
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - text
+  message: no OpenTelemetry tracing configured

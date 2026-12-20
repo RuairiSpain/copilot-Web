@@ -1,0 +1,18 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-preview
+version: 1
+product: lint
+defaultEnabled: true
+description: >-
+  Preview feature usage in code and dependencies (PRV): preview API versions, Foundry-Features preview
+  headers, pre-release SDKs.
+detects:
+  - any Foundry SDK or REST use
+rules:
+  - FND-PRV-001
+  - FND-PRV-002
+  - FND-PRV-003
+  - FND-PRV-004
+  - FND-PRV-005
+  - FND-PRV-007

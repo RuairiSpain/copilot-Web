@@ -1,0 +1,84 @@
+id: FND-APP-009
+version: 1
+group: APP
+title: az rest to the Foundry data plane without a resource audience
+description: A script calls a Foundry or Azure OpenAI data-plane URL with az rest without --resource. az rest then requests
+  a token for Azure Resource Manager, and the call fails with 401.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+- pipeline
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An az rest command line with a services.ai.azure.com or openai.azure.com URL and no --resource option on the
+    line.
+  confidence: uncertain
+recommendation: Pass --resource https://ai.azure.com (Foundry) or https://cognitiveservices.azure.com (Azure OpenAI).
+fix: az rest --method get --resource https://ai.azure.com --url "$PROJECT_ENDPOINT/agents?api-version=v1"
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-009; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-009/positive
+  negative:
+  - samples/lint/FND-APP-009/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: DEV-007 (Suite PRD section 9). Target severity after verification: W/W/W. UNVERIFIED: The Foundry
+  data-plane audience https://ai.azure.com was not re-read from a primary source in this change. Shipped as product opinion
+  at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: suggested
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - shell
+  - powershell
+  - markdown
+  - yaml
+  - text
+  patterns:
+  - (?i)\baz rest\b.*(services\.ai\.azure\.com|openai\.azure\.com|PROJECT_ENDPOINT)
+  negative:
+  - --resource
+  negativeScope: line
+  message: az rest to the data plane without --resource
