@@ -805,7 +805,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-GW-011 source: none recorded (unverified)
+# FND-GW-011 source: https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching (verified 2026-12-20)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -815,9 +815,9 @@ metadata:
     group: GW
     evaluation: needs-input
     status: not-evaluated
-    catalogueStatus: product-opinion
+    catalogueStatus: verified
 spec:
-  level: Information
+  level: Error
   type:
   - Foundry.NotEvaluated
   condition:

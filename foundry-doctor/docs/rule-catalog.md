@@ -8,8 +8,8 @@
 
 | Status | Rules |
 |---|---|
-| verified | 82 |
-| product-opinion | 187 |
+| verified | 83 |
+| product-opinion | 186 |
 
 | Product | Rules |
 |---|---|
@@ -190,7 +190,7 @@ Rules whose phases include 1, including those shared with a later phase. The PRD
 | FND-GW-008 | Email or UPN used as a metric dimension | doctor | foundry-gateway | source | m4 | product-opinion | native | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy>) (2026-12-20) |
 | FND-GW-009 | Chargeback on streamed calls without an estimate note | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
 | FND-GW-010 | Old AI Gateway resource type nearing end of support | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
-| FND-GW-011 | Semantic cache without a vector-capable Redis | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
+| FND-GW-011 | Semantic cache without a vector-capable Redis | doctor | foundry-gateway | source | m4 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching>) (2026-12-20) |
 
 ## HOST
 

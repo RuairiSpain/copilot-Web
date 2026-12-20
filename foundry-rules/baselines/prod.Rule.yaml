@@ -53,7 +53,7 @@ spec:
       FND-GW-008: Error
       FND-GW-009: Information
       FND-GW-010: Information
-      FND-GW-011: Information
+      FND-GW-011: Error
       FND-HOST-011: Error
       FND-IDN-001: Error
       FND-IDN-002: Error

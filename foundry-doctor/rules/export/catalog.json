@@ -2332,26 +2332,28 @@
       "version": 1,
       "group": "GW",
       "title": "Semantic cache without a vector-capable Redis",
-      "status": "product-opinion",
+      "status": "verified",
       "product": "doctor",
       "dataAccess": "source",
       "packs": [
         "foundry-gateway"
       ],
       "severity": {
-        "Dev": "info",
-        "Test": "info",
-        "Prod": "info"
+        "Dev": "error",
+        "Test": "error",
+        "Prod": "error"
       },
       "basis": [
-        "opinion",
+        "platform",
         "reliability"
       ],
       "category": "nice-to-have",
       "pillar": "reliability",
       "fixClass": "none",
       "previewSubject": false,
-      "recommendation": "Use a Redis backend with vector search for semantic caching."
+      "recommendation": "Create an Azure Managed Redis instance with the RediSearch module and configure it as the external cache of the API Management instance.",
+      "docsUrl": "https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching",
+      "lastVerified": "2026-12-20"
     },
     {
       "id": "FND-HOST-001",

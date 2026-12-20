@@ -61,7 +61,7 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-GW-008 | Email or UPN used as a metric dimension | error | error | error | needs-input | not-evaluated | product-opinion |
 | FND-GW-009 | Chargeback on streamed calls without an estimate note | info | info | info | needs-input | not-evaluated | product-opinion, unverified notes |
 | FND-GW-010 | Old AI Gateway resource type nearing end of support | info | info | info | needs-input | not-evaluated | product-opinion |
-| FND-GW-011 | Semantic cache without a vector-capable Redis | info | info | info | needs-input | not-evaluated | product-opinion |
+| FND-GW-011 | Semantic cache without a vector-capable Redis | error | error | error | needs-input | not-evaluated | verified |
 | FND-HOST-011 | Prod endpoint routed to latest | info | warning | error | needs-live | not-evaluated | product-opinion |
 | FND-IDN-001 | Managed identities used for Foundry and workloads | warning | warning | error | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-IDN-002 | Project identity has required data roles | error | error | error | needs-live | not-evaluated | verified, unverified notes |

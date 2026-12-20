@@ -14,7 +14,7 @@ All notable Foundry Doctor changes are recorded here.
 - New commands: `lint`, `fix`, `packs`, `init`, `rules`, `insights probe|query|check|render|report|advise`;
   `assess waf --include <lint-report.json>`.
 - Foundry Lint: repository-only engine with seven declarative detector kinds, inline suppressions, line-move-stable
-  fingerprints and safe fixes. 89 Lint rules, each with positive and negative fixtures. 48 new Doctor rules ship as catalogue entries; six are implemented (FND-RET-006, FND-LCM-002/003/004, FND-GW-007/008).
+  fingerprints and safe fixes. 89 Lint rules, each with positive and negative fixtures. 48 new Doctor rules ship as catalogue entries; seven are implemented (FND-RET-006, FND-LCM-002/003/004, FND-GW-007/008/011).
 - Foundry Insights: 26 aggregate-only KQL queries that the Azure transport verifies before sending, per-run user
   hashing, k-anonymity, telemetry checks, four advisors, workbook/Grafana/KQL rendering and audience reports.
 - New Doctor rule implementation FND-RET-006 (Retrieval Lab thresholds).

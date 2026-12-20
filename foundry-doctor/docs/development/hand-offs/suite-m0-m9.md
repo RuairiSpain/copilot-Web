@@ -83,7 +83,7 @@ ADR-019 (Suite PRD D-01).
 | M1 parity, SARIF, benchmark, no network import | met except SARIF upload in a real repository | parity tests; `TestNoNetworkImports`; benchmark 9.1 s on 2 vCPUs |
 | M2 redaction, false-positive budget, CI apply refusal | met | `TestSecretValuesNeverPrinted`; survey; `Fix` refuses `--apply --yes` with CI=true |
 | M3 every rule has fixtures; [VERIFY] at info | met | `TestLintRuleFixtures`; catalogue notes |
-| M4 new Doctor rules | partly met (6 of 48: RET-006, LCM-002/003/004, GW-007/008) | ADR-030 deviation 5; `internal/rules/lcm`, `internal/rules/gw` tests |
+| M4 new Doctor rules | partly met (7 of 48: RET-006, LCM-002/003/004, GW-007/008/011) | ADR-030 deviation 5; `internal/rules/lcm`, `internal/rules/gw` tests |
 | M5 recorded tests, KQL check, k-anonymity, manager report | met | `internal/insights/...` tests |
 | M6 advisors and cost formulas on recorded fixtures | met (no price table ships) | `TestAdvisors`, `TestCheckRecorded` |
 | M7 metrics, no-content result, RET-006, apply-to-dev guard | met | retrieval-lab tests; `internal/rules/ret` |

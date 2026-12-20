@@ -2,31 +2,63 @@ id: FND-GW-011
 version: 1
 group: GW
 title: Semantic cache without a vector-capable Redis
-description: A semantic cache policy is configured without a Redis backend that supports vector search.
-status: product-opinion
+description: >-
+  An AI API calls llm-semantic-cache-lookup, but its API Management instance has no external cache backed by Azure Managed
+  Redis with the RediSearch module. Semantic caching requires that cache; RediSearch can be enabled only when the Redis is
+  created.
+status: verified
 phases:
 - m4
 inputs:
 - bicep-arm
 basis:
-- opinion
+- platform
 - reliability
 category: nice-to-have
 pillar: reliability
 severity:
-  dev: info
-  test: info
-  prod: info
+  dev: error
+  test: error
+  prod: error
 compatibility:
   apiVersions: []
   preview: false
-  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+  notes: The API Management versions verified by FND-GW-002 (runtimegw.KnownAPIVersion); other versions are uncertain. Cache
+    resources are read from Microsoft.ApiManagement/service/caches and Microsoft.Cache/redisEnterprise/databases.
 evidence:
-  description: Compiled ARM API Management policies (semantic cache lookup) and cache resources.
+  description: >-
+    Compiled ARM: effective inbound policy of each AI API (llm-semantic-cache-lookup), the service's
+    Microsoft.ApiManagement/service/caches resources (properties.resourceId) and the Azure Managed Redis databases
+    (Microsoft.Cache/redisEnterprise/databases properties.modules[].name).
   confidence: likely
-recommendation: Use a Redis backend with vector search for semantic caching.
-fix: Configure the external cache.
-sources: []
+recommendation: Create an Azure Managed Redis instance with the RediSearch module and configure it as the external cache of the API Management instance.
+fix: >-
+  Create Microsoft.Cache/redisEnterprise with a database whose modules include RediSearch (only possible at creation), then
+  add Microsoft.ApiManagement/service/caches with resourceId pointing to it.
+sources:
+  - url: https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching
+    note: >-
+      Prerequisites: an Azure Managed Redis instance with the RediSearch module, configured as an external cache in API
+      Management; RediSearch can be enabled only when the cache is created (page updated 2026-08-24).
+  - url: https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy
+    note: >-
+      Policy llm-semantic-cache-lookup with required score-threshold and embeddings-backend-id (page updated 2026-08-19).
+  - url: https://learn.microsoft.com/azure/templates/microsoft.cache/redisenterprise/databases
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.cache/redisenterprise/databases
+    note: >-
+      Modules are properties.modules[].name (for example RediSearch) and can be added only at creation (page updated
+      2026-10-20). The Azure Managed Redis modules page points to the redisenterprise REST API and CLI for module
+      configuration.
+  - url: https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/caches
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/caches
+    note: >-
+      properties.resourceId is the original URI of the entity the cache points to (page updated 2026-10-20).
 overlap:
   decision: native
   provisional: true
@@ -48,17 +80,21 @@ overlap:
 implementation:
   owner: native
   package: internal/rules/gw
-testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+testability: >-
+  Offline from compiled ARM. A cache whose Redis is outside the template, or has no resourceId, is uncertain.
 tests:
   positive:
-  - to be written when implemented
+  - lookup without external cache
+  - Azure Managed Redis without RediSearch
+  - Azure Cache for Redis (Microsoft.Cache/redis)
   negative:
-  - to be written when implemented
+  - Azure Managed Redis with RediSearch
+  - no semantic cache policy
   skipped:
-  - not-implemented until the evaluator lands
-notes: 'Foundry Kit PRD v1 ID: GW-010 (Suite PRD section 9). Target severity after verification: E/E/E. UNVERIFIED: [VERIFY]
-  in the Suite PRD: the semantic cache policy names and backend requirements. Shipped as product opinion at info until verified
-  from a primary source (Suite PRD 18.4).'
+  - no ARM model
+  - Azure Managed Redis outside the template (uncertain)
+  - cache without resourceId (uncertain)
+notes: 'Foundry Kit PRD v1 ID: GW-010 (Suite PRD section 9). The [VERIFY] facts were verified on Microsoft Learn on 2026-12-20 and the rule moved to its target severity E/E/E.'
 product: doctor
 dataAccess: source
 packs:

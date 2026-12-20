@@ -6,28 +6,30 @@ Semantic cache without a vector-capable Redis
 
 ## DESCRIPTION
 
-A semantic cache policy is configured without a Redis backend that supports vector search.
+An AI API calls llm-semantic-cache-lookup, but its API Management instance has no external cache backed by Azure Managed Redis with the RediSearch module. Semantic caching requires that cache; RediSearch can be enabled only when the Redis is created.
 
 ## RECOMMENDATION
 
-Use a Redis backend with vector search for semantic caching.
+Create an Azure Managed Redis instance with the RediSearch module and configure it as the external cache of the API Management instance.
 
 ## EXAMPLES
 
 ```
-Configure the external cache.
+Create Microsoft.Cache/redisEnterprise with a database whose modules include RediSearch (only possible at creation), then add Microsoft.ApiManagement/service/caches with resourceId pointing to it.
 ```
 
 ## NOTES
 
-- Severity dev/test/prod: info/info/info (PSRule: Information/Information/Information).
-- Catalogue status: product-opinion. Catalogue decision: native.
+- Severity dev/test/prod: error/error/error (PSRule: Error/Error/Error).
+- Catalogue status: verified. Catalogue decision: native.
 - Evaluation class: needs-input. Status: not-evaluated.
 - Not evaluated by PSRule: Suite rule added after the v1 export decisions; it reads repository files that PSRule does not receive.
 - How to feed it: None implemented. Use Foundry Doctor.
 - This rule never reports Pass in PSRule.
-- Product opinion: the behaviour is not documented as an Azure or Foundry platform fact.
 
 ## LINKS
 
-- No source recorded yet; the rule ships at info until its facts are verified.
+- [https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching](https://learn.microsoft.com/azure/api-management/azure-openai-enable-semantic-caching) (last verified 2026-12-20)
+- [https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy](https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy) (last verified 2026-12-20)
+- [https://learn.microsoft.com/azure/templates/microsoft.cache/redisenterprise/databases](https://learn.microsoft.com/azure/templates/microsoft.cache/redisenterprise/databases) (last verified 2026-12-20)
+- [https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/caches](https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/caches) (last verified 2026-12-20)

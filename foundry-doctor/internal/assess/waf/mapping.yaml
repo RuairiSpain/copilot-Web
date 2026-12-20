@@ -246,7 +246,7 @@ excluded:
 - rule: FND-GW-010
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-GW-011
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Foundry Doctor Suite AI gateway rule (phase m4); it needs gateway metadata that `assess waf` does not load (ADR-026)."
 - rule: FND-HOST-011
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-IDN-011

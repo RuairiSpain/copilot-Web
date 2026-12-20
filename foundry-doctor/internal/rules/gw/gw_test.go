@@ -51,7 +51,7 @@ func res(typ, name string, props map[string]any) sdk.ARMResource {
 }
 
 func TestRegisterIDs(t *testing.T) {
-	want := []string{"FND-GW-001", "FND-GW-002", "FND-GW-003", "FND-GW-004", "FND-GW-005", "FND-GW-006", "FND-GW-007", "FND-GW-008"}
+	want := []string{"FND-GW-001", "FND-GW-002", "FND-GW-003", "FND-GW-004", "FND-GW-005", "FND-GW-006", "FND-GW-007", "FND-GW-008", "FND-GW-011"}
 	got := Register()
 	if len(got) != len(want) {
 		t.Fatalf("got %d rules", len(got))
@@ -885,5 +885,58 @@ func TestGW007And008Skip(t *testing.T) {
 		if id == "FND-GW-008" && len(cond.Findings) != 1 {
 			t.Fatalf("%s inside <choose>: %+v", id, cond)
 		}
+	}
+}
+
+const semLookup = `<llm-semantic-cache-lookup score-threshold="0.15" embeddings-backend-id="emb" embeddings-backend-auth="system-assigned" />`
+
+func withCache(m model, extra ...sdk.ARMResource) model { return append(m, extra...) }
+
+func apimCache(resourceID string) sdk.ARMResource {
+	return res("Microsoft.ApiManagement/service/caches", "apim/redis", map[string]any{"connectionString": "{{redis}}", "useFromLocation": "default", "resourceId": resourceID})
+}
+
+func redisDB(modules ...string) sdk.ARMResource {
+	var mods []any
+	for _, m := range modules {
+		mods = append(mods, map[string]any{"name": m})
+	}
+	return res("Microsoft.Cache/redisEnterprise/databases", "amr/default", map[string]any{"modules": mods})
+}
+
+func TestGW011SemanticCacheStore(t *testing.T) {
+	amr := "[resourceId('Microsoft.Cache/redisEnterprise', 'amr')]"
+	cluster := res("Microsoft.Cache/redisEnterprise", "amr", nil)
+	cases := []struct {
+		name string
+		m    model
+		want int    // findings
+		skip string // non-empty: want a skip containing it
+	}{
+		{"no semantic cache policy", metricModel(`<llm-emit-token-metric><dimension name="API ID" /></llm-emit-token-metric>`), 0, ""},
+		{"lookup without external cache", metricModel(semLookup), 1, ""},
+		{"AMR with RediSearch", withCache(metricModel(semLookup), apimCache(amr), cluster, redisDB("RedisJSON", "RediSearch")), 0, ""},
+		{"AMR without RediSearch", withCache(metricModel(semLookup), apimCache(amr), cluster, redisDB("RedisBloom")), 1, ""},
+		{"Azure Cache for Redis", withCache(metricModel(semLookup), apimCache("[resourceId('Microsoft.Cache/redis', 'old')]")), 1, ""},
+		{"AMR outside template", withCache(metricModel(semLookup), apimCache(amr)), 0, "outside the template"},
+		{"AMR cluster without database", withCache(metricModel(semLookup), apimCache(amr), cluster), 0, "no database in the template"},
+		{"cache without resourceId", withCache(metricModel(semLookup), apimCache("")), 0, "no resourceId"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := mustEval(t, "FND-GW-011", &sdk.Input{ARM: c.m})
+			if c.skip != "" {
+				if got.Skipped == nil || !strings.Contains(got.Skipped.Reason, c.skip) {
+					t.Fatalf("want skip containing %q, got %+v", c.skip, got)
+				}
+				return
+			}
+			if got.Skipped != nil || len(got.Findings) != c.want {
+				t.Fatalf("want %d findings, got %+v", c.want, got)
+			}
+		})
+	}
+	if got := mustEval(t, "FND-GW-011", &sdk.Input{}); got.Skipped == nil {
+		t.Fatalf("want a skip without ARM, got %+v", got)
 	}
 }

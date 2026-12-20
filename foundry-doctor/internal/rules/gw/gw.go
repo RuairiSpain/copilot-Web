@@ -32,6 +32,7 @@ func Register() []sdk.Rule {
 		rule{id: "FND-GW-006", fn: eval006},
 		rule{id: "FND-GW-007", fn: eval007},
 		rule{id: "FND-GW-008", fn: eval008},
+		rule{id: "FND-GW-011", fn: eval011},
 	}
 }
 
@@ -1272,6 +1273,136 @@ func evalMetricDimensions(in *sdk.Input, check policyCheck) sdk.Result {
 				continue
 			}
 			evaluateAPI(a, svc, api, check)
+		}
+	}
+	if !seen && len(a.note) == 0 {
+		return sdk.Result{Skipped: &sdk.Skip{Reason: "api-not-fronting-a-model-endpoint"}}
+	}
+	return a.result()
+}
+
+// Semantic caching (FND-GW-011). llm-semantic-cache-lookup needs an Azure
+// Managed Redis instance with the RediSearch module, configured as an external
+// cache of the API Management instance; the module can be enabled only when
+// the cache is created (learn.microsoft.com, "Enable semantic caching for LLM
+// APIs in Azure API Management"). Azure Managed Redis is the
+// Microsoft.Cache/redisEnterprise resource type; modules are
+// properties.modules[].name of its databases.
+const (
+	typeAPIMCache     = "microsoft.apimanagement/service/caches"
+	typeRedisCluster  = "microsoft.cache/redisenterprise"
+	typeRedisDatabase = "microsoft.cache/redisenterprise/databases"
+)
+
+var basicRedisRef = regexp.MustCompile(`(?i)microsoft\.cache/redis(['/]|$)`)
+
+// cacheVerdict reports whether service svc has an external cache that can
+// serve semantic caching: fail is a definite defect, note an uncertainty.
+// Both empty means a suitable cache exists.
+func cacheVerdict(in *sdk.Input, svc string) (fail, note string) {
+	var caches []sdk.ARMResource
+	clusters := map[string]bool{}
+	dbModules := map[string][]string{} // cluster -> module names of its databases
+	dbSeen := map[string]bool{}
+	for _, r := range in.ARM.Resources() {
+		if r.Conditional && strings.EqualFold(strings.TrimSpace(r.Condition), "false") {
+			continue
+		}
+		parts := strings.Split(r.Name, "/")
+		switch strings.ToLower(r.Type) {
+		case typeAPIMCache:
+			if len(parts) == 2 && strings.EqualFold(parts[0], svc) {
+				caches = append(caches, r)
+			}
+		case typeRedisCluster:
+			clusters[strings.ToLower(r.Name)] = true
+		case typeRedisDatabase:
+			if len(parts) != 2 {
+				continue
+			}
+			c := strings.ToLower(parts[0])
+			dbSeen[c] = true
+			mods, _ := r.Properties["modules"].([]any)
+			for _, m := range mods {
+				if mm, ok := m.(map[string]any); ok {
+					if n, ok := mm["name"].(string); ok {
+						dbModules[c] = append(dbModules[c], n)
+					}
+				}
+			}
+		}
+	}
+	if len(caches) == 0 {
+		return "no external cache (Microsoft.ApiManagement/service/caches) is configured on " + svc, ""
+	}
+	var fails, notes []string
+	for _, c := range caches {
+		rid, _ := c.Properties["resourceId"].(string)
+		low := strings.ToLower(rid)
+		switch {
+		case strings.TrimSpace(rid) == "":
+			notes = append(notes, "external cache "+c.Name+" has no resourceId; its Redis type is unknown")
+		case strings.Contains(low, typeRedisCluster):
+			cluster := ""
+			for n := range clusters {
+				if strings.Contains(low, "'"+n+"'") || strings.Contains(low, "/redisenterprise/"+n) {
+					cluster = n
+				}
+			}
+			switch {
+			case cluster == "":
+				notes = append(notes, "external cache "+c.Name+" points to Azure Managed Redis outside the template; its modules are unknown")
+			case !dbSeen[cluster]:
+				notes = append(notes, "Azure Managed Redis "+cluster+" has no database in the template; its modules are unknown")
+			case slices.ContainsFunc(dbModules[cluster], func(m string) bool { return strings.EqualFold(m, "RediSearch") }):
+				return "", ""
+			default:
+				fails = append(fails, "external cache "+c.Name+" uses Azure Managed Redis "+cluster+" without the RediSearch module")
+			}
+		case basicRedisRef.MatchString(rid):
+			fails = append(fails, "external cache "+c.Name+" points to Azure Cache for Redis (Microsoft.Cache/redis), not Azure Managed Redis with RediSearch")
+		default:
+			notes = append(notes, "external cache "+c.Name+" points to a resource that is not recognised as Redis")
+		}
+	}
+	if len(notes) > 0 {
+		return "", strings.Join(notes, "; ")
+	}
+	return strings.Join(fails, "; "), ""
+}
+
+// eval011 reports AI APIs that call llm-semantic-cache-lookup while their
+// service has no Azure Managed Redis cache with RediSearch.
+func eval011(in *sdk.Input) sdk.Result {
+	snap := snapshot(in)
+	a := &acc{}
+	seen := false
+	for _, svc := range sortedServices(snap) {
+		var verdict *[2]string
+		for _, api := range sortedAPIs(svc) {
+			if !aiAPI(a, svc, api) {
+				continue
+			}
+			seen = true
+			if !versionGate(a, svc, api) {
+				continue
+			}
+			evaluateAPI(a, svc, api, func(v runtimegw.EffectivePolicy) ([]failure, string) {
+				if len(runtimegw.FindElements(v.Inbound, "llm-semantic-cache-lookup")) == 0 {
+					return nil, ""
+				}
+				if verdict == nil {
+					f, n := cacheVerdict(in, svc.Name)
+					verdict = &[2]string{f, n}
+				}
+				if verdict[1] != "" {
+					return nil, verdict[1]
+				}
+				if verdict[0] != "" {
+					return []failure{{"semantic-cache-store", "llm-semantic-cache-lookup is used but " + verdict[0]}}, ""
+				}
+				return nil, ""
+			})
 		}
 	}
 	if !seen && len(a.note) == 0 {
