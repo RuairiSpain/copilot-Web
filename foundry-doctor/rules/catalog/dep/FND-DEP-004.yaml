@@ -143,3 +143,10 @@ notes: >-
   applied here, hence the lifecycleStatus check. The Learn examples use api-version 2024-10-01 (usages); this rule's path
   was read in the 2026-09-01 spec. The deployment-type naming (Standard, GlobalStandard, ProvisionedManaged and so on) is
   not asserted; the SKU name is compared as a string.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

@@ -65,7 +65,7 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-IQ-002 | Required key/content/title/vector/semantic fields | error | error | error | needs-live | not-evaluated | verified |
 | FND-IQ-003 | Vector field type, dimensions and profile | error | error | error | needs-live | not-evaluated | verified |
 | FND-IQ-004 | Vector dimensions match embedding deployment metadata | error | error | error | needs-live | not-evaluated | verified |
-| FND-IQ-005 | Retrieval mode supported by index and service tier | error | error | error | needs-live | not-evaluated | verified |
+| FND-IQ-005 | Retrieval mode supported by index and service tier | error | error | error | needs-live | not-evaluated | verified, unverified notes |
 | FND-IQ-006 | Chunk overlap and hybrid weights valid | warning | warning | warning | needs-live | not-evaluated | verified |
 | FND-IQ-007 | Knowledge source type/API and planning model supported | warning | warning | warning | needs-live | not-evaluated | verified |
 | FND-IQ-008 | Source connection uses managed identity | warning | error | error | needs-live | not-evaluated | verified |
@@ -110,7 +110,7 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-RUN-005 | Agent tools/connections respond | info | warning | warning | needs-live | not-evaluated | product-opinion, unverified notes |
 | FND-RUN-006 | Search index/documents/vector/indexer health | warning | error | error | needs-live | not-evaluated | verified, unverified notes |
 | FND-RUN-007 | Diagnostic logs are arriving | info | warning | warning | needs-live | not-evaluated | verified, unverified notes |
-| FND-RUN-008 | Deployed properties versus compiled template drift | info | info | warning | needs-live | not-evaluated | product-opinion, unverified notes |
+| FND-RUN-008 | Deployed properties versus compiled template drift | info | info | warning | needs-live | not-evaluated | product-opinion |
 | FND-SEC-001 | Foundry local authentication disabled | warning | error | error | static-yaml | evaluated-subset | verified |
 | FND-SEC-002 | AI Search key authentication disabled or RBAC-only | warning | error | error | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-SEC-003 | Cosmos DB local authentication disabled | warning | error | error | static-yaml | evaluated-subset | verified, unverified notes |
@@ -121,7 +121,7 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-SEC-008 | Relevant Defender plans enabled | info | warning | warning | needs-live | not-evaluated | verified, unverified notes |
 | FND-SEC-009 | Policy coverage and compliance evidence | info | info | warning | needs-live | not-evaluated | product-opinion |
 | FND-SEC-010 | Customer-managed keys informational | info | info | info | static-yaml | evaluated-subset | verified |
-| FND-SEC-011 | Controlled outbound egress informational | info | info | info | static-yaml | evaluated-subset | verified |
+| FND-SEC-011 | Controlled outbound egress informational | info | info | info | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-SEC-012 | Gateway telemetry avoids raw prompt/completion logging | info | warning | error | needs-input | not-evaluated | verified |
 | FND-SEC-013 | Gateway tenant validation is robust | warning | error | error | needs-input | not-evaluated | verified |
 | FND-SEC-014 | Secrets not emitted as Bicep outputs | warning | error | error | needs-input | not-evaluated | verified |

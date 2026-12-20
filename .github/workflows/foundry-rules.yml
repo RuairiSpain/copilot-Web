@@ -7,10 +7,14 @@ on:
   pull_request:
     paths:
       - 'foundry-rules/**'
+      - 'foundry-doctor/rules/catalog/**'
+      - 'foundry-doctor/exporters/psrule/**'
       - '.github/workflows/foundry-rules.yml'
   push:
     paths:
       - 'foundry-rules/**'
+      - 'foundry-doctor/rules/catalog/**'
+      - 'foundry-doctor/exporters/psrule/**'
       - '.github/workflows/foundry-rules.yml'
 
 permissions:
@@ -41,12 +45,19 @@ jobs:
           persist-credentials: false
 
       # GitHub-hosted runners ship Python; no third-party setup action is needed (none is SHA-pinned in this repo).
-      - name: Static checks (verify.py)
+      - name: Regenerate and check for drift (Suite PRD X-03)
         shell: bash
         run: |
           PY="$(command -v python3 || command -v python)"
           "$PY" -m pip install pyyaml
-          "$PY" foundry-rules/tools/verify.py
+          "$PY" foundry-doctor/exporters/psrule/generate.py
+          git diff --exit-code -- foundry-rules || { echo "foundry-rules is stale: run python3 foundry-doctor/exporters/psrule/generate.py"; exit 1; }
+
+      - name: Static checks (verify.py)
+        shell: bash
+        run: |
+          PY="$(command -v python3 || command -v python)"
+          "$PY" foundry-doctor/exporters/psrule/verify.py
 
       - name: Install PSRule.Rules.Azure
         shell: pwsh

@@ -171,3 +171,9 @@ notes: >-
   endpoints; the virtual-network article that explains it was not in the local sources.
   Defender assessment keys come from the policy definitions, not from a Defender recommendations
   reference. DDoS plan pricing is deliberately not stated.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

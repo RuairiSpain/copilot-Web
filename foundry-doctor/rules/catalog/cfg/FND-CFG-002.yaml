@@ -116,3 +116,9 @@ notes: >-
   Product boundary: connection, toolbox and routine naming was removed because their collision
   consequences were inferred rather than documented. Overlap decision is provisional until the
   configured Defender and Advisor catalogues are searched.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -143,3 +143,9 @@ notes: >-
   capability settings article lists Azure Cosmos DB for NoSQL or Azure AI Search as vectorStore, while the
   2026-07-15-preview specification restricts vectorStore to Microsoft.Search/searchServices; the rule follows the
   specification for capabilitySettings and the connection ResourceId otherwise.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

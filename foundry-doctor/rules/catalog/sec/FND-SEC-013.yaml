@@ -97,3 +97,9 @@ testability: Deterministic XML analysis of policy documents; no network access.
 notes: 'Phase 8; policy XML is not a versioned ARM property so no API version applies. Whether organizations/common
   is unacceptable is a security judgement (documented behaviour: accepts any directory), hence basis security and
   not platform.'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

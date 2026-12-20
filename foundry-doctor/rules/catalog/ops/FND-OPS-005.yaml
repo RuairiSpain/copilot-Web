@@ -179,3 +179,9 @@ notes: >-
   unless the length is determinable. Spec disagreement (Phase 0 Azure black belt review): the Cosmos DB spec (2026-03-15
   CheckNameExists) allows names of 3 to 50 characters while Learn says 3 to 44; the rule enforces only violations both sources
   reject, as for Foundry account names.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -113,6 +113,7 @@ func assessWAF(ctx context.Context, svc Services, req AssessRequest, stdout io.W
 	if err != nil {
 		return 0, fmt.Errorf("load rule catalogue: %w", err)
 	}
+	catalogRules = catalog.ForProduct(catalogRules, catalog.ProductDoctor)
 	defs, err := waf.Definitions(catalogRules)
 	if err != nil {
 		return 0, fmt.Errorf("load WAF mapping: %w", err)

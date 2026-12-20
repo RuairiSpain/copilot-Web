@@ -190,3 +190,9 @@ notes: >-
   Management meter names (naming pattern only), the Cosmos 100 RU/s meter name, whether provisioned throughput (PTU) meters can be
   priced from the public API, the Search default replica and partition counts when absent. Control-plane and Advisor inputs are
   deferred (ADR-025). Mapped IDs are intentionally empty.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

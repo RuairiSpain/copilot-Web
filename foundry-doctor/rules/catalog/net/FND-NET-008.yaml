@@ -125,3 +125,9 @@ notes: >-
   toggle. Serverless Developer appears as a tier column in the limits article, which says private endpoints
   and IP firewall rules are supported for it, but its SKU name is not in the 2025-05-01 stable ARM
   enum, so it is never treated as Free. Unverified: Defender for Cloud/Advisor mapping.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -36,3 +36,4 @@ resource search 'Microsoft.Search/searchServices@2025-05-01' = {
 - [https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-enable-disable](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-enable-disable) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-index](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-index) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/resource-manager/Microsoft.Search/Search](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/resource-manager/Microsoft.Search/Search) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob) (last verified 2026-10-18)

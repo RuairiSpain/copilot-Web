@@ -213,3 +213,9 @@ notes: >-
   not checked statically: the Cosmos DB Built-in Data Contributor SQL role GUID, the Foundry Agent Consumer role, any Key
   Vault role for the project identity, and the hosted-agent roles. Equivalent custom roles and role supersets (for example
   Owner-type roles) are not recognised and a role other than the listed GUID is not accepted.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

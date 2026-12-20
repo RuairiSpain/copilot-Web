@@ -203,3 +203,9 @@ notes: >-
   compiled model deliberately excludes secure defaults), and whether a .env file is tracked by git. Those parts of the
   description stay deferred. UNVERIFIED: that every Azure property whose name ends in a credential word is a
   credential; the property-name check therefore requires a plausible literal and is not applied to expressions.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

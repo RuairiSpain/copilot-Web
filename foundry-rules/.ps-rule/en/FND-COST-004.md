@@ -6,7 +6,7 @@ Informational monthly fixed-capacity estimate
 
 ## DESCRIPTION
 
-Report an informational, per-environment monthly range for the fixed-capacity resources in the compiled plan (AI Search units, API Management units, Cosmos DB provisioned RU/s and similar verified meters) using public retail prices, with the assumptions, region, currency, price date and the resources that are excluded. It never produces a pass or fail and never estimates token consumption.
+Report an informational monthly range for the fixed-capacity resources in the compiled plan (AI Search units, API Management units, Cosmos DB provisioned RU/s and similar verified meters) using public retail prices from the local price cache, with the assumptions, currency, price date and the components that could not be priced. One info finding carries the plan estimate; components that could not be priced or modelled are listed as separate incomplete items. It never produces a pass or fail and never estimates token consumption.
 
 ## RECOMMENDATION
 
@@ -15,7 +15,7 @@ Treat the figure as a planning aid for comparing dev, test and prod fixed capaci
 ## EXAMPLES
 
 ```
-foundry-doctor cost --env prod --compare dev
+foundry-doctor cost --environment prod --compare dev
 ```
 
 ## NOTES
@@ -35,4 +35,5 @@ foundry-doctor cost --env prod --compare dev
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimdeployment.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimdeployment.json) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cosmos-db/resource-manager/Microsoft.DocumentDB/DocumentDB/stable/2026-03-15/openapi.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cosmos-db/resource-manager/Microsoft.DocumentDB/DocumentDB/stable/2026-03-15/openapi.json) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/foundry/concepts/manage-costs](https://learn.microsoft.com/azure/foundry/concepts/manage-costs) (last verified 2026-10-04)
-- [https://learn.microsoft.com/rest/api/cost-management/retail-prices/azure-retail-prices](https://learn.microsoft.com/rest/api/cost-management/retail-prices/azure-retail-prices) (last verified 2026-10-04)
+- [https://learn.microsoft.com/rest/api/cost-management/retail-prices/azure-retail-prices](https://learn.microsoft.com/rest/api/cost-management/retail-prices/azure-retail-prices) (last verified 2026-10-18)
+- [https://azure.microsoft.com/pricing/details/cosmos-db/standard-provisioned/](https://azure.microsoft.com/pricing/details/cosmos-db/standard-provisioned/) (last verified 2026-10-18)

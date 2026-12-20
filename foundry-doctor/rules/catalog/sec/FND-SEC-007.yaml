@@ -179,3 +179,9 @@ notes: >-
   is UNVERIFIED (no source names it) and is now uncertain. Content filter fields were read in the CognitiveServices
   2026-09-01 spec (RaiPolicyProperties.contentFilters, RaiPolicyContentFilter.enabled, severityThreshold, blocking, source)
   on 2026-10-19; the azure.yaml leg is gated on the azd schema (ADR-029).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

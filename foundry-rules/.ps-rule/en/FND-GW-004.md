@@ -42,3 +42,4 @@ resource embeddings 'Microsoft.ApiManagement/service/apis@2024-05-01' = {
 - [https://learn.microsoft.com/azure/api-management/import-and-publish](https://learn.microsoft.com/azure/api-management/import-and-publish) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/api-management/graphql-api](https://learn.microsoft.com/azure/api-management/graphql-api) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies](https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies) (last verified 2026-10-18)

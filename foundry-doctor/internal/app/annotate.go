@@ -250,7 +250,7 @@ func collectAnnotationRun(ctx context.Context, svc Services, req AnnotateRequest
 	}
 	out, err := svc.Engine.Run(ctx, RunInput{
 		Profile: set.Profile, Environment: set.Environment, AzdVersion: set.AzdVersion,
-		Selectors: set.Rules, Exclude: set.Exclude, Source: src, Local: true,
+		Selectors: set.Rules, Exclude: set.Exclude, Packs: set.Packs, Source: src, Local: true,
 		AzureYAML: doc, ARM: arm, Policy: MapPolicy(set.Policy),
 	})
 	if err != nil {

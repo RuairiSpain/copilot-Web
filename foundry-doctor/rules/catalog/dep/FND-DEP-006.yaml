@@ -147,3 +147,10 @@ notes: >-
   not assert a window, it reports scheduledPurgeDate from the API. Key Vault Learn pages (soft-delete overview,
   key vault recovery) are in a repository not reachable here, hence the likely confidence for Key Vault. The
   exact APIM spec file name was not recorded in the scan; the path and api-version were confirmed.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

@@ -115,3 +115,9 @@ tests:
 testability: Unit tests on compiled ARM fixtures; live mode tests use recorded control-plane responses.
 notes: 'Basis is waf/wara, not platform: the SLA thresholds are documented, but a lower replica count deploys fine. Free tier
   statement comes from the limits article. Availability zone placement of replicas is not asserted (WARA text only).'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

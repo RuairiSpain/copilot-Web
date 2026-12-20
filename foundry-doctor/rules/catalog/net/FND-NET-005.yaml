@@ -119,3 +119,9 @@ notes: >-
   Unverified: the Foundry docs say the Foundry resource must match the VNet region but do not say
   whether a peered VNet in another region is acceptable for the endpoint VNet; the rule accepts only the
   documented same-region-as-own-VNet condition.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

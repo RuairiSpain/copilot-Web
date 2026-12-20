@@ -182,7 +182,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-COST-002 source: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types (verified 2026-10-04)
+# FND-COST-002 source: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types (verified 2026-10-18)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1712,7 +1712,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-RUN-003 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json (verified 2026-10-04)
+# FND-RUN-003 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json (verified 2026-10-17)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1731,7 +1731,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-RUN-004 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json (verified 2026-10-04)
+# FND-RUN-004 source: https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-cognitiveservices-accounts-metrics (verified 2026-10-18)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1750,7 +1750,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-RUN-005 source: https://github.com/Azure/azure-dev/blob/main/cli/azd/extensions/azure.ai.agents/internal/cmd/doctor/checks_agent_status.go (verified 2026-10-04)
+# FND-RUN-005 source: https://github.com/Azure/azure-dev/blob/main/cli/azd/extensions/azure.ai.agents/internal/project/service_target_agent.go (verified 2026-10-18)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1769,7 +1769,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-RUN-006 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json (verified 2026-10-04)
+# FND-RUN-006 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json (verified 2026-10-17)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1807,7 +1807,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-RUN-008 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Resources/deployments/stable/2025-04-01/deployments.json (verified 2026-10-04)
+# FND-RUN-008 source: https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json (verified 2026-10-19)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:

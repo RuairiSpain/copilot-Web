@@ -15,7 +15,7 @@ All notable Foundry Doctor changes are recorded here.
 - strict v1 config schema documentation in `docs/configuration.md`
 - local release rehearsal script and install scripts
 - CSA demo runbook in `docs/demo/README.md`
-- V1 product ADR addenda in `docs/adr/`
+- V1 product ADR addenda in `docs/adr/` (moved to `docs/decisions/` in the suite release)
 
 ### Changed
 

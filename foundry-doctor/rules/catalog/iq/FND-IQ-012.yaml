@@ -130,3 +130,10 @@ notes: >-
   is reliability (not platform) with confidence likely until the documentation and the spec agree. Billing mode
   is not asserted as required for dev.
   Round-1 fix (2026-10-18): the semantic leg needs the knowledge-source plane and skips (no-index-backed-knowledge-source, or data plane not read) instead of passing; an absent semanticSearch is uncertain (management-api-version-without-property). Management version 2024-07-01 was removed from the accepted set (it is the data-plane GA version).
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

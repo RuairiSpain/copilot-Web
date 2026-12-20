@@ -145,3 +145,10 @@ notes: >-
   The Foundry docs describe 429 capacity pressure as distinct from quota; this rule does not model it.
   Quota units differ by deployment type; only the documented example (thousands of tokens per minute) is
   asserted.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

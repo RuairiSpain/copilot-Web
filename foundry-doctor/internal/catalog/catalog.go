@@ -68,6 +68,25 @@ type Rule struct {
 	Tests          Tests          `yaml:"tests"`
 	Testability    string         `yaml:"testability"`
 	Notes          string         `yaml:"notes"`
+
+	// Suite fields (Foundry Doctor Suite PRD section 8.1).
+
+	// Product names the engine that evaluates the rule.
+	Product string `yaml:"product"`
+	// DataAccess is the highest data-access level the rule reads (PRD 4.1).
+	DataAccess string `yaml:"dataAccess"`
+	// Packs lists the packs that include the rule. Generated pack files are
+	// built from this field.
+	Packs []string `yaml:"packs"`
+	// Detector is the declarative Lint detector. Required for product lint.
+	Detector *Detector `yaml:"detector"`
+	// FixClass says whether `fix` may apply the remediation mechanically.
+	FixClass string `yaml:"fixClass"`
+	// PreviewSubject is true when the rule checks how a preview feature is
+	// configured; such rules are capped at warning unless platform-basis.
+	PreviewSubject bool `yaml:"previewSubject"`
+	// RelatedRules links rules in other products about the same risk.
+	RelatedRules []string `yaml:"relatedRules"`
 }
 
 // Severity holds the per-profile severity.
@@ -428,7 +447,8 @@ var (
 	coverages    = set("none", "partial", "full")
 	pillars      = set("", "security", "reliability", "cost", "operations", "performance")
 	owners       = set("native", "psrule", "azure-policy", "defender", "advisor", "bicep", "checkov", "adapter")
-	inputPlanes  = set("azure.yaml", "bicep-arm", "azd-env", "control-plane", "data-plane", "network", "external-tool")
+	inputPlanes  = set("azure.yaml", "bicep-arm", "azd-env", "control-plane", "data-plane", "network", "external-tool",
+		"source-code", "prompt", "skill", "pipeline", "dataset", "dockerfile", "telemetry", "retrieval-results")
 	basisValues  = set("platform", "security", "waf", "wara", "opinion", "reliability", "cost", "operations")
 	phaseValues  = set("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "later", "future")
 	overlapTools = []string{"psrule", "azurePolicy", "defender", "advisor", "bicepLinter", "checkov"}
@@ -640,6 +660,7 @@ func Validate(rules []Rule, opt Options) error {
 		}
 		validateSources(r, opt, add)
 		validateOrigins(r, add)
+		validateSuiteFields(r, add)
 		if r.Status != StatusProposed {
 			validateResearched(r, add)
 		}

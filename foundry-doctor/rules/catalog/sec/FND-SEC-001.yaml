@@ -112,3 +112,9 @@ notes: >-
   for Cloud and Advisor recommendation IDs for this control were not verifiable from the local clones and are left empty.
   The waf basis was removed after the Phase 0 Azure black belt review because no WAF pillar tag or WARA recommendation is
   cited here; the WAF mapping is added in Phase 4 when the guidance is verified.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

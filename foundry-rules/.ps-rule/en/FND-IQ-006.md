@@ -34,3 +34,4 @@ Keep pageOverlapLength below half of maximumPageLength (the docs recommend rough
 - [https://learn.microsoft.com/azure/search/vector-search-how-to-chunk-documents](https://learn.microsoft.com/azure/search/vector-search-how-to-chunk-documents) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/vector-search-how-to-query](https://learn.microsoft.com/azure/search/vector-search-how-to-query) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob) (last verified 2026-10-18)

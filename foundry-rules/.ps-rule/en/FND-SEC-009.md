@@ -6,7 +6,7 @@ Policy coverage and compliance evidence
 
 ## DESCRIPTION
 
-Evidence report on whether Azure Policy assignments at the subscription or resource group scope cover the built-in definitions that Foundry Doctor maps in SEC-001 to SEC-006 and SEC-010, whether any assignment is in DoNotEnforce mode, and what the current compliance state is. Informational in dev, warning in prod. The expectation that an environment assigns these policies is a product opinion.
+Evidence report on whether Azure Policy assignments at the subscription or resource group scope cover the built-in definitions that Foundry Doctor maps in SEC-001 to SEC-006 and SEC-010, whether any assignment is in DoNotEnforce mode, and what the current compliance state is. Informational in dev, warning in prod. The expectation that an environment assigns these policies is a product opinion. The static leg reads Microsoft.Authorization/policyAssignments in the compiled template, and the list of mapped definition IDs can be replaced with the policy key azurePolicy.mappedDefinitionIds.
 
 ## RECOMMENDATION
 
@@ -37,3 +37,8 @@ resource assign 'Microsoft.Authorization/policyAssignments@2025-01-01' = {
 
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Authorization/policy/stable/2025-01-01/policyAssignments.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/resources/resource-manager/Microsoft.Authorization/policy/stable/2025-01-01/policyAssignments.json) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/policyinsights/resource-manager/Microsoft.PolicyInsights/PolicyInsights/stable/2024-10-01/openapi.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/policyinsights/resource-manager/Microsoft.PolicyInsights/PolicyInsights/stable/2024-10-01/openapi.json) (last verified 2026-10-04)
+- [https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Azure%20Ai%20Services/DisableLocalAuth_Audit.json](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Azure%20Ai%20Services/DisableLocalAuth_Audit.json) (last verified 2026-10-19)
+- [https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Key%20Vault/SoftDeleteMustBeEnabled_Audit.json](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Key%20Vault/SoftDeleteMustBeEnabled_Audit.json) (last verified 2026-10-19)
+- [https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Key%20Vault/Recoverable_Audit.json](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Key%20Vault/Recoverable_Audit.json) (last verified 2026-10-19)
+- [https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Key%20Vault/Should_Use_RBAC.json](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Key%20Vault/Should_Use_RBAC.json) (last verified 2026-10-19)
+- [https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Cognitive%20Services/CustomerManagedKey_Audit.json](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Cognitive%20Services/CustomerManagedKey_Audit.json) (last verified 2026-10-19)

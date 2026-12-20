@@ -6,7 +6,7 @@ Cron expressions are valid
 
 ## DESCRIPTION
 
-In the reviewed azure.ai.routines 1.0.0-beta.8 schema shape, a trigger whose type is recurring and whose schedule key is cron_expression must carry a valid 5-field cron expression with an interval of at least five minutes. Other type/key spellings and time_zone requirements conflict across the reviewed sources and are not treated as equivalent.
+A routine trigger must carry a valid 5-field cron expression with an interval of at least five minutes. Two spellings are evaluated: type recurring with cron_expression and time_zone (azure.ai.routines 1.0.0-beta.8 schema) and type schedule with cronExpression and timeZone (beta.9, beta.10 and main schemas). Other type/key spellings and time_zone requirements conflict across the reviewed sources and are reported as uncertain.
 
 ## RECOMMENDATION
 

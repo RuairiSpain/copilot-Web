@@ -141,3 +141,9 @@ notes: >-
   conditions; the Microsoft.Security pricings spec does not enumerate plan names beyond a StorageAccounts example). Whether
   a web app in the template is a Foundry workload is not provable, so AppServices is relevant for any Microsoft.Web/sites.
   Absent plans were a generic unresolved skip in version 2; they now name the missing capability.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

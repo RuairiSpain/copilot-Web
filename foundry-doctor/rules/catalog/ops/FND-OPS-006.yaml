@@ -138,3 +138,9 @@ notes: >-
   carry Foundry traces is not enumerated beyond the App* tables named on the Learn page. The waf basis was removed after
   the Phase 0 Azure black belt review because no WAF pillar tag or WARA recommendation is cited here; the WAF mapping is
   added in Phase 4 when the guidance is verified.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

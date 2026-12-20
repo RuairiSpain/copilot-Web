@@ -161,3 +161,10 @@ notes: >-
   and are not evaluated. Azure Policy d5448c98-e503-4fdd-bcd2-784960c00d04 (APIM policies should inherit parent scope policies
   using <base />) is context only, not an equivalent, and is no longer a mapped ID.
   Round-1 fix (2026-10-18): the effective inbound policy is resolved per operation and per product (global, product, API, operation) honouring <base/>; an operation that drops <base/> fails on its own, and product-dependent coverage is uncertain. Unparsable policy XML, external links, include-fragment without the fragment in the template and validation only inside <choose> are uncertain. Tenant hint: a tenant GUID or a domain path segment other than common, organizations or consumers. APIM resources outside api-versions 2024-05-01 and 2025-09-01-preview are uncertain.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-gateway
+fixClass: none
+previewSubject: false

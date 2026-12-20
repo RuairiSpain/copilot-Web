@@ -122,7 +122,7 @@ func preflightRun(ctx context.Context, svc Services, req PreflightRequest, stdou
 	out, err := svc.Preflight.Run(ctx, PreflightInput{
 		RunInput: RunInput{
 			Profile: set.Profile, Environment: set.Environment, AzdVersion: set.AzdVersion,
-			Selectors: set.Rules, Exclude: set.Exclude, Source: src,
+			Selectors: set.Rules, Exclude: set.Exclude, Packs: set.Packs, Source: src,
 			AzureYAML: doc, ARM: arm, Policy: MapPolicy(set.Policy),
 		},
 		Target: req.Target, WhatIf: req.WhatIf,
@@ -282,7 +282,7 @@ func azureClientForTenant(tenant string) (azure.Client, error) {
 }
 
 func (e preflightEngine) Run(ctx context.Context, in PreflightInput) (RunOutput, error) {
-	cat, err := e.cat.get(ctx)
+	cat, err := e.cat.doctor(ctx, in.Packs)
 	if err != nil {
 		return RunOutput{}, err
 	}

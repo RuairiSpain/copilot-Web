@@ -36,11 +36,15 @@ overlap: {decision: native, coverage: partial, rationale: "No Foundry-specific c
 implementation: {owner: native, package: internal/rules/sec}
 tests: {positive: [local auth enabled], negative: [local auth disabled], skipped: [input unavailable]}
 testability: Deterministic with the required input.
+product: doctor
+dataAccess: source
+packs: [foundry-core]
+fixClass: none
 `
 
-const seedSEC = "id: FND-SEC-001\nversion: 1\ngroup: SEC\ntitle: t\nstatus: proposed\nphases: [\"1\"]\n"
+const seedSEC = "id: FND-SEC-001\nversion: 1\ngroup: SEC\ntitle: t\nstatus: proposed\nphases: [\"1\"]\nproduct: doctor\ndataAccess: source\npacks: [foundry-core]\nfixClass: none\n"
 
-const seedProposed = "id: FND-CFG-001\nversion: 1\ngroup: CFG\ntitle: t\nstatus: proposed\nphases: [\"1\"]\n"
+const seedProposed = "id: FND-CFG-001\nversion: 1\ngroup: CFG\ntitle: t\nstatus: proposed\nphases: [\"1\"]\nproduct: doctor\ndataAccess: source\npacks: [foundry-core]\nfixClass: none\n"
 
 // with returns goodVerified with the first occurrence of old replaced by new, failing if old is absent.
 func with(t *testing.T, old, new string) string {
@@ -550,7 +554,7 @@ func TestValidateStatusSpecific(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 	// a dropped rule with decision drop is valid and skips the remaining checks
-	dropped := "id: FND-SEC-001\nversion: 1\ngroup: SEC\ntitle: t\nstatus: dropped\nphases: [\"1\"]\n" +
+	dropped := "id: FND-SEC-001\nversion: 1\ngroup: SEC\ntitle: t\nstatus: dropped\nphases: [\"1\"]\nproduct: doctor\ndataAccess: source\npacks: [foundry-core]\nfixClass: none\n" +
 		"overlap: {decision: drop, coverage: full, rationale: covered by an Azure Policy built-in}\n"
 	rules, _ = load(t, one(dropped))
 	if err := Validate(rules, Options{}); err != nil {

@@ -172,3 +172,10 @@ notes: >-
   no source documents a side-effect-free tool or MCP probe, hence
   product-opinion. Whether prompt agents report a status is not stated in the spec; an absent status is treated as active (spec default for non-hosted agents), UNVERIFIED for hosted agents. The
   api-version enum is not documented (parameter is any non-empty string); only v1 is recorded.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

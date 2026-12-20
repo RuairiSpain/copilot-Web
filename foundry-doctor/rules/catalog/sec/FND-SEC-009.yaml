@@ -138,3 +138,9 @@ notes: PolicyState.complianceState values were not enumerated in the spec defini
   were checked against the azure-policy repository (name and displayName read 2026-10-19). Coverage is not proven by an
   absent assignment because assignments may live at a parent scope, so a gap is uncertain, never a finding. The
   policy key azurePolicy.mappedDefinitionIds is read by the rule but is not defined in ADR-007 or the configuration schema yet.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

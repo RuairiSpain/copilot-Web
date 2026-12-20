@@ -127,3 +127,10 @@ notes: >-
   stated in the sources read, so basis is reliability (reference integrity), not platform. Revision and
   version-set handling of policies at API scope was not read.
   Round-1 fix (2026-10-18): evaluated per operation and product; return-response or mock-response count as an answer without a backend; unresolved policy or expression pool members are uncertain. APIM resources outside the verified api-versions are uncertain.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-gateway
+fixClass: none
+previewSubject: false

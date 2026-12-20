@@ -34,3 +34,5 @@ Target the API version that defines the knowledge source kind you use (most non-
 - [https://learn.microsoft.com/azure/search/agentic-knowledge-source-overview](https://learn.microsoft.com/azure/search/agentic-knowledge-source-overview) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-search-index](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-search-index) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed) (last verified 2026-10-18)
