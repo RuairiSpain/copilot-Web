@@ -79,3 +79,11 @@ detector:
   negative:
   - (?i)on[_-]?behalf[_-]?of|OnBehalfOfCredential|acquire_token_on_behalf_of|AcquireTokenOnBehalfOf|\bobo\b
   message: user-scoped data ($1) called with the app identity
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

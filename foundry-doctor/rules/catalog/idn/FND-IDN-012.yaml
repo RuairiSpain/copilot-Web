@@ -77,3 +77,11 @@ detector:
   patterns:
   - (?i)[\"'](x-client-[a-z\-]+)[\"']
   message: $1 header is not forwarded to downstream tools
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -79,3 +79,11 @@ detector:
   negative:
   - (?i)\[:\s*\w+\]|truncat|max_(tool_)?(output|chars)|MAX_TOOL|\.substring\(0|\.slice\(0
   message: tool output added without a size cap
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

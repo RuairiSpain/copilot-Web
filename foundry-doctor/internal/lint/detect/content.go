@@ -77,8 +77,9 @@ func (e *Evaluator) prompt(ctx context.Context, d *catalog.Detector, title strin
 			case "sections":
 				var missing []string
 				for _, s := range d.Sections {
-					if !e.rx(s).MatchString(text) {
-						missing = append(missing, sectionLabel(s))
+					label, re := catalog.SplitSection(s)
+					if !e.rx(re).MatchString(text) {
+						missing = append(missing, label)
 					}
 				}
 				if len(missing) > 0 {
@@ -113,15 +114,6 @@ func (e *Evaluator) prompt(ctx context.Context, d *catalog.Detector, title strin
 		}
 	}
 	return res, nil
-}
-
-func sectionLabel(re string) string {
-	s := strings.TrimPrefix(re, "(?i)")
-	s = strings.NewReplacer(`\b`, "", `\s*`, " ", `\s+`, " ", "(?:", "", ")", "", "^", "", "$", "", "#", "").Replace(s)
-	if i := strings.Index(s, "|"); i > 0 {
-		s = s[:i]
-	}
-	return strings.TrimSpace(s)
 }
 
 func approxTokens(s string) int { return len(s) / 4 }

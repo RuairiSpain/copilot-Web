@@ -81,3 +81,11 @@ detector:
   patterns:
   - (?i)require[_-]?approval[\"']?\s*[:=]\s*[\"']never[\"']
   message: MCP tool approval disabled (require_approval never)
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

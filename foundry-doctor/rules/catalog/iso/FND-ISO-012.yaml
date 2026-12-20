@@ -76,7 +76,16 @@ detector:
   - java
   - go
   patterns:
-  - (?i)/sessions/[^\"'\s]*/files|/sessions/\{
+  - (?i)(requests|httpx|client|session|http|_client)\.(get|post|put|delete|patch|request)\s*\(.*(/sessions/[^\"'\s]*/files|/sessions/\{)
+  - (?i)fetch\s*\(.*(/sessions/[^\"'\s`]*/files|/sessions/\$\{)
   negative:
   - (?i)user_?token|on_?behalf|x-ms-user-identity|user_assertion
   message: session or file call without the delegated identity
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

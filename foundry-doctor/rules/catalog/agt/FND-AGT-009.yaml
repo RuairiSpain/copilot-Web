@@ -78,7 +78,11 @@ detector:
   - sections
   - length
   maxTokens: 4000
+  excludePaths:
+  - '**/README*'
+  - '**/CHANGELOG*'
+  - '**/docs/**'
   sections:
-  - (?i)refus|declin|escalat
-  - (?i)\btools?\b
+  - refusal or escalation guidance::(?i)refus|declin|escalat
+  - tool-use rules::(?i)\btools?\b
   message: 'prompt: $1'

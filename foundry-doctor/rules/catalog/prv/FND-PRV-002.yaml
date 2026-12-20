@@ -81,3 +81,11 @@ detector:
   patterns:
   - (?i)[\"']?foundry-features[\"']?\s*[:=,]\s*[\"']([^\"']*preview)[\"']
   message: Foundry-Features header value $1 opts in to a preview feature
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

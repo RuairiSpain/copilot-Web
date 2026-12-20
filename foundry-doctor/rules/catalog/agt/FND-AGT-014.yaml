@@ -84,3 +84,11 @@ detector:
     - '(?im)^\s*(model|instructions):'
     lines: 10
   message: harness-managed fields set on a Copilot-harness agent
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

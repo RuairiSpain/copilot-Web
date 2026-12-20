@@ -76,7 +76,19 @@ detector:
   - go
   patterns:
   - session_quota_exceeded
+  near:
+    patterns:
+    - (?i)sleep|retry|Retry-After|wait|delay
+    lines: 6
   negative:
   - (?i)backoff|jitter|exponential|2\s*\*\*|Math\.pow|random
   negativeScope: near
   message: session_quota_exceeded handled without backoff
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

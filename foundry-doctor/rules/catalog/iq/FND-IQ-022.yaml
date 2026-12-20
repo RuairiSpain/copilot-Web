@@ -78,3 +78,11 @@ detector:
   - SearchClient\s*\(([^)]*)
   minPerFile: 2
   message: search client created for several indexes in one file
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -78,3 +78,11 @@ detector:
   - (?i)responses.*AzureRbac|AzureRbac.*responses
   negativeScope: line
   message: agent endpoint patch without responses and AzureRbac
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

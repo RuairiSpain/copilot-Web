@@ -80,3 +80,11 @@ detector:
   negative:
   - (?i)human[_ -]?review|reviewer|manual[_ -]?review|approval_queue
   message: model output sets a consequential decision ($1) with no human review in the file
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

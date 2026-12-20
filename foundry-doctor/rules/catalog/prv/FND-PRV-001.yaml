@@ -91,3 +91,11 @@ detector:
     lines: 15
   message: api-version $1 on a Foundry project endpoint call; it fails with 403 PreviewFeaturesDisabled when preview features
     are disabled
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

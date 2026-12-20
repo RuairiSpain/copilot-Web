@@ -79,3 +79,11 @@ detector:
   patterns:
   - (?i)[\"']foundry-features[\"']\s*[\]]?\s*[:=,]\s*[A-Za-z_$]
   message: Foundry-Features header value comes from a variable
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

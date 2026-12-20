@@ -82,3 +82,11 @@ detector:
   - --resource
   negativeScope: line
   message: az rest to the data plane without --resource
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

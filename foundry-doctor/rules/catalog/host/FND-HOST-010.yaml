@@ -79,3 +79,11 @@ detector:
     replace: '$1
 
       ENV PYTHONNOUSERSITE=1'
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

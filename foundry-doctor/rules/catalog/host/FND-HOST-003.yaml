@@ -79,3 +79,11 @@ detector:
   negative:
   - (?i)(stop|delete|end|close)_?session|Stop\w*Session|Delete\w*Session|sessions\.(stop|delete)
   message: sessions created and never stopped
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

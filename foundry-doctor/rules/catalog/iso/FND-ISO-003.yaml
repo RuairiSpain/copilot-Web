@@ -82,3 +82,11 @@ detector:
     - (?i)upload|/mnt/data|session[_-]?files|user[_-]?files
     lines: 3
   message: code loaded from an upload-writable path ($1)
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

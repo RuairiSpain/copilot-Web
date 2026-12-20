@@ -25,7 +25,7 @@ evidence:
   description: chat.completions.create or responses.create without max_tokens, max_completion_tokens or max_output_tokens.
   confidence: likely
 recommendation: Set an output token limit sized to the use case.
-fix: client.chat.completions.create(model=d, messages=m, max_completion_tokens=800)
+fix: Pass max_completion_tokens (or max_output_tokens) with a limit sized to the use case.
 sources: []
 overlap:
   decision: native
@@ -74,3 +74,11 @@ detector:
   - chat\.completions\.create|responses\.create
   argsAbsent: (?i)max_(output_|completion_)?tokens|maxTokens|maxOutputTokens|max_output_tokens
   message: model call without an output token limit
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

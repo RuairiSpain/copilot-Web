@@ -78,3 +78,11 @@ detector:
   - (?i)[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']\s+if\s+.+\s+else\s+[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']
   - (?i)\?\s*[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']\s*:\s*[\"'](gpt-[\w.\-]+|o[1-9][\w.\-]*)[\"']
   message: model chosen in code between $1 and $2
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

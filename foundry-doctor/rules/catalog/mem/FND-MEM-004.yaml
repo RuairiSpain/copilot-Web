@@ -78,3 +78,11 @@ detector:
   negative:
   - (?i)\bttl\b|time_?to_?live|retention|expir|_ttl|Ttl
   message: memory store created without retention
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

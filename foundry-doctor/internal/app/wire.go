@@ -122,6 +122,7 @@ func NewServices(stderr io.Writer, o Options) Services {
 		Suppress:  suppressFilter{},
 		Reporter:  reportAdapter{},
 		Explainer: lazyExplainer{cat: cat},
+		Suite:     cat,
 		Narrator:  newNarrator(cat, getenv),
 		Cost:      costEngine{},
 		Now:       time.Now,
@@ -321,6 +322,12 @@ func (l *lazyCatalog) get(ctx context.Context) ([]catalog.Rule, error) {
 		}
 	})
 	return l.rules, l.err
+}
+
+// Suite implements SuiteCatalog.
+func (l *lazyCatalog) Suite(ctx context.Context) ([]catalog.Rule, []catalog.PackDef, error) {
+	rs, err := l.get(ctx)
+	return rs, l.packs, err
 }
 
 // doctor returns the Doctor rules of the enabled packs (Suite PRD D-02). An

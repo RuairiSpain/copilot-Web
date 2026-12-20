@@ -80,3 +80,11 @@ detector:
   - (?i)SystemMessage\s*\(\s*\$?[\"']\{
   - (?i)(?:instructions|systemPrompt)\s*[:=]\s*`\$\{
   message: system prompt starts with a dynamic value
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

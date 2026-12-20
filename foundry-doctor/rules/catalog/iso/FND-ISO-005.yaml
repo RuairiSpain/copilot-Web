@@ -80,3 +80,11 @@ detector:
   negative:
   - (?i)rmtree|os\.remove|unlink|cleanup|Directory\.Delete|File\.Delete|rmSync
   message: session files written without clean-up
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

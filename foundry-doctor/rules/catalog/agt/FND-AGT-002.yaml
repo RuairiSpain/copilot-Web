@@ -70,7 +70,9 @@ detector:
   paths:
   - azure.yaml
   - '**/azure.yaml'
-  query: services.*.tools
+  scope: services.*
+  scopeMatch: host:\s*azure\.ai\.toolbox
+  query: tools
   maxItems: 15
   negative:
   - (?i)tool[_-]?search

@@ -82,3 +82,11 @@ detector:
     - (?i)chat\.completions\.create|responses\.create|GetChatCompletions|CompleteChat|ChatCompletionsClient|AzureOpenAI|AIProjectClient|get_openai_client
     lines: 40
   message: database client $1 opened next to model calls
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

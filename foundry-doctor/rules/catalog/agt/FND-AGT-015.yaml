@@ -70,6 +70,8 @@ detector:
   paths:
   - azure.yaml
   - '**/azure.yaml'
-  query: services.*.skills
+  scope: services.*
+  scopeMatch: host:\s*azure\.ai\.agent
+  query: skills
   maxItems: 50
   message: harness agent references $1 skills

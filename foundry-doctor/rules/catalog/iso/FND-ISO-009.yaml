@@ -81,3 +81,11 @@ detector:
     - 2\.0\.0
     lines: 40
   message: $1 header on container protocol 2.0.0
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

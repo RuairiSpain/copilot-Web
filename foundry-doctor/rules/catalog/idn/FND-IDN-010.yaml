@@ -81,3 +81,11 @@ detector:
   patterns:
   - (?i)[\"'](x-ms-user-identity)[\"']
   message: x-ms-user-identity sent; the caller needs the impersonation data action
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -86,3 +86,11 @@ detector:
   - (merge_or_upload_documents|merge_documents|MergeOrUploadDocuments|MergeDocuments|mergeOrUploadDocuments|mergeDocuments)\s*\(
   - '[\"'']@search\.action[\"'']\s*:\s*[\"''](merge|mergeOrUpload)[\"'']'
   message: '$1 partial update while the index has vector fields with stored: false'
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

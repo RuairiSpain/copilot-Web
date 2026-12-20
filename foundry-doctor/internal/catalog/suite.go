@@ -96,9 +96,14 @@ type Detector struct {
 	// Query (structured kind): a dotted path with * wildcards, evaluated on
 	// YAML or JSON documents. Match is a regex applied to the scalar value;
 	// Absent reports documents where the query has no match.
-	Query  string `yaml:"query"`
-	Match  string `yaml:"match"`
-	Absent bool   `yaml:"absent"`
+	Query string `yaml:"query"`
+	// Scope and ScopeMatch (structured): evaluate Query relative to each node
+	// matched by the Scope query whose YAML text matches ScopeMatch, for
+	// example scope services.* with scopeMatch "host: azure.ai.toolbox".
+	Scope      string `yaml:"scope"`
+	ScopeMatch string `yaml:"scopeMatch"`
+	Match      string `yaml:"match"`
+	Absent     bool   `yaml:"absent"`
 	// MaxItems (structured): report sequence nodes with more items.
 	MaxItems int `yaml:"maxItems"`
 	// MissingKey (structured): report mapping items that lack this key; with
@@ -243,13 +248,14 @@ func validateDetector(d *Detector, fixClass string) []string {
 			}
 		}
 	}
-	for _, f := range []struct{ name, v string }{{"argsMatch", d.ArgsMatch}, {"argsAbsent", d.ArgsAbsent}, {"match", d.Match}, {"content", d.Content}, {"itemContains", d.ItemContains}} {
+	for _, f := range []struct{ name, v string }{{"argsMatch", d.ArgsMatch}, {"argsAbsent", d.ArgsAbsent}, {"match", d.Match}, {"content", d.Content}, {"itemContains", d.ItemContains}, {"scopeMatch", d.ScopeMatch}} {
 		if f.v != "" {
 			re(f.name, f.v)
 		}
 	}
 	for _, s := range d.Sections {
-		re("sections", s)
+		_, rx := SplitSection(s)
+		re("sections", rx)
 	}
 	switch d.NegativeScope {
 	case "", "line", "near", "file":
@@ -301,6 +307,15 @@ func validateDetector(d *Detector, fixClass string) []string {
 		re("fix.find", d.Fix.Find)
 	}
 	return out
+}
+
+// SplitSection splits a prompt section entry "label::regex". Without a label
+// the regex itself is the label.
+func SplitSection(s string) (label, re string) {
+	if i := strings.Index(s, "::"); i > 0 {
+		return s[:i], s[i+2:]
+	}
+	return s, s
 }
 
 // PackDef is one entry of rules/pack-definitions.yaml, the hand-written source

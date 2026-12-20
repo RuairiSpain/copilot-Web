@@ -88,3 +88,11 @@ detector:
   - '(?i)client-secret:'
   - (?i)--password\s+\$\{\{\s*secrets\.
   message: pipeline signs in with a stored secret
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

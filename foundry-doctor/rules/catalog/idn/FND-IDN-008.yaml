@@ -76,3 +76,11 @@ detector:
   patterns:
   - \b(Azure AI Developer)\b
   message: role display name $1 may be outdated
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

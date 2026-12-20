@@ -85,3 +85,11 @@ detector:
   - (?i)owner|authori[sz]|check_access|ensure_owner|Forbid|403
   negativeScope: near
   message: session file returned without an ownership check
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -27,7 +27,7 @@ evidence:
     constructed with no timeout argument, in a file with no other timeout setting.
   confidence: likely
 recommendation: Pass an explicit timeout sized to the call.
-fix: client = AzureOpenAI(azure_endpoint=ep, azure_ad_token_provider=tp, timeout=30, max_retries=3)
+fix: 'client = AzureOpenAI(azure_endpoint=ep, timeout=30, max_retries=3)  # plus your credential argument'
 sources: []
 overlap:
   decision: native
@@ -79,3 +79,11 @@ detector:
   negative:
   - (?i)timeout\s*[=:]|with_options\(\s*timeout|NetworkTimeout|\.Timeout\s*=
   message: client created without a timeout
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

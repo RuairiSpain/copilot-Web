@@ -80,3 +80,11 @@ detector:
   - (?i)agent_session_id[\"']?\s*[:=]\s*[\"']([^\"']*[^A-Za-z0-9_\-\"'{}][^\"']*)[\"']
   - (?i)agent_session_id[\"']?\s*[:=]\s*f[\"']([^\"']*[:./@ ][^\"']*)[\"']
   message: session ID $1 is outside 8-128 characters of [A-Za-z0-9_-]
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

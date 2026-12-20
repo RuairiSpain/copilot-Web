@@ -266,18 +266,21 @@ type Explainer interface {
 
 // Services bundles the injected pipeline stages.
 type Services struct {
-	Project     ProjectLoader
-	Config      ConfigResolver
-	ARM         ARMLoader // optional
-	Engine      Engine
-	Baseline    FindingFilter
-	Suppress    FindingFilter
-	Reporter    Reporter
-	Explainer   Explainer
-	Narrator    Narrator
-	Preflight   PreflightEngine // optional; preflight reports unavailable when nil
-	Runtime     RuntimeEngine   // optional; runtime reports unavailable when nil
-	Cost        CostEngine      // optional; nil when cost estimation is unavailable
+	Project   ProjectLoader
+	Config    ConfigResolver
+	ARM       ARMLoader // optional
+	Engine    Engine
+	Baseline  FindingFilter
+	Suppress  FindingFilter
+	Reporter  Reporter
+	Explainer Explainer
+	Narrator  Narrator
+	Preflight PreflightEngine // optional; preflight reports unavailable when nil
+	Runtime   RuntimeEngine   // optional; runtime reports unavailable when nil
+	Cost      CostEngine      // optional; nil when cost estimation is unavailable
+	// Suite gives Lint, packs, init and rules commands the catalogue and pack
+	// definitions. Nil means the embedded catalogue.
+	Suite       SuiteCatalog
 	Now         func() time.Time
 	Stderr      io.Writer
 	WriteOutput func(path string, data []byte) error // defaults to os.WriteFile

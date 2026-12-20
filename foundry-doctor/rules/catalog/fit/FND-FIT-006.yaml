@@ -76,3 +76,11 @@ detector:
   - responses\.create
   argsAbsent: prompt_cache_key|promptCacheKey
   message: responses call without prompt_cache_key
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

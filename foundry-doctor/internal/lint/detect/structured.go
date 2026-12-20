@@ -57,7 +57,21 @@ func (e *Evaluator) structured(ctx context.Context, d *catalog.Detector, title s
 				root = root.Content[0]
 			}
 			var nodes []*yaml.Node
-			walkQuery(root, segs, &nodes)
+			if d.Scope != "" {
+				var scopes []*yaml.Node
+				walkQuery(root, strings.Split(d.Scope, "."), &scopes)
+				for _, sc := range scopes {
+					if d.ScopeMatch != "" {
+						txt, _ := yaml.Marshal(sc)
+						if !e.rx(d.ScopeMatch).Match(txt) {
+							continue
+						}
+					}
+					walkQuery(sc, segs, &nodes)
+				}
+			} else {
+				walkQuery(root, segs, &nodes)
+			}
 			if d.MaxItems > 0 || d.MissingKey != "" || slices.Contains(d.Checks, "unnamed-duplicate-type") {
 				if len(d.Negative) > 0 && anyMatch(e, d.Negative, string(b)) {
 					continue

@@ -80,3 +80,11 @@ detector:
   negative:
   - (?i)session_?(map|store|owner)|SessionMap|SessionStore|get_or_create|owner_?id
   message: $1 taken from client input
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

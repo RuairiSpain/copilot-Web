@@ -23,7 +23,7 @@ compatibility:
   preview: false
   notes: Reads repository files only; no azd, extension or API version dependency.
 evidence:
-  description: A /invocations URL with no agent_session_id within 5 lines.
+  description: A /invocations URL within 10 lines of a Foundry project endpoint, with no agent_session_id within 5 lines.
   confidence: uncertain
 recommendation: Send ?agent_session_id=<id> on every invocations call.
 fix: url = f"{endpoint}/invocations?agent_session_id={sid}"
@@ -78,7 +78,19 @@ detector:
   - powershell
   patterns:
   - (?i)/invocations\b
+  near:
+    patterns:
+    - (?i)services\.ai\.azure\.com|/api/projects|project_?endpoint|PROJECT_ENDPOINT|agent_endpoint
+    lines: 10
   negative:
   - agent_session_id
   negativeScope: near
   message: invocations call without agent_session_id
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

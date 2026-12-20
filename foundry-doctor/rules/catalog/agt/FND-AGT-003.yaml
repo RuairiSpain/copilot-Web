@@ -71,6 +71,8 @@ detector:
   paths:
   - azure.yaml
   - '**/azure.yaml'
-  query: services.*.tools
+  scope: services.*
+  scopeMatch: host:\s*azure\.ai\.toolbox
+  query: tools
   missingKey: description
   message: toolbox tool $1 has no description

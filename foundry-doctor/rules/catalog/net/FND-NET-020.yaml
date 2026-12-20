@@ -86,3 +86,11 @@ detector:
     - (?i)applicationinsights|monitor\.azure\.com|opentelemetry|otlp|azure_monitor|APPLICATIONINSIGHTS
     lines: 10
   message: $1 set next to telemetry export
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

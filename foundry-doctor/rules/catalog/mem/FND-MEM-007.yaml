@@ -78,3 +78,11 @@ detector:
   - (?i)(memory_stores?|MemorySearchTool|MemoryStore)\b
   minPerFile: 1
   message: memory (preview) used
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

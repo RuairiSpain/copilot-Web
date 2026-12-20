@@ -78,3 +78,11 @@ detector:
   - (?:begin_)?update_memories|search_memories|UpdateMemories\w*|SearchMemories\w*
   argsMatch: (?i)scope\s*[:=]\s*[\"'][^\"'{$]+[\"']
   message: memory call with a static scope
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

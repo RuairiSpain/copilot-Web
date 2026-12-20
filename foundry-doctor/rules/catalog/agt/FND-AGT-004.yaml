@@ -73,7 +73,9 @@ detector:
   paths:
   - azure.yaml
   - '**/azure.yaml'
-  query: services.*.tools
+  scope: services.*
+  scopeMatch: host:\s*azure\.ai\.toolbox
+  query: tools
   checks:
   - unnamed-duplicate-type
   message: second unnamed tool of type $1 in one toolbox

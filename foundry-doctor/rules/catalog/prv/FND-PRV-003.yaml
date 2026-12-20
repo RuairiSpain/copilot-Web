@@ -83,3 +83,11 @@ detector:
   - (?i)api[-_]?version|foundry-features
   negativeScope: line
   message: preview API version literal $1
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

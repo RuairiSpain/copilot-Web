@@ -88,6 +88,13 @@ detector:
   - '**/*.server.*'
   - '**/route.ts'
   - '**/route.js'
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'
   patterns:
   - (?i)https://[\w.\-]*\.(openai\.azure\.com|services\.ai\.azure\.com|cognitiveservices\.azure\.com)
   - new\s+(AzureOpenAI|OpenAI|AIProjectClient)\s*\(

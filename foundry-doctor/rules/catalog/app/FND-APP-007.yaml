@@ -84,3 +84,11 @@ detector:
   negative:
   - (?i)\[-\d+:\]|\.slice\(-\d+|TakeLast|truncat|trim_history|max_history|summari[sz]|maxlen|MaxHistory
   message: conversation history grows without a bound
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

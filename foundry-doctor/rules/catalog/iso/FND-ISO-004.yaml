@@ -78,3 +78,11 @@ detector:
   - (?i)open\s*\(\s*[\"'](/tmp|/mnt/data|\./data)/[^\"'{]*[\"']\s*,\s*[\"'][wa]
   - (?i)(File\.WriteAll\w+|writeFileSync|writeFile)\s*\(\s*[\"'](/tmp|/mnt/data|\./data)/[^\"'{$]*[\"']
   message: write to a shared path without a per-user partition
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -75,3 +75,11 @@ detector:
   fix:
     find: (?i)(OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT[\"']?\s*[:=,]?\s*(value:\s*)?[\"']?)true
     replace: ${1}false
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

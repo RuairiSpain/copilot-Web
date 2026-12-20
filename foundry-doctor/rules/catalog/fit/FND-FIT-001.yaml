@@ -83,3 +83,11 @@ detector:
     - (?i)chat\.completions\.create|responses\.create|GetChatCompletions|CompleteChat|ChatCompletionsClient|AzureOpenAI|AIProjectClient|get_openai_client
     lines: 10
   message: classification or scoring prompt sent to a general chat model
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

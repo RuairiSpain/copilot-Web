@@ -83,3 +83,11 @@ detector:
   negative:
   - (?i)model[_-]?subset|routing[_-]?mode|routingMode|modelSubset
   message: model router used without a model subset
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

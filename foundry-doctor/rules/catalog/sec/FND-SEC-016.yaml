@@ -80,3 +80,11 @@ detector:
   - '(?i)[\"''](api-key)[\"'']\s*:'
   - (?i)\b(api_?key|apiKey)\s*[:=]\s*(os\.|process\.env|Environment\.|config|settings)
   message: key-based authentication ($1)
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

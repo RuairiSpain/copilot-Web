@@ -82,3 +82,11 @@ detector:
     - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
     lines: 10
   message: memory $1 taken from request input
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

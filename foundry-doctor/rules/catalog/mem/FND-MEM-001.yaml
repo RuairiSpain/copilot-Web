@@ -95,3 +95,11 @@ detector:
     - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
     lines: 5
   message: memory scope is the fixed value $1
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -89,6 +89,7 @@ detector:
   - \b(ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{20,}
   - '-----BEGIN ([A-Z ]*)PRIVATE KEY-----'
   negative:
-  - (?i)<[^>]+>|your[-_ ]|example|placeholder|xxxx|\*\*\*|dummy|changeme|\$\{|\{\{|fake|redacted|sample
+  - (?i)<[^>]+>|your[-_ ]|example|placeholder|xxxx|\*\*\*|dummy|changeme|\$\{|\{\{|fake|redacted|sample|demo|not[-_ ]for[-_
+    ]production|[:=]\s*[\"'][A-Za-z_.\-]+[\"']
   negativeScope: line
   message: secret value assigned to $1 (value not shown)

@@ -82,3 +82,11 @@ detector:
     lines: 3
     before: true
   message: new session per call in a loop
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -80,6 +80,14 @@ detector:
   patterns:
   - (?i)toolbox(es)?/[\w\-]+/versions/[\w.\-]+
   negative:
-  - (?i)pinned|pinning
+  - '(?i)pinned|pinning|\"description\"\s*:'
   negativeScope: line
   message: version-specific toolbox endpoint
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

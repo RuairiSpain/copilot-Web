@@ -83,3 +83,11 @@ detector:
   - \bchunk_size\s*=
   - (embeddings\.create|embed_documents|GetEmbeddings)\s*\(
   message: custom chunking or embedding code
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

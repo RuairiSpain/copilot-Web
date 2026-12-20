@@ -24,8 +24,8 @@ compatibility:
   notes: Reads repository files only; no azd, extension or API version dependency.
 evidence:
   description: A fixed sleep (time.sleep, asyncio.sleep, Thread.Sleep, Task.Delay, setTimeout with a number) within 8 lines
-    of 429, RateLimit, retry or TooManyRequests, with no backoff, jitter, random, exponential, tenacity or Polly within 8
-    lines.
+    of 429, RateLimit, Retry-After or TooManyRequests, with no backoff, jitter, random, exponential, tenacity or Polly within
+    8 lines.
   confidence: uncertain
 recommendation: Use the SDK's retry policy or exponential backoff with jitter, and honour Retry-After when present.
 fix: delay = min(30, base * 2 ** attempt) + random.uniform(0, 1)
@@ -81,9 +81,17 @@ detector:
   - setTimeout\s*\([^,]+,\s*\d+\s*\)
   near:
     patterns:
-    - (?i)429|RateLimit|retry|TooManyRequests|throttl
+    - (?i)\b429\b|RateLimit|TooManyRequests|throttl|retry[_-]?after
     lines: 8
   negative:
   - (?i)backoff|jitter|random|exponential|\*\*\s*attempt|2\s*\*\*|Math\.pow|Math\.random|tenacity|Polly
   negativeScope: near
   message: fixed-delay retry
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

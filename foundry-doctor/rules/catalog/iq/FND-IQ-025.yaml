@@ -80,3 +80,11 @@ detector:
   patterns:
   - (?i)[\"']?kind[\"']?\s*[:=]\s*[\"'](remoteSharePoint|web)[\"']
   message: remote knowledge source kind $1 may return no citation URLs
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

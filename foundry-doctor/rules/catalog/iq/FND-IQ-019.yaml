@@ -83,3 +83,11 @@ detector:
   argsMatch: vector_queries|VectorQueries|vectorQueries|vectorSearchOptions
   argsAbsent: (?i)semantic
   message: vector query without semantic ranking
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

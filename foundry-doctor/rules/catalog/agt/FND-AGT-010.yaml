@@ -76,8 +76,8 @@ detector:
   - java
   - go
   patterns:
-  - (?i)f[\"'].*\{(doc|docs|documents|context|chunks?|search_results|results|tool_output|retrieved)\b[^}]*\}
-  - (?i)`.*\$\{(doc|docs|documents|context|chunks?|searchResults|results|toolOutput|retrieved)\b[^}]*\}
+  - (?i)f[\"'].*\{(doc|docs|documents|context|chunks?|search_results|results|tool_output|retrieved)(\[[^}]*\])?(![rsa])?\}
+  - (?i)`.*\$\{(doc|docs|documents|context|chunks?|searchResults|results|toolOutput|retrieved)\}
   near:
     patterns:
     - (?i)prompt|messages|instructions|system|content
@@ -86,3 +86,11 @@ detector:
   - (?i)<(documents?|context|untrusted|data)[^>]*>|treat .{0,40}as data|ignore (any )?instructions (in|inside|within)|prompt
     injection
   message: untrusted $1 inserted into a prompt without delimiting
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

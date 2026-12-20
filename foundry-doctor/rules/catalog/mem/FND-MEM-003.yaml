@@ -85,3 +85,11 @@ detector:
   negative:
   - (?i)exclu|sensitive|\bpii\b|do not (store|remember)
   message: memory profile extraction without exclusions
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

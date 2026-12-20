@@ -80,3 +80,11 @@ detector:
   negative:
   - '(?i)\bsize\b|content_?type|ContentType|MAX_UPLOAD|max_size|limits\s*:'
   message: upload without size or type check
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'
