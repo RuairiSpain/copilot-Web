@@ -29,9 +29,9 @@ Findings were read one by one. False positives, and the change made:
 | FND-APP-003 | 1 | A polling loop, not a throttling retry | Require 429, RateLimit, Retry-After or throttling nearby |
 | FND-SEC-015 | 1 | A labelled demo secret | Treat demo and letters-only values as placeholders |
 
-## Second run: 60 findings
+## Second run: 77 findings
 
-All 60 were read. Each matches its rule's definition (for example `DefaultAzureCredential` in production code, Python
+All 77 were read. Each matches its rule's definition (for example `DefaultAzureCredential` in production code, Python
 images without `PYTHONNOUSERSITE=1`, model calls without timeouts or output limits, prompt files without refusal
 guidance). No rule exceeds the 20% false-positive budget on this set.
 
