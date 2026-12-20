@@ -9,6 +9,8 @@ spec:
       ruleSet: foundry-rules
   override:
     level:
+      FND-AGT-008: Information
+      FND-AGT-013: Warning
       FND-CFG-001: Error
       FND-CFG-002: Warning
       FND-CFG-003: Error
@@ -47,12 +49,21 @@ spec:
       FND-GW-004: Error
       FND-GW-005: Warning
       FND-GW-006: Information
+      FND-GW-007: Warning
+      FND-GW-008: Error
+      FND-GW-009: Information
+      FND-GW-010: Information
+      FND-GW-011: Information
+      FND-HOST-011: Information
       FND-IDN-001: Warning
       FND-IDN-002: Error
       FND-IDN-003: Warning
       FND-IDN-004: Warning
       FND-IDN-005: Information
       FND-IDN-006: Warning
+      FND-IDN-011: Warning
+      FND-IDN-013: Information
+      FND-IDN-014: Information
       FND-IQ-001: Error
       FND-IQ-002: Error
       FND-IQ-003: Error
@@ -65,6 +76,24 @@ spec:
       FND-IQ-010: Error
       FND-IQ-011: Error
       FND-IQ-012: Warning
+      FND-IQ-013: Information
+      FND-IQ-014: Information
+      FND-IQ-015: Information
+      FND-IQ-017: Information
+      FND-IQ-018: Information
+      FND-IQ-021: Information
+      FND-IQ-023: Information
+      FND-IQ-024: Information
+      FND-IQ-027: Information
+      FND-ISO-001: Warning
+      FND-ISO-010: Information
+      FND-LCM-002: Information
+      FND-LCM-003: Information
+      FND-LCM-004: Warning
+      FND-LCM-007: Information
+      FND-LCM-008: Information
+      FND-LCM-009: Information
+      FND-MEM-006: Information
       FND-NET-001: Information
       FND-NET-002: Warning
       FND-NET-003: Warning
@@ -76,6 +105,15 @@ spec:
       FND-NET-009: Error
       FND-NET-010: Information
       FND-NET-011: Information
+      FND-NET-012: Information
+      FND-NET-013: Information
+      FND-NET-014: Information
+      FND-NET-015: Information
+      FND-NET-016: Information
+      FND-NET-017: Information
+      FND-NET-018: Information
+      FND-NET-019: Information
+      FND-NET-021: Information
       FND-OPS-001: Information
       FND-OPS-002: Information
       FND-OPS-003: Information
@@ -86,6 +124,14 @@ spec:
       FND-OPS-008: Information
       FND-OPS-009: Error
       FND-OPS-010: Warning
+      FND-OPS-012: Information
+      FND-OPS-013: Information
+      FND-OPS-016: Information
+      FND-OPS-017: Information
+      FND-PIPE-006: Information
+      FND-PIPE-009: Information
+      FND-PRV-006: Information
+      FND-PUB-001: Information
       FND-REL-001: Information
       FND-REL-002: Information
       FND-REL-003: Information
@@ -95,6 +141,7 @@ spec:
       FND-REL-007: Information
       FND-REL-008: Information
       FND-REL-009: Information
+      FND-RET-006: Warning
       FND-RUN-001: Error
       FND-RUN-002: Error
       FND-RUN-003: Error
@@ -117,3 +164,4 @@ spec:
       FND-SEC-012: Information
       FND-SEC-013: Warning
       FND-SEC-014: Warning
+      FND-SEC-017: Warning

@@ -2,7 +2,7 @@
 
 # Foundry rule index
 
-108 rules, same IDs, titles and severities as the Foundry Doctor catalogue.
+156 rules, same IDs, titles and severities as the Foundry Doctor catalogue.
 
 Severity values are the catalogue values (error, warning, info). Rule files carry the prod value as the PSRule level; the baselines in `baselines/` override it per profile. Mapping: error = Error, warning = Warning, info = Information.
 
@@ -12,11 +12,13 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 |---|---|
 | static-yaml | 20 |
 | static-ps | 8 |
-| needs-live | 40 |
-| needs-input | 40 |
+| needs-live | 79 |
+| needs-input | 49 |
 
 | ID | Title | dev | test | prod | How evaluated | Status | Catalogue status |
 |---|---|---|---|---|---|---|---|
+| FND-AGT-008 | Skill default version promoted without evaluation | info | warning | error | needs-live | not-evaluated | product-opinion |
+| FND-AGT-013 | Connectors with broad scopes or shared service accounts | warning | warning | error | needs-live | not-evaluated | product-opinion |
 | FND-CFG-001 | Valid YAML, duplicate-key detection and compatible azure.ai.* schema | error | error | error | needs-input | not-evaluated | verified, unverified notes |
 | FND-CFG-002 | Unique service names by kind | warning | error | error | static-ps | evaluated-subset | verified |
 | FND-CFG-003 | All inter-service references resolve | error | error | error | static-ps | evaluated-subset | verified |
@@ -55,12 +57,21 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-GW-004 | Route paths unique | error | error | error | needs-input | not-evaluated | verified, unverified notes |
 | FND-GW-005 | Gateway calls Foundry using managed identity | warning | error | error | needs-input | not-evaluated | verified |
 | FND-GW-006 | Telemetry sink exists for token tracking | info | warning | error | needs-input | not-evaluated | verified, unverified notes |
+| FND-GW-007 | Token metric policy with too many or high-cardinality dimensions | warning | error | error | needs-input | not-evaluated | product-opinion |
+| FND-GW-008 | Email or UPN used as a metric dimension | error | error | error | needs-input | not-evaluated | product-opinion |
+| FND-GW-009 | Chargeback on streamed calls without an estimate note | info | info | info | needs-input | not-evaluated | product-opinion, unverified notes |
+| FND-GW-010 | Old AI Gateway resource type nearing end of support | info | info | info | needs-input | not-evaluated | product-opinion |
+| FND-GW-011 | Semantic cache without a vector-capable Redis | info | info | info | needs-input | not-evaluated | product-opinion |
+| FND-HOST-011 | Prod endpoint routed to latest | info | warning | error | needs-live | not-evaluated | product-opinion |
 | FND-IDN-001 | Managed identities used for Foundry and workloads | warning | warning | error | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-IDN-002 | Project identity has required data roles | error | error | error | needs-live | not-evaluated | verified, unverified notes |
 | FND-IDN-003 | Role assignments use object IDs and principalType | warning | error | error | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-IDN-004 | No broad Owner/Contributor for application identities | warning | error | error | needs-input | not-evaluated | verified, unverified notes |
 | FND-IDN-005 | Standing human admin access reviewed | info | info | warning | needs-live | not-evaluated | verified, unverified notes |
 | FND-IDN-006 | Federated credentials use HTTPS issuer and specific subject | warning | error | error | static-yaml | evaluated-subset | verified, unverified notes |
+| FND-IDN-011 | OpenAPI tool configured for OAuth identity passthrough | warning | error | error | needs-live | not-evaluated | product-opinion |
+| FND-IDN-013 | Toolbox user-token flow without project role for end users | info | info | info | needs-live | not-evaluated | product-opinion, unverified notes |
+| FND-IDN-014 | Required data roles missing | info | info | info | needs-live | not-evaluated | product-opinion |
 | FND-IQ-001 | Filter fields/claims reference filterable fields | error | error | error | needs-live | not-evaluated | verified |
 | FND-IQ-002 | Required key/content/title/vector/semantic fields | error | error | error | needs-live | not-evaluated | verified |
 | FND-IQ-003 | Vector field type, dimensions and profile | error | error | error | needs-live | not-evaluated | verified |
@@ -73,6 +84,24 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-IQ-010 | ADLS Gen2 hierarchical namespace enabled | error | error | error | needs-live | not-evaluated | verified |
 | FND-IQ-011 | Refresh schedule valid and supportable | error | error | error | needs-live | not-evaluated | verified |
 | FND-IQ-012 | Semantic ranking enabled when used | warning | error | error | static-yaml | evaluated-subset | verified |
+| FND-IQ-013 | Vector field without quantization | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-014 | Binary quantization on small vectors | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-015 | text-embedding-3 without dimension truncation | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-017 | Vector fields retrievable but never returned | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-018 | float32 vectors where half precision would do | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-021 | Indexer without a schedule or slower than policy | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-023 | Knowledge base reasoning effort not set | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-024 | Knowledge sources without descriptions | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-IQ-027 | Custom Web API skill without auth, timeout or batch settings | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-ISO-001 | End users can manage every session | warning | error | error | needs-live | not-evaluated | product-opinion |
+| FND-ISO-010 | Hosted agent on container protocol 1.0.0 | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-LCM-002 | Pinned deployment without an upgrade runbook | info | warning | error | needs-input | not-evaluated | product-opinion |
+| FND-LCM-003 | Provisioned deployment without a replacement plan | info | warning | error | needs-input | not-evaluated | product-opinion |
+| FND-LCM-004 | Preview model version in production | warning | error | error | needs-input | not-evaluated | product-opinion |
+| FND-LCM-007 | Deployed model version retiring soon | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-LCM-008 | Deployment on a Legacy or Deprecated model | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-LCM-009 | Replacement model available but not evaluated | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-MEM-006 | Memory store identity lacks the OpenAI user role | info | info | info | needs-live | not-evaluated | product-opinion, unverified notes |
 | FND-NET-001 | Foundry public access/private endpoint posture | info | warning | error | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-NET-002 | Dependent services public access/default-deny/private endpoints | warning | error | error | needs-input | not-evaluated | verified, unverified notes |
 | FND-NET-003 | Private endpoint DNS zone groups and VNet links | warning | error | error | needs-input | not-evaluated | verified, unverified notes |
@@ -84,6 +113,15 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-NET-009 | APIM SKU supports required private backend connectivity | error | error | error | static-yaml | evaluated-subset | verified, unverified notes |
 | FND-NET-010 | Azure Monitor private-link choice is explicit | info | warning | warning | needs-input | not-evaluated | product-opinion, unverified notes |
 | FND-NET-011 | NSG/DDoS recommendations | info | warning | warning | needs-input | not-evaluated | verified, unverified notes |
+| FND-NET-012 | Search private inbound but public egress from skills | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-013 | Too many public AI endpoints | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-014 | Private inbound with public egress | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-015 | Hosted agent without an egress policy | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-016 | Egress policy in audit mode in prod | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-017 | Egress default allow or wildcard rules | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-018 | Egress transform rules (preview) | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-019 | Managed VNet outbound mode change | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-NET-021 | BYO-AKS egress allowed in only one layer | info | info | info | needs-live | not-evaluated | product-opinion |
 | FND-OPS-001 | Diagnostic settings to Log Analytics | info | warning | error | needs-input | not-evaluated | verified, unverified notes |
 | FND-OPS-002 | Application Insights connected | info | warning | warning | needs-live | not-evaluated | product-opinion, unverified notes |
 | FND-OPS-003 | Baseline alerts exist | info | info | warning | needs-input | not-evaluated | product-opinion, unverified notes |
@@ -94,6 +132,14 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-OPS-008 | Evaluations run before promotion | info | warning | warning | needs-input | not-evaluated | product-opinion, unverified notes |
 | FND-OPS-009 | Data-residency regions and deployment SKU | error | error | error | needs-input | not-evaluated | verified, unverified notes |
 | FND-OPS-010 | Model allow/deny lists remain consistent | warning | error | error | needs-input | not-evaluated | product-opinion, unverified notes |
+| FND-OPS-012 | No continuous or scheduled evaluation | info | warning | error | needs-live | not-evaluated | product-opinion |
+| FND-OPS-013 | No scheduled red teaming | info | warning | warning | needs-live | not-evaluated | product-opinion |
+| FND-OPS-016 | Custom metrics without dimensions while gateway metrics are used | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-OPS-017 | Protected log tables without a reader role for dashboards | info | warning | warning | needs-live | not-evaluated | product-opinion |
+| FND-PIPE-006 | No rollback path for agent versions | info | warning | error | needs-live | not-evaluated | product-opinion |
+| FND-PIPE-009 | Prod agent version created outside the pipeline | info | warning | error | needs-live | not-evaluated | product-opinion |
+| FND-PRV-006 | Preview features allowed on a test or prod project | info | info | info | needs-live | not-evaluated | product-opinion |
+| FND-PUB-001 | Network-isolated project published without private publishing | info | info | info | needs-live | not-evaluated | product-opinion |
 | FND-REL-001 | Search replica/SLA posture | info | info | warning | static-yaml | evaluated-subset | verified |
 | FND-REL-002 | Storage redundancy posture | info | info | warning | static-yaml | evaluated-subset | verified |
 | FND-REL-003 | Cosmos zone redundancy and continuous backup | info | info | warning | static-ps | evaluated-subset | verified, unverified notes |
@@ -103,6 +149,7 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-REL-007 | Multi-region/DR plan question | info | info | info | needs-input | not-evaluated | product-opinion |
 | FND-REL-008 | Provisioned throughput spillover recommendation | info | info | warning | static-yaml | evaluated-subset | verified |
 | FND-REL-009 | APIM availability tier recommendation | info | info | warning | needs-input | not-evaluated | product-opinion |
+| FND-RET-006 | Retrieval Lab result below thresholds | warning | error | error | needs-input | not-evaluated | product-opinion |
 | FND-RUN-001 | Effective project identity access | error | error | error | needs-live | not-evaluated | verified, unverified notes |
 | FND-RUN-002 | Private DNS resolves from an appropriate vantage point | error | error | error | needs-live | not-evaluated | verified, unverified notes |
 | FND-RUN-003 | Capability host and project connections healthy | error | error | error | needs-live | not-evaluated | verified, unverified notes |
@@ -125,3 +172,4 @@ Status `evaluated-subset`: PSRule evaluates the subset of the catalogue evidence
 | FND-SEC-012 | Gateway telemetry avoids raw prompt/completion logging | info | warning | error | needs-input | not-evaluated | verified |
 | FND-SEC-013 | Gateway tenant validation is robust | warning | error | error | needs-input | not-evaluated | verified |
 | FND-SEC-014 | Secrets not emitted as Bicep outputs | warning | error | error | needs-input | not-evaluated | verified |
+| FND-SEC-017 | Key Vault secrets or certificates expiring soon | warning | error | error | needs-live | not-evaluated | product-opinion |
