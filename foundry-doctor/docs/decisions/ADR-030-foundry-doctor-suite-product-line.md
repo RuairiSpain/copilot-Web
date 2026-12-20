@@ -40,3 +40,20 @@ model.
 - The PSRule exporter skips non-Doctor rules (ADR-031).
 - New Doctor packs are off by default, so new Doctor rules never change an existing project's result until enabled.
 - `docs/rule-catalog.md` gains product, pack and data-access columns.
+
+## Deviations recorded during implementation (2026-12-20)
+
+1. **FND-OPS-007 and FND-OPS-008 stay Doctor rules.** Suite PRD 9.9 moves them to Lint. Their Go implementations parse
+   pipeline YAML and eval.yaml with git-root discovery; a declarative Lint detector would weaken the evidence. Their
+   data-access level is already `source` (allowed for Doctor). Revisit when Lint can host Go evaluators.
+2. **FND-IQ-016 is a Lint rule** (Suite PRD v2.1 C8), because it inspects application code.
+3. **Rules whose platform facts could not be verified in this change ship at info** with the PRD severity recorded as
+   the target in their notes (Suite PRD 18.4). This covers every `[VERIFY]` item and facts this change could not re-read.
+4. **Lint rules skip test paths** (`**/test/**`, `**/tests/**`, `*_test.*`, `*.test.*`, `*.spec.*`, `test_*.py`,
+   `**/fixtures/**`), except FND-SEC-015, after the false-positive survey
+   (`docs/development/lint-false-positive-survey.md`).
+5. **48 new Doctor rules are catalogue entries without evaluators** (milestone M4 not delivered, except FND-RET-006).
+   They sit in packs that are off by default, report a not-implemented skip when enabled, and are excluded from the WAF
+   mapping with that reason.
+6. **The rule extensions of Suite PRD section 9** (FND-IQ-012, FND-OPS-003, FND-SEC-007, FND-RUN-008) are not made; their
+   versions are unchanged so fingerprints stay stable.

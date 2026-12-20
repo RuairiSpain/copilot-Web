@@ -36,8 +36,6 @@ type checkFn struct {
 type hit struct {
 	resource string
 	evidence string
-	// severity, when set, lowers the catalogue severity for this finding.
-	severity sdk.Severity
 }
 
 func rowsOf(res map[string]Result, id string) []map[string]any { return res[id].Rows }

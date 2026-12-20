@@ -72,7 +72,8 @@ func (r *InsightsRequest) runner(ctx context.Context, cfg *config.Config) (insig
 	if err != nil {
 		return insights.Runner{}, nil, Usagef("insights.timeRange: %s", err)
 	}
-	attrs, name := kql.AttributeMap{}, "default"
+	var attrs kql.AttributeMap
+	name := "default"
 	if in.Attributes != "" && in.Attributes != "default" {
 		b, err := os.ReadFile(filepath.Join(r.Dir, in.Attributes))
 		if err != nil {
