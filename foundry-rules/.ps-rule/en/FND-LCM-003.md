@@ -32,4 +32,5 @@ models:
 
 ## LINKS
 
-- No source recorded yet; the rule ships at info until its facts are verified.
+- [https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types](https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types) (last verified 2026-12-20)
+- [https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments](https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments) (last verified 2026-12-20)

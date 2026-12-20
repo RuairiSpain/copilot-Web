@@ -30,4 +30,4 @@ model: {name: gpt-4.1, version: '2025-04-14'}
 
 ## LINKS
 
-- No source recorded yet; the rule ships at info until its facts are verified.
+- [https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments](https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments) (last verified 2026-12-20)

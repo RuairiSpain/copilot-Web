@@ -21,13 +21,18 @@ severity:
 compatibility:
   apiVersions: []
   preview: false
-  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+  notes: The API Management versions verified by FND-GW-002 (runtimegw.KnownAPIVersion); other versions are uncertain.
 evidence:
   description: 'Compiled ARM API Management policies: llm-emit-token-metric dimension elements.'
   confidence: likely
 recommendation: Keep dimensions to low-cardinality values (subscription, API, deployment).
 fix: <llm-emit-token-metric namespace="llm-metrics"><dimension name="API ID" /></llm-emit-token-metric>
-sources: []
+sources:
+  - url: https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy
+    note: >-
+      Up to five custom dimensions per policy; each dimension is limited to 100 unique values and each metric namespace to 1,000 active time series; data past a limit is discarded (page updated 2026-09-15).
 overlap:
   decision: native
   provisional: true
@@ -49,16 +54,24 @@ overlap:
 implementation:
   owner: native
   package: internal/rules/gw
-testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+testability: >-
+  Offline from policy XML. Dimensions of llm-emit-token-metric, azure-openai-emit-token-metric and emit-metric whose value reads the request ID, client IP, URL, headers, body, JWT claims, GUIDs or time, or whose name names the client IP or a request or trace ID, are high-cardinality; that classification is product opinion.
 tests:
   positive:
-  - to be written when implemented
+  - Client IP dimension
+  - RequestId value
+  - JWT claim value
+  - six dimensions
+  - emit-metric with IpAddress
   negative:
-  - to be written when implemented
+  - default dimensions
+  - no metric policy
   skipped:
-  - not-implemented until the evaluator lands
-notes: 'Foundry Kit PRD v1 ID: GW-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; copy
-  its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+  - no ARM model
+  - no API fronting a model endpoint
+  - policy coverage uncertain
+notes: 'Foundry Kit PRD v1 ID: GW-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; the sources above were read on Microsoft Learn when the rule was
+  implemented (Suite PRD 20).'
 product: doctor
 dataAccess: source
 packs:

@@ -2240,7 +2240,9 @@
       "relatedRules": [
         "FND-GW-002"
       ],
-      "recommendation": "Keep dimensions to low-cardinality values (subscription, API, deployment)."
+      "recommendation": "Keep dimensions to low-cardinality values (subscription, API, deployment).",
+      "docsUrl": "https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy",
+      "lastVerified": "2026-12-20"
     },
     {
       "id": "FND-GW-008",
@@ -2269,7 +2271,9 @@
       "relatedRules": [
         "FND-GW-002"
       ],
-      "recommendation": "Use a salted hash of the user ID in logs instead of metric dimensions (FinOps per-user cost uses logs, Suite PRD I-08)."
+      "recommendation": "Use a salted hash of the user ID in logs instead of metric dimensions (FinOps per-user cost uses logs, Suite PRD I-08).",
+      "docsUrl": "https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy",
+      "lastVerified": "2026-12-20"
     },
     {
       "id": "FND-GW-009",
@@ -4142,7 +4146,9 @@
       "relatedRules": [
         "FND-CFG-010"
       ],
-      "recommendation": "Write a model-upgrade runbook: evaluation set, owner, replacement version and date."
+      "recommendation": "Write a model-upgrade runbook: evaluation set, owner, replacement version and date.",
+      "docsUrl": "https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments",
+      "lastVerified": "2026-12-20"
     },
     {
       "id": "FND-LCM-003",
@@ -4168,7 +4174,9 @@
       "pillar": "reliability",
       "fixClass": "none",
       "previewSubject": false,
-      "recommendation": "Record the replacement model and switch date for each provisioned deployment."
+      "recommendation": "Record the replacement model and switch date for each provisioned deployment.",
+      "docsUrl": "https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types",
+      "lastVerified": "2026-12-20"
     },
     {
       "id": "FND-LCM-004",
@@ -4194,7 +4202,9 @@
       "pillar": "reliability",
       "fixClass": "none",
       "previewSubject": false,
-      "recommendation": "Deploy a GA model version in production."
+      "recommendation": "Deploy a GA model version in production.",
+      "docsUrl": "https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments",
+      "lastVerified": "2026-12-20"
     },
     {
       "id": "FND-LCM-005",

@@ -83,7 +83,7 @@ ADR-019 (Suite PRD D-01).
 | M1 parity, SARIF, benchmark, no network import | met except SARIF upload in a real repository | parity tests; `TestNoNetworkImports`; benchmark 9.1 s on 2 vCPUs |
 | M2 redaction, false-positive budget, CI apply refusal | met | `TestSecretValuesNeverPrinted`; survey; `Fix` refuses `--apply --yes` with CI=true |
 | M3 every rule has fixtures; [VERIFY] at info | met | `TestLintRuleFixtures`; catalogue notes |
-| M4 new Doctor live rules | unmet (1 of 48: FND-RET-006) | ADR-030 deviation 5 |
+| M4 new Doctor rules | partly met (6 of 48: RET-006, LCM-002/003/004, GW-007/008) | ADR-030 deviation 5; `internal/rules/lcm`, `internal/rules/gw` tests |
 | M5 recorded tests, KQL check, k-anonymity, manager report | met | `internal/insights/...` tests |
 | M6 advisors and cost formulas on recorded fixtures | met (no price table ships) | `TestAdvisors`, `TestCheckRecorded` |
 | M7 metrics, no-content result, RET-006, apply-to-dev guard | met | retrieval-lab tests; `internal/rules/ret` |
@@ -94,5 +94,5 @@ ADR-019 (Suite PRD D-01).
 
 1. Run the foundry-lead, azure-black-belt, go-principal-engineer and security-reviewer reviews on this branch.
 2. Verify the UNVERIFIED facts named in rule notes and raise severities to their targets.
-3. Implement the M4 Doctor rules, starting with those that need only compiled ARM (LCM-002/003/004, GW-007/008).
+3. Implement the remaining M4 Doctor rules. Each needs a verified response shape for its live read (recorded fixtures first).
 4. Run `insights probe` against a real workspace and fix the attribute map.

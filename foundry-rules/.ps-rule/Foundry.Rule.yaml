@@ -729,7 +729,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-GW-007 source: none recorded (unverified)
+# FND-GW-007 source: https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy (verified 2026-12-20)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -748,7 +748,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-GW-008 source: none recorded (unverified)
+# FND-GW-008 source: https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy (verified 2026-12-20)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1484,7 +1484,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-LCM-002 source: none recorded (unverified)
+# FND-LCM-002 source: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments (verified 2026-12-20)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1503,7 +1503,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-LCM-003 source: none recorded (unverified)
+# FND-LCM-003 source: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types (verified 2026-12-20)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:
@@ -1522,7 +1522,7 @@ spec:
     field: name
     exists: true
 ---
-# FND-LCM-004 source: none recorded (unverified)
+# FND-LCM-004 source: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments (verified 2026-12-20)
 apiVersion: github.com/microsoft/PSRule/v1
 kind: Rule
 metadata:

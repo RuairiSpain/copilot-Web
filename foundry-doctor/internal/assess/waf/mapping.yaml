@@ -238,9 +238,9 @@ excluded:
 - rule: FND-AGT-013
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-GW-007
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Foundry Doctor Suite AI gateway rule (phase m4); it needs gateway metadata that `assess waf` does not load (ADR-026)."
 - rule: FND-GW-008
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Foundry Doctor Suite AI gateway rule (phase m4); it needs gateway metadata that `assess waf` does not load (ADR-026)."
 - rule: FND-GW-009
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-GW-010
@@ -278,11 +278,11 @@ excluded:
 - rule: FND-ISO-010
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-LCM-002
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Foundry Doctor Suite lifecycle rule (phase m4) in the foundry-lifecycle pack, which is off by default; `assess waf` evaluates foundry-core rules only (ADR-030)."
 - rule: FND-LCM-003
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Foundry Doctor Suite lifecycle rule (phase m4) in the foundry-lifecycle pack, which is off by default; `assess waf` evaluates foundry-core rules only (ADR-030)."
 - rule: FND-LCM-004
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Foundry Doctor Suite lifecycle rule (phase m4) in the foundry-lifecycle pack, which is off by default; `assess waf` evaluates foundry-core rules only (ADR-030)."
 - rule: FND-LCM-007
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-LCM-008

@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	runtimegw "github.com/ruairispain/copilot-web/foundry-doctor/internal/runtime/gateway"
@@ -29,6 +30,8 @@ func Register() []sdk.Rule {
 		rule{id: "FND-GW-004", fn: eval004},
 		rule{id: "FND-GW-005", fn: eval005},
 		rule{id: "FND-GW-006", fn: eval006},
+		rule{id: "FND-GW-007", fn: eval007},
+		rule{id: "FND-GW-008", fn: eval008},
 	}
 }
 
@@ -1178,4 +1181,101 @@ func unique(in []string) []string {
 		}
 	}
 	return out
+}
+
+// metricPolicies are the policy elements whose <dimension> children become
+// Azure Monitor metric dimensions.
+var metricPolicies = []string{"llm-emit-token-metric", "azure-openai-emit-token-metric", "emit-metric"}
+
+// highCardinality matches dimension values that take a new value per request
+// or per caller. llm-emit-token-metric tracks at most 100 unique values per
+// dimension and 1,000 active time series per namespace, and drops the rest
+// (learn.microsoft.com, llm-emit-token-metric policy, "Limits").
+var highCardinality = regexp.MustCompile(`(?i)context\.(RequestId|Request\.(IpAddress|Url|OriginalUrl|Headers|Body|MatchedParameters))|AsJwt\(|\.Claims\b|Guid\.NewGuid|DateTime\.|context\.Timestamp`)
+
+// highCardinalityNames are dimension names that carry the client address.
+var highCardinalityNames = regexp.MustCompile(`(?i)^\s*(client[ -]?ip|ip[ -]?address|request[ -]?id|correlation[ -]?id|trace[ -]?id)\b`)
+
+// personalData matches dimension values or names that read an email address or
+// user principal name.
+var personalData = regexp.MustCompile(`(?i)\b(email|e-mail|upn|preferred_username|unique_name|userprincipalname)\b|context\.User\.Email`)
+
+// metricDimensions returns the dimensions of every metric policy in v.
+func metricDimensions(v runtimegw.EffectivePolicy) []runtimegw.PolicyElement {
+	var out []runtimegw.PolicyElement
+	for _, name := range metricPolicies {
+		for _, el := range runtimegw.FindElements(v.Inbound, name) {
+			out = append(out, desc(el, "dimension")...)
+		}
+	}
+	return out
+}
+
+func dimensionLabel(d runtimegw.PolicyElement) string {
+	n := strings.TrimSpace(d.Attrs["name"])
+	if hasExpression(n) {
+		return "an expression-named dimension"
+	}
+	if n == "" {
+		return "an unnamed dimension"
+	}
+	return "dimension " + strconv.Quote(n)
+}
+
+// eval007 reports metric policies with more than five dimensions or a
+// dimension that takes a new value per request or caller.
+func eval007(in *sdk.Input) sdk.Result {
+	return evalMetricDimensions(in, func(v runtimegw.EffectivePolicy) ([]failure, string) {
+		var fails []failure
+		for _, name := range metricPolicies {
+			for _, el := range runtimegw.FindElements(v.Inbound, name) {
+				if n := len(desc(el, "dimension")); n > 5 {
+					fails = append(fails, failure{name + "-dimension-count", fmt.Sprintf("%s has %d dimensions; the policy allows at most five", name, n)})
+				}
+			}
+		}
+		for _, d := range metricDimensions(v) {
+			if highCardinality.MatchString(d.Attrs["value"]) || highCardinality.MatchString(d.Attrs["name"]) || highCardinalityNames.MatchString(d.Attrs["name"]) {
+				fails = append(fails, failure{"high-cardinality:" + strings.ToLower(strings.TrimSpace(d.Attrs["name"])), dimensionLabel(d) + " takes a new value per request or caller; a dimension tracks at most 100 values and the namespace 1,000 time series, and further metric data is dropped"})
+			}
+		}
+		return fails, ""
+	})
+}
+
+// eval008 reports metric dimensions that read an email address or UPN.
+func eval008(in *sdk.Input) sdk.Result {
+	return evalMetricDimensions(in, func(v runtimegw.EffectivePolicy) ([]failure, string) {
+		var fails []failure
+		for _, d := range metricDimensions(v) {
+			if personalData.MatchString(d.Attrs["value"]) || personalData.MatchString(d.Attrs["name"]) {
+				fails = append(fails, failure{"personal-data:" + strings.ToLower(strings.TrimSpace(d.Attrs["name"])), dimensionLabel(d) + " reads an email address or user principal name"})
+			}
+		}
+		return fails, ""
+	})
+}
+
+// evalMetricDimensions runs check on the effective policies of every AI API.
+// An API without any metric policy passes.
+func evalMetricDimensions(in *sdk.Input, check policyCheck) sdk.Result {
+	snap := snapshot(in)
+	a := &acc{}
+	seen := false
+	for _, svc := range sortedServices(snap) {
+		for _, api := range sortedAPIs(svc) {
+			if !aiAPI(a, svc, api) {
+				continue
+			}
+			seen = true
+			if !versionGate(a, svc, api) {
+				continue
+			}
+			evaluateAPI(a, svc, api, check)
+		}
+	}
+	if !seen && len(a.note) == 0 {
+		return sdk.Result{Skipped: &sdk.Skip{Reason: "api-not-fronting-a-model-endpoint"}}
+	}
+	return a.result()
 }

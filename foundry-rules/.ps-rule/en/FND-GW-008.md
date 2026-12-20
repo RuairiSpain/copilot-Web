@@ -30,4 +30,4 @@ Use a salted hash of the user ID in logs instead of metric dimensions (FinOps pe
 
 ## LINKS
 
-- No source recorded yet; the rule ships at info until its facts are verified.
+- [https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy](https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy) (last verified 2026-12-20)

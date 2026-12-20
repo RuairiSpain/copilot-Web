@@ -52,7 +52,10 @@ model.
 4. **Lint rules skip test paths** (`**/test/**`, `**/tests/**`, `*_test.*`, `*.test.*`, `*.spec.*`, `test_*.py`,
    `**/fixtures/**`), except FND-SEC-015, after the false-positive survey
    (`docs/development/lint-false-positive-survey.md`).
-5. **48 new Doctor rules are catalogue entries without evaluators** (milestone M4 not delivered, except FND-RET-006).
+5. **42 of the 48 new Doctor rules are catalogue entries without evaluators** (milestone M4 partly delivered). Implemented:
+   FND-RET-006, FND-LCM-002, FND-LCM-003, FND-LCM-004, FND-GW-007 and FND-GW-008, the rules that need only the compiled
+   template and repository files. The others need live data-plane or control-plane reads whose response shapes are not
+   yet verified. FND-GW-009, FND-GW-010 and FND-GW-011 also wait on [VERIFY] facts.
    They sit in packs that are off by default, report a not-implemented skip when enabled, and are excluded from the WAF
    mapping with that reason.
 6. **The rule extensions of Suite PRD section 9** (FND-IQ-012, FND-OPS-003, FND-SEC-007, FND-RUN-008) are not made; their

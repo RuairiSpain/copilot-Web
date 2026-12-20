@@ -21,13 +21,18 @@ severity:
 compatibility:
   apiVersions: []
   preview: false
-  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+  notes: Any Microsoft.CognitiveServices/accounts/deployments API version; the rule reads properties.model.version.
 evidence:
   description: Compiled ARM Microsoft.CognitiveServices/accounts/deployments whose properties.model.version contains preview.
   confidence: likely
 recommendation: Deploy a GA model version in production.
 fix: 'model: {name: gpt-4.1, version: ''2025-04-14''}'
-sources: []
+sources:
+  - url: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    note: >-
+      properties.model.version holds the model version string (page updated 2026-10-20).
 overlap:
   decision: native
   provisional: true
@@ -49,16 +54,20 @@ overlap:
 implementation:
   owner: native
   package: internal/rules/lcm
-testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+testability: >-
+  Offline from compiled ARM. A version containing 'preview' (case-insensitive) is a preview version; that naming convention is product opinion.
 tests:
   positive:
-  - to be written when implemented
+  - model version 2025-01-01-preview
   negative:
-  - to be written when implemented
+  - GA model version
+  - deployment with a literal false condition
   skipped:
-  - not-implemented until the evaluator lands
+  - no ARM model
+  - no deployment
+  - version is an expression (uncertain)
 notes: 'Foundry Kit PRD v1 ID: LIFE-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
-  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20). previewSubject is
+  the sources above were read on Microsoft Learn when the rule was implemented (Suite PRD 20). previewSubject is
   false: the risk this rule detects is the preview use itself (Suite PRD 8.1).'
 product: doctor
 dataAccess: source

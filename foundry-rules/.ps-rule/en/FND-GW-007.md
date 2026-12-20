@@ -30,4 +30,4 @@ Keep dimensions to low-cardinality values (subscription, API, deployment).
 
 ## LINKS
 
-- No source recorded yet; the rule ships at info until its facts are verified.
+- [https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy](https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy) (last verified 2026-12-20)

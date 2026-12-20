@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	lcmrules "github.com/ruairispain/copilot-web/foundry-doctor/internal/rules/lcm"
 	retrules "github.com/ruairispain/copilot-web/foundry-doctor/internal/rules/ret"
 	"io"
 	"io/fs"
@@ -72,6 +73,7 @@ func builtinRules(in RunInput) (rs []sdk.Rule, cleanup func()) {
 		rp.Results, rp.Thresholds = c.Retrieval.Results, c.Retrieval.Thresholds
 	}
 	rs = append(rs, retrules.RegisterWith(rp)...)
+	rs = append(rs, lcmrules.RegisterWith(lcmrules.Providers{Root: in.Source.Dir})...)
 	return rs, closeLayout
 }
 

@@ -186,8 +186,8 @@ Rules whose phases include 1, including those shared with a later phase. The PRD
 | FND-GW-004 | Route paths unique | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/import-and-publish>) (2026-10-04) |
 | FND-GW-005 | Gateway calls Foundry using managed identity | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/api-management-authenticate-authorize-ai-apis>) (2026-10-04) |
 | FND-GW-006 | Telemetry sink exists for token tracking | doctor | foundry-core, foundry-gateway | control-plane | 8 | verified | native | info/warning/error | [link](<https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy>) (2026-10-04) |
-| FND-GW-007 | Token metric policy with too many or high-cardinality dimensions | doctor | foundry-gateway | source | m4 | product-opinion | native | warning/error/error | product opinion |
-| FND-GW-008 | Email or UPN used as a metric dimension | doctor | foundry-gateway | source | m4 | product-opinion | native | error/error/error | product opinion |
+| FND-GW-007 | Token metric policy with too many or high-cardinality dimensions | doctor | foundry-gateway | source | m4 | product-opinion | native | warning/error/error | [link](<https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy>) (2026-12-20) |
+| FND-GW-008 | Email or UPN used as a metric dimension | doctor | foundry-gateway | source | m4 | product-opinion | native | error/error/error | [link](<https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy>) (2026-12-20) |
 | FND-GW-009 | Chargeback on streamed calls without an estimate note | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
 | FND-GW-010 | Old AI Gateway resource type nearing end of support | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
 | FND-GW-011 | Semantic cache without a vector-capable Redis | doctor | foundry-gateway | source | m4 | product-opinion | native | info/info/info | product opinion |
@@ -282,9 +282,9 @@ Rules whose phases include 1, including those shared with a later phase. The PRD
 | Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
 |---|---|---|---|---|---|---|---|---|---|
 | FND-LCM-001 | Model name hard-coded in application code | lint | lint-lifecycle | source | m3 | product-opinion | native | info/warning/warning | product opinion |
-| FND-LCM-002 | Pinned deployment without an upgrade runbook | doctor | foundry-lifecycle | source | m4 | product-opinion | native | info/warning/error | product opinion |
-| FND-LCM-003 | Provisioned deployment without a replacement plan | doctor | foundry-lifecycle | source | m4 | product-opinion | native | info/warning/error | product opinion |
-| FND-LCM-004 | Preview model version in production | doctor | foundry-lifecycle | source | m4 | product-opinion | native | warning/error/error | product opinion |
+| FND-LCM-002 | Pinned deployment without an upgrade runbook | doctor | foundry-lifecycle | source | m4 | product-opinion | native | info/warning/error | [link](<https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments>) (2026-12-20) |
+| FND-LCM-003 | Provisioned deployment without a replacement plan | doctor | foundry-lifecycle | source | m4 | product-opinion | native | info/warning/error | [link](<https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types>) (2026-12-20) |
+| FND-LCM-004 | Preview model version in production | doctor | foundry-lifecycle | source | m4 | product-opinion | native | warning/error/error | [link](<https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments>) (2026-12-20) |
 | FND-LCM-005 | No regression evaluation set for deployed models | lint | lint-lifecycle | source | m3 | product-opinion | native | info/warning/error | product opinion |
 | FND-LCM-006 | Fine-tuned model without a tracked retirement date | lint | lint-lifecycle | source | m3 | product-opinion | native | info/warning/warning | product opinion |
 | FND-LCM-007 | Deployed model version retiring soon | doctor | foundry-lifecycle | control-plane | m4 | product-opinion | native | info/info/info | product opinion |

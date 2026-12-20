@@ -21,7 +21,7 @@ severity:
 compatibility:
   apiVersions: []
   preview: false
-  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+  notes: Any Microsoft.CognitiveServices/accounts/deployments API version; the rule reads sku.name.
 evidence:
   description: Provisioned deployment SKUs in compiled ARM, and no lifecycle.yaml entry with a replacement for that deployment.
   confidence: likely
@@ -30,7 +30,17 @@ fix: |
   models:
     - deployment: chat-ptu
       replacement: gpt-5-mini
-sources: []
+sources:
+  - url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types
+    note: >-
+      Provisioned SKU names in code: ProvisionedManaged, GlobalProvisionedManaged, DataZoneProvisionedManaged (page updated 2026-08-12).
+  - url: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    note: >-
+      sku.name is the top-level deployment SKU (page updated 2026-10-20).
 overlap:
   decision: native
   provisional: true
@@ -52,16 +62,23 @@ overlap:
 implementation:
   owner: native
   package: internal/rules/lcm
-testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+testability: >-
+  Offline: compiled ARM deployment SKUs plus .foundry-doctor/lifecycle.yaml (models[].deployment and models[].replacement). Invalid YAML skips with the parse error.
 tests:
   positive:
-  - to be written when implemented
+  - GlobalProvisionedManaged without lifecycle.yaml
+  - entry without replacement
+  - ProvisionedManaged and DataZoneProvisionedManaged
   negative:
-  - to be written when implemented
+  - replacement recorded
+  - standard deployments only
   skipped:
-  - not-implemented until the evaluator lands
+  - no ARM model
+  - repository directory unknown
+  - invalid lifecycle.yaml
+  - sku.name is an expression (uncertain)
 notes: 'Foundry Kit PRD v1 ID: LIFE-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
-  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+  the sources above were read on Microsoft Learn when the rule was implemented (Suite PRD 20).'
 product: doctor
 dataAccess: source
 packs:
