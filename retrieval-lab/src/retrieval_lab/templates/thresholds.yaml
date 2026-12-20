@@ -1,0 +1,7 @@
+# Minimum metrics at k for retrieval-lab run (and Foundry Doctor rule FND-RET-006).
+k: 5
+minimum:
+  recall: 0.8
+  ndcg: 0.7
+# Largest allowed drop per metric in retrieval-lab compare.
+maxRegression: 0.02

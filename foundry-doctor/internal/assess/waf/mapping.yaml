@@ -326,7 +326,7 @@ excluded:
 - rule: FND-PUB-001
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 - rule: FND-RET-006
-  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+  reason: "Retrieval quality gate on a Retrieval Lab result file; it is evidence for the quality dashboard, not a WAF control."
 - rule: FND-SEC-017
   reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 questions:

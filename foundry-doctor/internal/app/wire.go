@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	retrules "github.com/ruairispain/copilot-web/foundry-doctor/internal/rules/ret"
 	"io"
 	"io/fs"
 	"net"
@@ -66,6 +67,11 @@ func builtinRules(in RunInput) (rs []sdk.Rule, cleanup func()) {
 	rs = append(rs, opsrules.RegisterWith(opsrules.Providers{Root: in.Source.Dir})...)
 	rs = append(rs, relrules.Register()...)
 	rs = append(rs, phase8Rules()...)
+	rp := retrules.Providers{Root: in.Source.Dir}
+	if c, err := repoConfig(in.Source.Dir); err == nil && c != nil && c.Retrieval != nil {
+		rp.Results, rp.Thresholds = c.Retrieval.Results, c.Retrieval.Thresholds
+	}
+	rs = append(rs, retrules.RegisterWith(rp)...)
 	return rs, closeLayout
 }
 

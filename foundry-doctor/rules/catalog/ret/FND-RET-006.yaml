@@ -49,14 +49,15 @@ overlap:
 implementation:
   owner: native
   package: internal/rules/ret
-testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+testability: 'Offline: reads the Retrieval Lab result file and thresholds file from the repository (internal/rules/ret).'
 tests:
   positive:
-  - to be written when implemented
+  - result below thresholds
   negative:
-  - to be written when implemented
+  - result meets thresholds
   skipped:
-  - not-implemented until the evaluator lands
+  - no result file (input-unavailable)
+  - no thresholds file (not-applicable)
 notes: 'Foundry Kit PRD v1 ID: RET-006 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
   copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
 product: doctor
