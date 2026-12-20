@@ -1,0 +1,13 @@
+// id: KQL-TOK-001
+// title: Tokens by model, deployment, agent and day
+// audience: finops
+// tables: spans
+// attributes: model, deployment, agentName, inputTokens, outputTokens, cachedTokens
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend model = tostring({{col:properties}}["{{attr:model}}"]), deployment = tostring({{col:properties}}["{{attr:deployment}}"]), agent = tostring({{col:properties}}["{{attr:agentName}}"]), inTok = tolong({{col:properties}}["{{attr:inputTokens}}"]), outTok = tolong({{col:properties}}["{{attr:outputTokens}}"]), cached = tolong({{col:properties}}["{{attr:cachedTokens}}"])
+| summarize input = sum(inTok), output = sum(outTok), cachedInput = sum(cached) by bin({{col:time}}, 1d), model, deployment, agent
+| take {{param:maxRows}}

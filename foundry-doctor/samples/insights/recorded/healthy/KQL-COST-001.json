@@ -1,0 +1,18 @@
+{
+ "columns": [
+  "model",
+  "input",
+  "output",
+  "cachedInput",
+  "conversations"
+ ],
+ "rows": [
+  [
+   "gpt-4.1",
+   900000,
+   120000,
+   50000,
+   180
+  ]
+ ]
+}

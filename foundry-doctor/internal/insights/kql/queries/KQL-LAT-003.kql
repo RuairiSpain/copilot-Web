@@ -1,0 +1,14 @@
+// id: KQL-LAT-003
+// title: Time to first token
+// audience: sre, developer
+// tables: spans
+// attributes: timeToFirstToken, model
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend ttft = todouble({{col:properties}}["{{attr:timeToFirstToken}}"]), model = tostring({{col:properties}}["{{attr:model}}"])
+| where isnotnull(ttft)
+| summarize p50 = percentile(ttft, 50), p95 = percentile(ttft, 95) by model
+| take {{param:maxRows}}

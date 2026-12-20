@@ -1,0 +1,15 @@
+// id: KQL-TOOL-002
+// title: Tool search queries with no match
+// audience: developer
+// tables: spans
+// attributes: operationName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend op = tostring({{col:properties}}["{{attr:operationName}}"])
+| where op == "tool_search"
+| summarize searches = count(), noMatch = countif({{col:resultCode}} == "0" or {{col:success}} == false)
+| extend noMatchRate = round(100.0 * noMatch / searches, 1)
+| take {{param:maxRows}}

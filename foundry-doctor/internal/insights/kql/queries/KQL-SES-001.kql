@@ -1,0 +1,14 @@
+// id: KQL-SES-001
+// title: Active sessions per 5 minutes
+// audience: operations
+// tables: spans
+// attributes: sessionId
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend session = tostring({{col:properties}}["{{attr:sessionId}}"])
+| where isnotempty(session)
+| summarize activeSessions = dcount(session) by bin({{col:time}}, 5m)
+| take {{param:maxRows}}

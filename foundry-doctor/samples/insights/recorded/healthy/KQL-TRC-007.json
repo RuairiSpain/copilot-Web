@@ -1,0 +1,22 @@
+{
+ "columns": [
+  "agent",
+  "version",
+  "tokensPerTurn",
+  "firstSeen"
+ ],
+ "rows": [
+  [
+   "support",
+   "3",
+   1500,
+   "2026-12-01T00:00:00Z"
+  ],
+  [
+   "support",
+   "4",
+   1600,
+   "2026-12-10T00:00:00Z"
+  ]
+ ]
+}

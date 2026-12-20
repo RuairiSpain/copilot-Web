@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ruairispain/copilot-web/foundry-doctor/internal/azureyaml"
@@ -487,6 +488,10 @@ func doctor(ctx context.Context, svc Services, req DoctorRequest, stdout io.Writ
 	code := ExitCode(Outcome{Findings: shown, Skips: skips, FailOn: req.FailOn, Strict: req.Strict})
 	var buf bytes.Buffer
 	notes := slices.Concat(out.Notes, SkipSummaryNotes(skips))
+	if slices.ContainsFunc(set.Packs, func(p string) bool { return strings.HasPrefix(p, "lint-") }) {
+		// Suite PRD D-07: Lint packs are enabled; Lint runs as its own command.
+		notes = append(notes, "Lint packs are enabled: run `foundry-doctor lint` for code checks")
+	}
 	if svc.Stderr != nil {
 		for _, d := range out.Diagnostics {
 			_, _ = fmt.Fprintf(svc.Stderr, "warning: %s\n", findings.Redact(d))

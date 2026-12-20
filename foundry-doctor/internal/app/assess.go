@@ -3,9 +3,12 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,6 +53,9 @@ type AssessRequest struct {
 	LLMExplain   bool
 	LLMProvider  string
 	LLMTimeout   time.Duration
+	// Include is a Lint JSON report whose findings join the evidence pack
+	// (Suite PRD D-04).
+	Include string
 }
 
 // Validate checks flag values and applies defaults.
@@ -229,6 +235,11 @@ func assessWAF(ctx context.Context, svc Services, req AssessRequest, stdout io.W
 		return 0, err
 	}
 	output := buf.Bytes()
+	if req.Include != "" {
+		if output, err = includeLint(output, req); err != nil {
+			return ExitCodeForError(err), err
+		}
+	}
 	if req.LLMExplain && svc.Narrator != nil {
 		narrative, note, err := assessmentNarrative(ctx, svc, req, assessment)
 		if err != nil {
@@ -315,4 +326,58 @@ func assessLimitations(catalogRules []catalog.Rule, defs []assess.Definition, ev
 		out = append(out, fmt.Sprintf("%d catalogue rules are excluded from the WAF view with a recorded reason (internal/assess/waf/mapping.yaml).", excluded))
 	}
 	return out
+}
+
+// includeLint adds the findings of a Lint JSON report to the rendered
+// assessment, so one evidence pack covers both products (Suite PRD D-04).
+// Lint findings are listed as code evidence; they do not change WAF control
+// states, which come from Doctor rules only.
+func includeLint(out []byte, req AssessRequest) ([]byte, error) {
+	b, err := os.ReadFile(req.Include)
+	if err != nil {
+		return nil, fmt.Errorf("%w: --include: %w", ErrUnavailable, err)
+	}
+	var rep struct {
+		Findings []sdk.Finding `json:"findings"`
+	}
+	if err := json.Unmarshal(b, &rep); err != nil {
+		return nil, Usagef("--include %s is not a Foundry Doctor JSON report: %s", filepath.Base(req.Include), err)
+	}
+	var active []sdk.Finding
+	for _, f := range rep.Findings {
+		if f.Suppressed == nil && !f.Baselined {
+			active = append(active, findings.RedactFinding(f))
+		}
+	}
+	findings.Sort(active)
+	if req.Format == "json" {
+		var doc map[string]any
+		if err := json.Unmarshal(out, &doc); err != nil {
+			return nil, err
+		}
+		doc["lintFindings"] = active
+		nb, err := json.MarshalIndent(doc, "", "  ")
+		return append(nb, '\n'), err
+	}
+	var sec strings.Builder
+	fmt.Fprintf(&sec, "\n## Code evidence from Foundry Lint (%d findings)\n\n", len(active))
+	sec.WriteString("Included from " + filepath.Base(req.Include) + ". Lint findings do not change the control states above.\n\n")
+	sec.WriteString("| Severity | Rule | Pillar | Location | Evidence |\n|---|---|---|---|---|\n")
+	for _, f := range active {
+		loc := f.Location.File
+		if f.Location.Line > 0 {
+			loc = fmt.Sprintf("%s:%d", loc, f.Location.Line)
+		}
+		fmt.Fprintf(&sec, "| %s | %s | %s | %s | %s |\n", f.Severity, f.RuleID, f.Pillar, strings.ReplaceAll(loc, "|", "\\|"), strings.ReplaceAll(f.Evidence, "|", "\\|"))
+	}
+	if req.Format == "html" {
+		esc := html.EscapeString(sec.String())
+		block := "<section><pre>" + esc + "</pre></section>"
+		s := string(out)
+		if i := strings.LastIndex(s, "</body>"); i >= 0 {
+			return []byte(s[:i] + block + s[i:]), nil
+		}
+		return append(out, []byte(block)...), nil
+	}
+	return append(out, []byte(sec.String())...), nil
 }

@@ -1,0 +1,13 @@
+// id: KQL-ORP-001
+// title: Deployments and tools with no traffic in the window
+// audience: finops, sre
+// tables: spans
+// attributes: deployment, toolName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend deployment = tostring({{col:properties}}["{{attr:deployment}}"]), tool = tostring({{col:properties}}["{{attr:toolName}}"])
+| summarize lastSeen = max({{col:time}}), calls = count() by deployment, tool
+| take {{param:maxRows}}

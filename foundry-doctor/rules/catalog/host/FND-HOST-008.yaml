@@ -52,9 +52,9 @@ implementation:
 testability: Offline against recorded query results under samples/insights.
 tests:
   positive:
-  - samples/insights/FND-HOST-008/positive.json
+  - samples/insights/recorded/unhealthy (internal/insights TestCheckRecorded)
   negative:
-  - samples/insights/FND-HOST-008/negative.json
+  - samples/insights/recorded/healthy
   skipped:
   - no workspace configured (insights.workspaceId unset)
 notes: 'Foundry Kit PRD v1 ID: HOST-008 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;

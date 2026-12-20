@@ -1,0 +1,17 @@
+// id: KQL-TRC-004
+// title: Slow agent runs and dominant span types
+// audience: developer, sre
+// tables: spans
+// attributes: spanType, agentName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend spanType = tostring({{col:properties}}["{{attr:spanType}}"]), agent = tostring({{col:properties}}["{{attr:agentName}}"])
+| summarize p95 = percentile({{col:duration}}, 95), total = sum({{col:duration}}) by agent, spanType
+| as T
+| join kind=inner (T | summarize agentTotal = sum(total) by agent) on agent
+| extend share = round(100.0 * total / agentTotal, 1)
+| project agent, spanType, p95, share
+| take {{param:maxRows}}

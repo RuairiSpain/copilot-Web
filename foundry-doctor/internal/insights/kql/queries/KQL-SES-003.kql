@@ -1,0 +1,14 @@
+// id: KQL-SES-003
+// title: Distinct active users per day, week and month (hashed, k-anonymous)
+// audience: operations, manager
+// tables: spans
+// attributes: userId
+// params: window, maxRows, runKey, kAnonymity
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend user = hash_sha256(strcat("{{param:runKey}}", tostring({{col:properties}}["{{attr:userId}}"])))
+| summarize users = dcount(user) by day = bin({{col:time}}, 1d)
+| extend users = iff(users >= {{param:kAnonymity}}, users, long(null))
+| take {{param:maxRows}}

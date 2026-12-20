@@ -1,0 +1,14 @@
+// id: KQL-TRC-007
+// title: Tokens per turn before and after an agent version change
+// audience: developer, sre
+// tables: spans
+// attributes: agentName, agentVersion, inputTokens, outputTokens
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend agent = tostring({{col:properties}}["{{attr:agentName}}"]), version = tostring({{col:properties}}["{{attr:agentVersion}}"]), tok = tolong({{col:properties}}["{{attr:inputTokens}}"]) + tolong({{col:properties}}["{{attr:outputTokens}}"])
+| summarize tokensPerTurn = avg(tok), firstSeen = min({{col:time}}) by agent, version
+| order by agent asc, firstSeen asc
+| take {{param:maxRows}}

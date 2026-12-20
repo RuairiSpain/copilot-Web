@@ -1,0 +1,14 @@
+// id: KQL-TOOL-001
+// title: Tool calls: count, success rate, p95 latency
+// audience: developer, sre
+// tables: spans
+// attributes: toolName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend tool = tostring({{col:properties}}["{{attr:toolName}}"])
+| where isnotempty(tool)
+| summarize calls = count(), successRate = round(100.0 * countif({{col:success}} == true) / count(), 1), p95 = percentile({{col:duration}}, 95) by tool
+| take {{param:maxRows}}

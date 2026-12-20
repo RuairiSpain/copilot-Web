@@ -51,9 +51,9 @@ implementation:
 testability: Offline against recorded query results under samples/insights.
 tests:
   positive:
-  - samples/insights/FND-TRC-005/positive.json
+  - samples/insights/recorded/unhealthy (internal/insights TestCheckRecorded)
   negative:
-  - samples/insights/FND-TRC-005/negative.json
+  - samples/insights/recorded/healthy
   skipped:
   - no workspace configured (insights.workspaceId unset)
 notes: 'Foundry Kit PRD v1 ID: TRC-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;

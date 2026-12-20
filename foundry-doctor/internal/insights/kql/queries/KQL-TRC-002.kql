@@ -1,0 +1,14 @@
+// id: KQL-TRC-002
+// title: Swallowed tool errors: failed tool spans in successful runs
+// audience: developer, sre
+// tables: spans
+// attributes: toolName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend tool = tostring({{col:properties}}["{{attr:toolName}}"])
+| summarize toolFailures = countif(isnotempty(tool) and {{col:success}} == false), runFailed = countif(isempty(tool) and {{col:success}} == false) by {{col:operationId}}
+| summarize runs = count(), swallowed = countif(toolFailures > 0 and runFailed == 0)
+| take {{param:maxRows}}

@@ -1,0 +1,13 @@
+// id: KQL-TOK-003
+// title: Token totals by deployment for gateway comparison
+// audience: finops
+// tables: spans
+// attributes: deployment, inputTokens, outputTokens
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend deployment = tostring({{col:properties}}["{{attr:deployment}}"]), tok = tolong({{col:properties}}["{{attr:inputTokens}}"]) + tolong({{col:properties}}["{{attr:outputTokens}}"])
+| summarize tokens = sum(tok), calls = count() by deployment
+| take {{param:maxRows}}

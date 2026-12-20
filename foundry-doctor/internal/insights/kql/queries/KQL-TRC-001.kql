@@ -1,0 +1,15 @@
+// id: KQL-TRC-001
+// title: Tool call loops: consecutive identical tool calls in one run
+// audience: developer, sre
+// tables: spans
+// attributes: toolName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend tool = tostring({{col:properties}}["{{attr:toolName}}"])
+| where isnotempty(tool)
+| summarize calls = count() by {{col:operationId}}, tool
+| summarize runs = count(), loopingRuns = countif(calls > 5), maxCalls = max(calls) by tool
+| take {{param:maxRows}}

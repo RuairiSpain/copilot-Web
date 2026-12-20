@@ -78,6 +78,7 @@ func newRoot(ctx context.Context, svc app.Services, exit *int) *cobra.Command {
 		packsCmd(ctx, svc, exit),
 		initCmd(ctx, svc, exit),
 		rulesCmd(ctx, svc, exit),
+		insightsCmd(ctx, svc, exit),
 		versionCmd(exit),
 	)
 	return root

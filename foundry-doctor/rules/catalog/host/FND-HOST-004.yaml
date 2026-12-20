@@ -51,9 +51,9 @@ implementation:
 testability: Offline against recorded query results under samples/insights.
 tests:
   positive:
-  - samples/insights/FND-HOST-004/positive.json
+  - samples/insights/recorded/unhealthy (internal/insights TestCheckRecorded)
   negative:
-  - samples/insights/FND-HOST-004/negative.json
+  - samples/insights/recorded/healthy
   skipped:
   - no workspace configured (insights.workspaceId unset)
 notes: 'Foundry Kit PRD v1 ID: HOST-004 (Suite PRD section 9). Target severity after verification: I/I/W. UNVERIFIED: [VERIFY]

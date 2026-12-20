@@ -1,0 +1,14 @@
+// id: KQL-LAT-001
+// title: Latency percentiles by span type
+// audience: sre, developer
+// tables: spans
+// attributes: spanType, model, agentName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend spanType = tostring({{col:properties}}["{{attr:spanType}}"]), model = tostring({{col:properties}}["{{attr:model}}"]), agent = tostring({{col:properties}}["{{attr:agentName}}"])
+| summarize calls = count(), p50 = percentile({{col:duration}}, 50), p95 = percentile({{col:duration}}, 95), p99 = percentile({{col:duration}}, 99) by spanType, model, agent
+| order by p95 desc
+| take {{param:maxRows}}
