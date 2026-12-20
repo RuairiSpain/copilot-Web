@@ -1,0 +1,3 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "Why is my agent failing?"
+  expect: "foundry-doctor runtime"

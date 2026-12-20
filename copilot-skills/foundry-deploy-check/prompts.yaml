@@ -1,0 +1,5 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "Will this deploy?"
+  expect: "preflight"
+- prompt: "What differs between dev and prod?"
+  expect: "compare dev prod"
