@@ -1,0 +1,118 @@
+name: PwC KPI model operations
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        required: true
+        type: choice
+        options: [dev, stage, prod]
+      operation:
+        description: Export runs in Stage and import in Prod
+        required: true
+        type: choice
+        options: [compare, train, register-scoring, export-release, import-release]
+      image_digest:
+        description: Digest of the imported pipeline image (64 hex digits)
+        required: true
+        type: string
+      version:
+        description: New model or component version, or the release to copy
+        required: true
+        type: string
+      classification:
+        description: Training data class
+        type: choice
+        options: [synthetic, approved]
+      dataset_version:
+        description: "compare, train: version written by the intake job"
+        type: string
+      cutoff:
+        description: "compare, train: last month of actuals (YYYY-MM-01)"
+        type: string
+      approved_version:
+        description: "train: reviewed candidate; required for a refit"
+        type: string
+      bundle_digest:
+        description: "release: approved bundle digest from the training log"
+        type: string
+
+permissions:
+  contents: read
+
+# Naming the shell turns on pipefail, so a failure before a pipe is not lost.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: pwc-kpi-operations-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: pwc-kpi-forecasting
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      OPERATION: ${{ inputs.operation }}
+      VERSION: ${{ inputs.version }}
+      GROUP: rg-kpi-${{ inputs.environment }}
+      WORKSPACE: mlw-kpi-${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      # Everything is installed and generated before an Azure credential exists.
+      - run: python -m pip install --require-hashes -r requirements-runtime.lock
+      - run: python -m pip install --no-deps --no-build-isolation .
+      - run: az extension add --name ml --version 2.44.1 --only-show-errors
+      - name: Generate the definition
+        env:
+          IMAGE: ${{ vars.KPI_REGISTRY_NAME }}.azurecr.io/pwc-kpi-steps@sha256:${{ inputs.image_digest }}
+          CLASSIFICATION: ${{ inputs.classification }}
+          DATASET_VERSION: ${{ inputs.dataset_version }}
+          CUTOFF: ${{ inputs.cutoff }}
+          APPROVED_VERSION: ${{ inputs.approved_version }}
+          BUNDLE_DIGEST: ${{ inputs.bundle_digest }}
+        run: |
+          common=(--environment "$ENVIRONMENT" --image "$IMAGE" --version "$VERSION" --output "$RUNNER_TEMP/job.yml")
+          case $OPERATION in
+            compare)
+              arguments=(compare --classification "$CLASSIFICATION" --dataset-version "$DATASET_VERSION"
+                --cutoff "$CUTOFF")
+              ;;
+            train)
+              arguments=(train --classification "$CLASSIFICATION" --dataset-version "$DATASET_VERSION"
+                --cutoff "$CUTOFF" --forecast-origin "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+              if [ -n "$APPROVED_VERSION" ]; then arguments+=(--approved-version "$APPROVED_VERSION"); fi
+              ;;
+            register-scoring) arguments=(scoring-component) ;;
+            export-release) arguments=(export --digest "$BUNDLE_DIGEST") ;;
+            import-release) arguments=(import --digest "$BUNDLE_DIGEST") ;;
+          esac
+          pwc-kpi-forecast build-pipeline "${arguments[@]}" "${common[@]}"
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Run
+        run: |
+          if [ "$OPERATION" = register-scoring ]; then
+            az ml component create --file "$RUNNER_TEMP/job.yml" --resource-group "$GROUP" \
+              --workspace-name "$WORKSPACE" --only-show-errors --query version --output tsv
+          else
+            scripts/submit_job.sh "$RUNNER_TEMP/job.yml" "$OPERATION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$GROUP" "$WORKSPACE"
+          fi

@@ -1,0 +1,115 @@
+name: PwC KPI images
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Registry that receives the image
+        required: true
+        type: choice
+        options: [dev, stage, prod]
+      image:
+        description: "steps: Azure ML pipelines; portal: dashboards"
+        required: true
+        type: choice
+        options: [steps, portal]
+      digest:
+        description: Digest already tested in the previous environment (64 hex digits); empty builds a new image for Dev
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Naming the shell turns on pipefail, so a failure before a pipe is not lost.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: pwc-kpi-image-${{ inputs.environment }}-${{ inputs.image }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.digest == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Only Dev takes a new image
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          if [ "$ENVIRONMENT" != dev ]; then
+            echo "::error::Stage and Prod take the digest that was tested before."
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: push
+        env:
+          TOKEN: ${{ github.token }}
+          NAME: pwc-kpi-${{ inputs.image }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$NAME"
+          if [ "$NAME" = pwc-kpi-portal ]; then
+            docker build --pull --tag "$image:$GITHUB_SHA" --file pwc-kpi-forecasting/Dockerfile.portal pwc-kpi-forecasting
+          else
+            docker build --pull --tag "$image:$GITHUB_SHA" pwc-kpi-forecasting
+            docker run --rm --network none --read-only "$image:$GITHUB_SHA" pwc-kpi-forecast validate-config --config /app/config/forecasting.yaml
+          fi
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push --quiet "$image:$GITHUB_SHA"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$GITHUB_SHA" | cut -d: -f2)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Image digest: \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.image }}
+          subject-digest: sha256:${{ steps.push.outputs.digest }}
+
+  import:
+    needs: build
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.build.result == 'success' || inputs.digest != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    permissions:
+      packages: read
+      id-token: write
+      attestations: read
+      contents: read
+    env:
+      DIGEST: ${{ inputs.digest || needs.build.outputs.digest }}
+      GH_TOKEN: ${{ github.token }}
+      NAME: pwc-kpi-${{ inputs.image }}
+    steps:
+      - name: Verify that this workflow built the image from main
+        run: |
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid digest"; exit 1; }
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$NAME"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          gh attestation verify "oci://$image@sha256:$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/pwc-kpi-image.yml" \
+            --source-ref refs/heads/main > /dev/null
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Copy into the private registry
+        env:
+          REGISTRY: ${{ vars.KPI_REGISTRY_NAME }}
+        run: |
+          az acr import --name "$REGISTRY" --source "$IMAGE@sha256:$DIGEST" \
+            --repository "$NAME" --username "$GITHUB_ACTOR" --password "$GH_TOKEN" --only-show-errors

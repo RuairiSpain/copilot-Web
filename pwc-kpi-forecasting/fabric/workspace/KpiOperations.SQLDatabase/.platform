@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SQLDatabase",
+    "displayName": "KpiOperations",
+    "description": "Notifications, access rights and the data of the portal"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "bac28cda-a1b7-5106-9b78-118ec6da0e8a"
+  }
+}

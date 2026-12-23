@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "KpiWeekly",
+    "description": "Load, forecast, detect anomalies and send emails"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "84175445-41d9-5d61-81b1-6889e8bc69b9"
+  }
+}

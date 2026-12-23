@@ -1,0 +1,34 @@
+{
+  "issuerParameters": {
+    "name": "Self"
+  },
+  "keyProperties": {
+    "exportable": true,
+    "keySize": 3072,
+    "keyType": "RSA",
+    "reuseKey": false
+  },
+  "lifetimeActions": [
+    {
+      "action": {
+        "actionType": "EmailContacts"
+      },
+      "trigger": {
+        "daysBeforeExpiry": 45
+      }
+    }
+  ],
+  "secretProperties": {
+    "contentType": "application/x-pkcs12"
+  },
+  "x509CertificateProperties": {
+    "ekus": [
+      "1.3.6.1.5.5.7.3.2"
+    ],
+    "keyUsage": [
+      "digitalSignature"
+    ],
+    "subject": "CN=kpi-notebooks",
+    "validityInMonths": 12
+  }
+}

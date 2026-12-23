@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "KpiDeliverNotifications",
+    "description": "Sends queued emails, retries them and fills the dead letter queue"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "54600746-1bcc-535d-9df0-e23c0f7de52c"
+  }
+}

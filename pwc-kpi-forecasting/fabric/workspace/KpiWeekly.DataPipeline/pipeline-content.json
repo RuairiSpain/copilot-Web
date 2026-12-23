@@ -1,0 +1,252 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "Load sources",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "110d526e-bb95-5fa2-ba20-833160c024d5",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": {
+                "value": "@if(empty(pipeline().parameters.run_id), formatDateTime(pipeline().TriggerTime, 'yyyyMMdd-HHmmss'), pipeline().parameters.run_id)",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Run scoring",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Load sources",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.06:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "465d8e27-c4ce-5931-93af-503262b0aea1",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": {
+                "value": "@if(empty(pipeline().parameters.run_id), formatDateTime(pipeline().TriggerTime, 'yyyyMMdd-HHmmss'), pipeline().parameters.run_id)",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Detect anomalies",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Load sources",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run scoring",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "7ff21024-d5ff-5f1f-ac06-bcd3378c63ee",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {}
+        }
+      },
+      {
+        "name": "Deliver notifications",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Detect anomalies",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "54600746-1bcc-535d-9df0-e23c0f7de52c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "actor": {
+              "value": {
+                "value": "@concat('KpiWeekly ', pipeline().RunId)",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Report: Load or scoring",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Run scoring",
+            "dependencyConditions": [
+              "Failed",
+              "Skipped"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c41646bd-1843-5c4a-a3da-37a586b5d802",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pipeline": {
+              "value": "KpiWeekly",
+              "type": "string"
+            },
+            "step": {
+              "value": "Load or scoring",
+              "type": "string"
+            },
+            "pipeline_run": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Fail: Load or scoring",
+        "type": "Fail",
+        "dependsOn": [
+          {
+            "activity": "Report: Load or scoring",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "message": "Load or scoring failed",
+          "errorCode": "KPI"
+        }
+      },
+      {
+        "name": "Report: Detection or delivery",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Load sources",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Deliver notifications",
+            "dependencyConditions": [
+              "Failed",
+              "Skipped"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c41646bd-1843-5c4a-a3da-37a586b5d802",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pipeline": {
+              "value": "KpiWeekly",
+              "type": "string"
+            },
+            "step": {
+              "value": "Detection or delivery",
+              "type": "string"
+            },
+            "pipeline_run": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Fail: Detection or delivery",
+        "type": "Fail",
+        "dependsOn": [
+          {
+            "activity": "Report: Detection or delivery",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "message": "Detection or delivery failed",
+          "errorCode": "KPI"
+        }
+      }
+    ],
+    "concurrency": 1,
+    "parameters": {
+      "run_id": {
+        "type": "string",
+        "defaultValue": ""
+      }
+    }
+  }
+}

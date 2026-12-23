@@ -1,0 +1,71 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "Manage dead letters",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:50:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "5f2debb3-b52b-5891-b0b1-f15aa457679f",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "action": {
+              "value": {
+                "value": "@pipeline().parameters.action",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "reason": {
+              "value": {
+                "value": "@pipeline().parameters.reason",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "notification_ids": {
+              "value": {
+                "value": "@pipeline().parameters.notification_ids",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "actor": {
+              "value": {
+                "value": "@concat(pipeline().parameters.requested_by, ', KpiDeadLetters ', pipeline().RunId)",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "concurrency": 1,
+    "parameters": {
+      "action": {
+        "type": "string",
+        "defaultValue": "list"
+      },
+      "reason": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "requested_by": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "notification_ids": {
+        "type": "string",
+        "defaultValue": ""
+      }
+    }
+  }
+}

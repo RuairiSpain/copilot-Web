@@ -1,0 +1,88 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "Deliver notifications",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:50:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "54600746-1bcc-535d-9df0-e23c0f7de52c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "actor": {
+              "value": {
+                "value": "@concat('KpiDelivery ', pipeline().RunId)",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Report: Delivery",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Deliver notifications",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c41646bd-1843-5c4a-a3da-37a586b5d802",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pipeline": {
+              "value": "KpiDelivery",
+              "type": "string"
+            },
+            "step": {
+              "value": "Delivery",
+              "type": "string"
+            },
+            "pipeline_run": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Fail: Delivery",
+        "type": "Fail",
+        "dependsOn": [
+          {
+            "activity": "Report: Delivery",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "message": "Delivery failed",
+          "errorCode": "KPI"
+        }
+      }
+    ],
+    "concurrency": 1
+  }
+}
