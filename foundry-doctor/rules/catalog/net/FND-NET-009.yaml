@@ -156,3 +156,9 @@ notes: >-
   uncertain, not as a failure. Phase 8 rule: premium v2 VNet injection and the AI Gateway tier are
   preview or recently changed; re-verify before implementation. The 2025-09-01-preview spec was read for
   the SKU names; PremiumV2 is absent from the 2024-05-01 stable enum.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

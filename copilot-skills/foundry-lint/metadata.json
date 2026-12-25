@@ -1,0 +1,8 @@
+{
+  "name": "foundry-lint",
+  "version": "0.2.0",
+  "platforms": [
+    "github-copilot"
+  ],
+  "product": "foundry-doctor-suite"
+}

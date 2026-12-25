@@ -1,0 +1,16 @@
+{
+ "columns": [
+  "model",
+  "input",
+  "cachedInput",
+  "cacheHitRate"
+ ],
+ "rows": [
+  [
+   "gpt-4.1",
+   800000,
+   80000,
+   10.0
+  ]
+ ]
+}

@@ -1,0 +1,85 @@
+id: FND-OPS-011
+version: 1
+group: OPS
+title: Message content capture enabled
+description: OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT is set to true. Prompts and completions are then written to
+  telemetry, where retention and access differ from the application's data store.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: The variable set to true in code, configuration, IaC or environment files.
+  confidence: uncertain
+recommendation: Leave content capture off outside development, or scope it to a protected workspace.
+fix: OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=false
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-OPS-011; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-OPS-011/positive
+  negative:
+  - samples/lint/FND-OPS-011/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: PROD-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-observability
+fixClass: safe
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - any
+  patterns:
+  - (?i)OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT[\"']?\s*[:=,]?\s*(value:\s*)?[\"']?true
+  message: message content capture enabled
+  fix:
+    find: (?i)(OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT[\"']?\s*[:=,]?\s*(value:\s*)?[\"']?)true
+    replace: ${1}false
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

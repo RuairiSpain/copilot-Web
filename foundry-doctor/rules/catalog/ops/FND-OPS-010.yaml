@@ -135,3 +135,9 @@ notes: >-
   targets the Microsoft.CognitiveServices.Data resource type; only the model router article states ARM rejection); how
   azure.yaml model.format and model.name map to the policy model.publisher and model.assetId values; the model router
   azure.yaml or ARM property that carries the allowed model subset (phase 8, not read).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

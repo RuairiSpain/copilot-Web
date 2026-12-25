@@ -1,0 +1,19 @@
+{
+ "columns": [
+  "spanType",
+  "total",
+  "share"
+ ],
+ "rows": [
+  [
+   "chat",
+   900000,
+   62.0
+  ],
+  [
+   "search",
+   300000,
+   21.0
+  ]
+ ]
+}

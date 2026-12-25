@@ -168,3 +168,9 @@ notes: >-
   Unverified: the Learn page for the Cosmos list is dated 09/15/2026 while others are 08/21/2026; the table is re-read at
   catalogue refresh. Whether Foundry projects emit logs independently of the account setting was not established; both are
   checked separately.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

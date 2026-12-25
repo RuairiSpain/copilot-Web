@@ -1,0 +1,93 @@
+id: FND-AGT-005
+version: 1
+group: AGT
+title: Version-specific toolbox endpoint without a reason
+description: Code calls a version-specific toolbox endpoint. The agent then does not follow the toolbox's default version,
+  which may be intended; record why.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A toolbox URL containing /versions/ in code or configuration, with no comment mentioning pinned or pinning
+    on the line.
+  confidence: uncertain
+recommendation: Use the toolbox default endpoint, or add a comment that says why the version is pinned.
+fix: TOOLBOX_URL = f"{endpoint}/toolboxes/support"
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-005/positive
+  negative:
+  - samples/lint/FND-AGT-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-005 (Suite PRD section 9). UNVERIFIED: The toolbox endpoint URL shape was not read from
+  a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - yaml
+  - json
+  patterns:
+  - (?i)toolbox(es)?/[\w\-]+/versions/[\w.\-]+
+  negative:
+  - '(?i)pinned|pinning|\"description\"\s*:'
+  negativeScope: line
+  message: version-specific toolbox endpoint
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

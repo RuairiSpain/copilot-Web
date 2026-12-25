@@ -6,7 +6,7 @@ Customer-managed keys informational
 
 ## DESCRIPTION
 
-Informational summary of whether customer-managed key (CMK) encryption is configured on the Foundry account, AI Search, Cosmos DB and Storage resources of a solution. It never fails; it surfaces the posture so teams with a CMK requirement can see the gaps.
+Reports customer-managed key (CMK) violations on the Foundry account, AI Search, Cosmos DB, Storage and Container Registry resources of a solution. Findings are violations only and stay informational. A resource using platform-managed keys is a finding only when the project declares a CMK requirement (policy key encryption.requireCustomerManagedKeys, or an enforced assignment of a CMK built-in Azure Policy in the template); otherwise it is a note. A resource that uses a customer-managed key passes.
 
 ## RECOMMENDATION
 
@@ -34,3 +34,5 @@ properties: {
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cosmos-db/resource-manager/Microsoft.DocumentDB/DocumentDB/stable/2026-03-15/openapi.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cosmos-db/resource-manager/Microsoft.DocumentDB/DocumentDB/stable/2026-03-15/openapi.json) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/storage/resource-manager/Microsoft.Storage/stable/2026-06-01/openapi.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/storage/resource-manager/Microsoft.Storage/stable/2026-06-01/openapi.json) (last verified 2026-10-04)
+- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/containerregistry/resource-manager/Microsoft.ContainerRegistry/Registry/stable/2025-04-01/containerregistry.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/containerregistry/resource-manager/Microsoft.ContainerRegistry/Registry/stable/2025-04-01/containerregistry.json) (last verified 2026-10-19)
+- [https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Cognitive%20Services/CustomerManagedKey_Audit.json](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Cognitive%20Services/CustomerManagedKey_Audit.json) (last verified 2026-10-19)

@@ -185,3 +185,9 @@ notes: >-
   no-hardcoded-environment-urls and are not mapped. Phase 1 fact check (2026-10-05): the zone names and group IDs
   above were read from the Private Link DNS zone table at azure-docs commit eb1e05d (ms.date 08/11/2026); the Foundry
   virtual-networks article lists the same Search, Cosmos DB Sql and Storage blob zones.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

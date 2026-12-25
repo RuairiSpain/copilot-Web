@@ -1,0 +1,88 @@
+id: FND-ISO-004
+version: 1
+group: ISO
+title: Shared session writes without a per-user partition
+description: A multiplexed session writes files to a fixed path. When several users share the session, one user's files are
+  visible to the next.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: open(..., 'w'/'a') or file writes to a literal /tmp, /mnt/data or ./data path with no placeholder in the path.
+  confidence: uncertain
+recommendation: Include the user's partition key in every path, row key and cache key.
+fix: path = f"/mnt/data/{user_oid}/report.csv"
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-ISO-004; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-ISO-004/positive
+  negative:
+  - samples/lint/FND-ISO-004/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ISO-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)open\s*\(\s*[\"'](/tmp|/mnt/data|\./data)/[^\"'{]*[\"']\s*,\s*[\"'][wa]
+  - (?i)(File\.WriteAll\w+|writeFileSync|writeFile)\s*\(\s*[\"'](/tmp|/mnt/data|\./data)/[^\"'{$]*[\"']
+  message: write to a shared path without a per-user partition
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

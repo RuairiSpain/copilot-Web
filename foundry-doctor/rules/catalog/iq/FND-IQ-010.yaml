@@ -118,3 +118,10 @@ notes: >-
   source read here; the recommendation text is deliberately limited. The OneLake source has no HNS concept
   and is out of scope.
   Round-1 fix (2026-10-18): the storage account match uses the ResourceId suffix /storageAccounts/<name>. Unknown API versions are uncertain; no data plane read means skipped.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

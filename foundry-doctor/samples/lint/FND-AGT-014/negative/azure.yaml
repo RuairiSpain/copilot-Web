@@ -1,0 +1,4 @@
+services:
+  a:
+    host: azure.ai.agent
+    harness: copilot

@@ -1,0 +1,89 @@
+id: FND-HOST-003
+version: 1
+group: HOST
+title: Batch caller never stops sessions
+description: Code creates hosted-agent sessions and never stops or deletes them. Idle sessions keep compute allocated until
+  the idle timeout.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: create_session, CreateSession or sessions.create in a file with no stop, delete, end or close session call.
+  confidence: uncertain
+recommendation: Stop the session when the batch job completes.
+fix: client.sessions.stop(session_id)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-HOST-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-HOST-003/positive
+  negative:
+  - samples/lint/FND-HOST-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: HOST-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (create_session|CreateSession\w*|sessions\.create)\s*\(
+  negative:
+  - (?i)(stop|delete|end|close)_?session|Stop\w*Session|Delete\w*Session|sessions\.(stop|delete)
+  message: sessions created and never stopped
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

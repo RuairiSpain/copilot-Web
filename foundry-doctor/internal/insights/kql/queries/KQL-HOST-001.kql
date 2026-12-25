@@ -1,0 +1,15 @@
+// id: KQL-HOST-001
+// title: Hosted agent resource use per session
+// audience: sre
+// tables: spans
+// attributes: agentName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+// [VERIFY metric availability] Hosted-agent CPU and memory metrics may not be exported to the workspace.
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend agent = tostring({{col:properties}}["{{attr:agentName}}"]), cpu = todouble({{col:properties}}["process.cpu.utilization"]), memMiB = todouble({{col:properties}}["process.memory.usage"]) / 1048576
+| where isnotnull(cpu) or isnotnull(memMiB)
+| summarize cpuP95 = percentile(cpu, 95), memPeakMiB = max(memMiB) by agent
+| take {{param:maxRows}}

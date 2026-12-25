@@ -115,9 +115,6 @@ func Resolve(cfg *Config, flags Flags, env map[string]string) (*Effective, error
 	if len(e.Rules.Include) == 0 {
 		e.Rules.Include = []string{"must-have", "nice-to-have"}
 	}
-	if len(e.Rules.Packs) == 0 {
-		e.Rules.Packs = []string{"foundry-core"}
-	}
 
 	e.Validation = Validation{
 		Bicep:   modeOr(cfg.Validation.Bicep, prof.Validation.Bicep),

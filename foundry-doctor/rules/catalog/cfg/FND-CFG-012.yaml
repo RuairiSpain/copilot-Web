@@ -159,3 +159,9 @@ notes: >-
   remains Subscriptions_ListLocations, which needs the control-plane capability and is not implemented here. Parameter
   file and Bicep location consistency are not implemented because the rule input does not carry parameter files; ARM
   resource locations are read from the compiled model when present. Display names ("East US") are still never errors.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

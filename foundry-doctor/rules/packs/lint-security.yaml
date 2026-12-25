@@ -1,0 +1,18 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-security
+version: 1
+product: lint
+defaultEnabled: true
+description: >-
+  Secrets, key-based auth and credential choices in application code and scripts.
+detects:
+  - always
+rules:
+  - FND-IDN-007
+  - FND-IDN-008
+  - FND-IDN-009
+  - FND-IDN-010
+  - FND-IDN-012
+  - FND-SEC-015
+  - FND-SEC-016

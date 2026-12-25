@@ -1,0 +1,16 @@
+{
+ "columns": [
+  "TimeGenerated",
+  "evaluation",
+  "avgScore",
+  "runs"
+ ],
+ "rows": [
+  [
+   "2026-12-19T00:00:00Z",
+   "groundedness",
+   3.6,
+   12
+  ]
+ ]
+}

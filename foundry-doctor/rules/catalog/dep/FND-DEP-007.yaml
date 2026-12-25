@@ -187,3 +187,10 @@ notes: >-
   subdomain only; for other providers the claim rests on the availability API descriptions. The Storage
   checkNameAvailability description was read in the 2025-01-01 file, the 2026-09-01 file was only confirmed to
   contain the path.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

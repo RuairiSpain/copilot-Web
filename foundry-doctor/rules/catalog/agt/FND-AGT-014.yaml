@@ -1,0 +1,94 @@
+id: FND-AGT-014
+version: 1
+group: AGT
+title: Harness-managed fields set on a Copilot-harness agent
+description: A prompt agent that runs on the Copilot harness also sets fields the harness manages (such as model or instructions).
+  The harness overrides them, so the configured values have no effect.
+status: product-opinion
+phases:
+- m3
+inputs:
+- azure.yaml
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'In azure.yaml, a service with harness: copilot that also sets model or instructions within 10 lines.'
+  confidence: uncertain
+recommendation: Remove harness-managed fields from Copilot-harness agents.
+fix: |
+  services:
+    a:
+      host: azure.ai.agent
+      harness: copilot
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-014; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-014/positive
+  negative:
+  - samples/lint/FND-AGT-014/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-014 (Suite PRD section 9). Target severity after verification: W/W/W. UNVERIFIED: [VERIFY]
+  in the Suite PRD: the harness field and the list of harness-managed fields. Shipped as product opinion at info until verified
+  from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: true
+detector:
+  kind: regex
+  languages:
+  - yaml
+  paths:
+  - azure.yaml
+  - '**/azure.yaml'
+  patterns:
+  - (?i)^\s*harness:\s*[\"']?copilot
+  near:
+    patterns:
+    - '(?im)^\s*(model|instructions):'
+    lines: 10
+  message: harness-managed fields set on a Copilot-harness agent
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

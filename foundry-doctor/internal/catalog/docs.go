@@ -30,6 +30,18 @@ func Markdown(rules []Rule) string {
 			fmt.Fprintf(&b, "| %s | %d |\n", s, counts[s])
 		}
 	}
+	products := map[string]int{}
+	for _, r := range sorted {
+		products[r.Product]++
+	}
+	if len(products) > 1 || products[""] == 0 {
+		b.WriteString("\n| Product | Rules |\n|---|---|\n")
+	}
+	for _, p := range []string{ProductDoctor, ProductLint, ProductInsights, ProductRetrievalLab} {
+		if products[p] > 0 {
+			fmt.Fprintf(&b, "| %s | %d |\n", p, products[p])
+		}
+	}
 	b.WriteString("\n| Overlap decision | Rules |\n|---|---|\n")
 	for _, d := range []string{"reuse", "wrap", "adapt", "native", "drop"} {
 		if decisions[d] > 0 {
@@ -53,7 +65,7 @@ func Markdown(rules []Rule) string {
 	for _, r := range sorted {
 		if r.Group != group {
 			group = r.Group
-			fmt.Fprintf(&b, "\n## %s\n\n| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |\n|---|---|---|---|---|---|---|\n", esc(group))
+			fmt.Fprintf(&b, "\n## %s\n\n| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |\n|---|---|---|---|---|---|---|---|---|---|\n", esc(group))
 		}
 		sev := "-"
 		if r.Severity.Dev != "" {
@@ -69,7 +81,8 @@ func Markdown(rules []Rule) string {
 		if dec == "" {
 			dec = "-"
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s |\n", esc(r.ID), esc(r.Title), esc(strings.Join(r.Phases, "/")), esc(string(r.Status)), esc(dec), esc(sev), src)
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", esc(r.ID), esc(r.Title), esc(dash(r.Product)),
+			esc(dash(strings.Join(r.Packs, ", "))), esc(dash(r.DataAccess)), esc(strings.Join(r.Phases, "/")), esc(string(r.Status)), esc(dec), esc(sev), src)
 	}
 	return b.String()
 }

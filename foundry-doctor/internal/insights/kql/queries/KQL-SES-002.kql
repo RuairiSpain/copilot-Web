@@ -1,0 +1,18 @@
+// id: KQL-SES-002
+// title: Inter-turn gap percentiles per agent
+// audience: operations, sre
+// tables: spans
+// attributes: sessionId, agentName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend session = tostring({{col:properties}}["{{attr:sessionId}}"]), agent = tostring({{col:properties}}["{{attr:agentName}}"])
+| where isnotempty(session)
+| summarize turnStart = min({{col:time}}) by session, agent, {{col:operationId}}
+| order by session asc, turnStart asc
+| extend gapMinutes = iff(prev(session) == session, datetime_diff("second", turnStart, prev(turnStart)) / 60.0, real(null))
+| where isnotnull(gapMinutes)
+| summarize p50 = percentile(gapMinutes, 50), p90 = percentile(gapMinutes, 90), gaps = count() by agent
+| take {{param:maxRows}}

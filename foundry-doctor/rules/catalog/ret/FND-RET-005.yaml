@@ -1,0 +1,82 @@
+id: FND-RET-005
+version: 1
+group: RET
+title: Golden set without thresholds
+description: A golden set exists but no thresholds file says what quality is acceptable, so Retrieval Lab results cannot pass
+  or fail.
+status: product-opinion
+phases:
+- m3
+inputs:
+- dataset
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: golden/qrels.jsonl (or **/qrels.jsonl) exists and no thresholds.yaml exists.
+  confidence: likely
+recommendation: Add golden/thresholds.yaml with minimum precision, recall and NDCG at k.
+fix: |
+  k: 5
+  minimum:
+    recall: 0.8
+    ndcg: 0.7
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-RET-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-RET-005/positive
+  negative:
+  - samples/lint/FND-RET-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: RET-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-retrieval
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    files:
+    - golden/qrels.jsonl
+    - '**/qrels.jsonl'
+  files:
+  - golden/thresholds.yaml
+  - '**/thresholds.yaml'
+  - '**/thresholds.yml'
+  message: a golden set exists without a thresholds file

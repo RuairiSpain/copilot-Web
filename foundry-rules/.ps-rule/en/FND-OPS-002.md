@@ -6,7 +6,7 @@ Application Insights connected
 
 ## DESCRIPTION
 
-When a workload explicitly requires Foundry server-side tracing, hosted-agent telemetry, or an Application Insights observability destination, the Foundry project (or its parent account) should have a connection of category AppInsights that points to an Application Insights resource. Foundry documents that server-side tracing is enabled after an Application Insights resource is connected, and that hosted agents receive the APPLICATIONINSIGHTS_CONNECTION_STRING setting only when project monitoring is configured. Foundry does not document an Application Insights connection as mandatory for every production project.
+Each Foundry project in the compiled template should have a connection of category AppInsights, at project scope or at its parent account, so server-side tracing and hosted-agent telemetry have an Application Insights destination. Foundry documents that server-side tracing is enabled after an Application Insights resource is connected, and that hosted agents receive the APPLICATIONINSIGHTS_CONNECTION_STRING setting only when project monitoring is configured. Foundry does not document an Application Insights connection as mandatory for every production project, so the rule is a product opinion at warning severity, not a platform error. Version 2 evaluates the compiled template; the earlier hard-coded skip for a missing observability requirement is removed because no policy key for it exists in the configuration schema (ADR-007, ADR-026 decision 4).
 
 ## RECOMMENDATION
 

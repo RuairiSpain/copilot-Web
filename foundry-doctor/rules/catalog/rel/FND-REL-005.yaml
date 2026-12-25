@@ -134,3 +134,9 @@ notes: 'Extension for a later phase: subscription quota (max services per region
   (ms.date 09/16/2026) lists 3 partitions for Basic, footnoted as new services created after April 3, 2024 (older
   Basic services: 1 partition, 3 replicas). The conflict is not resolvable from compiled ARM, so basic with
   partitionCount above 1 stays uncertain. The checks above depend only on basic and standard3.'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

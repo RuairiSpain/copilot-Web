@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundry-doctor.invalid/schemas/retrieval-results.schema.json",
+  "title": "Foundry Retrieval Lab result (retrieval-results-v1, Suite PRD 13.4)",
+  "description": "Metrics, configuration and query IDs only. No query text and no document content (RL-04). Read by Foundry Doctor rule FND-RET-006.",
+  "type": "object",
+  "required": ["schemaVersion", "tool", "config", "k", "metrics", "perQuery", "passed", "generatedAt"],
+  "properties": {
+    "schemaVersion": { "const": "retrieval-results-v1" },
+    "tool": { "type": "string" },
+    "index": { "type": ["string", "null"] },
+    "knowledgeBase": { "type": ["string", "null"] },
+    "config": { "type": "object" },
+    "k": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+    "metrics": { "$ref": "#/$defs/byK" },
+    "byIntent": { "type": "object", "additionalProperties": { "$ref": "#/$defs/byK" } },
+    "perQuery": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["queryId", "metrics"],
+        "properties": { "queryId": { "type": "string" }, "metrics": { "$ref": "#/$defs/byK" } }
+      }
+    },
+    "thresholds": { "type": "object" },
+    "passed": { "type": ["boolean", "null"] },
+    "failures": { "type": "array", "items": { "type": "string" } },
+    "generatedAt": { "type": "string" }
+  },
+  "$defs": {
+    "metricSet": {
+      "type": "object", "additionalProperties": false,
+      "required": ["precision", "recall", "f1", "mrr", "ndcg", "hitRate"],
+      "properties": {
+        "precision": { "type": "number" }, "recall": { "type": "number" }, "f1": { "type": "number" },
+        "mrr": { "type": "number" }, "ndcg": { "type": "number" }, "hitRate": { "type": "number" }
+      }
+    },
+    "byK": { "type": "object", "patternProperties": { "^[0-9]+$": { "$ref": "#/$defs/metricSet" } }, "additionalProperties": false }
+  }
+}

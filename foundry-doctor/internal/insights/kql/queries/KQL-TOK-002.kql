@@ -1,0 +1,14 @@
+// id: KQL-TOK-002
+// title: Tokens per hashed user and team, above k-anonymity
+// audience: finops
+// tables: spans
+// attributes: userId, team, inputTokens, outputTokens
+// params: window, maxRows, runKey, kAnonymity
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend user = hash_sha256(strcat("{{param:runKey}}", tostring({{col:properties}}["{{attr:userId}}"]))), team = tostring({{col:properties}}["{{attr:team}}"]), tok = tolong({{col:properties}}["{{attr:inputTokens}}"]) + tolong({{col:properties}}["{{attr:outputTokens}}"])
+| summarize tokens = sum(tok), users = dcount(user) by team, user
+| summarize tokens = sum(tokens), users = dcount(user) by team, user = iff(users >= {{param:kAnonymity}}, user, "other")
+| top 20 by tokens desc

@@ -1,0 +1,18 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-retrieval
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Retrieval source rules: golden set and thresholds present, search client query patterns.
+detects:
+  - Search or knowledge base clients
+rules:
+  - FND-IQ-016
+  - FND-IQ-019
+  - FND-IQ-022
+  - FND-IQ-025
+  - FND-IQ-026
+  - FND-RET-001
+  - FND-RET-005

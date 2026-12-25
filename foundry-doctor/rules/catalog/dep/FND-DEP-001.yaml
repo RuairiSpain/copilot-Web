@@ -142,3 +142,10 @@ notes: >-
   exists because a 403/404 style failure is ambiguous. azd itself does not document a tenant validation step. managedByTenants
   is a property of the Subscription object in the 2022-12-01 spec. Whether azd itself supports deploying through delegated
   access is not verified; the rule only avoids a false violation.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

@@ -1,0 +1,5 @@
+services:
+  a:
+    host: azure.ai.agent
+    skills:
+      - s1

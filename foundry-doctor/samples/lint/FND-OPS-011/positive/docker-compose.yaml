@@ -1,0 +1,5 @@
+services:
+  api:
+    image: api:latest
+    environment:
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: "true"

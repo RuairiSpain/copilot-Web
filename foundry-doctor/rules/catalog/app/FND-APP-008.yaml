@@ -1,0 +1,89 @@
+id: FND-APP-008
+version: 1
+group: APP
+title: Tool output passed to the model without a size cap
+description: Tool results are added to the conversation without truncation. One large tool result can fill the context window
+  and raise cost.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A tool message (role tool, ToolMessage, function_call_output) in a file with no truncation or size cap.
+  confidence: uncertain
+recommendation: Cap tool output size before returning it to the model.
+fix: output = result[:MAX_TOOL_CHARS]
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-008; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-008/positive
+  negative:
+  - samples/lint/FND-APP-008/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: DEV-006 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)[\"']role[\"']\s*:\s*[\"']tool[\"']|ToolMessage\s*\(|function_call_output|FunctionCallOutput
+  negative:
+  - (?i)\[:\s*\w+\]|truncat|max_(tool_)?(output|chars)|MAX_TOOL|\.substring\(0|\.slice\(0
+  message: tool output added without a size cap
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

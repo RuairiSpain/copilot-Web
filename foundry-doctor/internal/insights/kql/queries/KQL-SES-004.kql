@@ -1,0 +1,15 @@
+// id: KQL-SES-004
+// title: Peak concurrent turns versus active users (multiplexing ratio)
+// audience: operations, sre
+// tables: spans
+// attributes: userId, agentName
+// params: window, maxRows, runKey
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend agent = tostring({{col:properties}}["{{attr:agentName}}"]), user = hash_sha256(strcat("{{param:runKey}}", tostring({{col:properties}}["{{attr:userId}}"])))
+| summarize concurrent = dcount({{col:operationId}}), users = dcount(user) by bin({{col:time}}, 1m), agent
+| summarize peakConcurrentTurns = max(concurrent), activeUsers = max(users) by agent
+| extend ratio = round(todouble(peakConcurrentTurns) / activeUsers, 3)
+| take {{param:maxRows}}

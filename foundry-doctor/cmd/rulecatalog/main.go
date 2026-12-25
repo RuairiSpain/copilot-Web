@@ -3,6 +3,10 @@
 //	rulecatalog validate         [--dir rules/catalog] [--phase0]
 //	rulecatalog generate-docs    [--dir rules/catalog] [--out docs/rule-catalog.md]     [--check]
 //	rulecatalog generate-overlap [--dir rules/catalog] [--out docs/overlap-analysis.md] [--check]
+//	rulecatalog generate-packs   [--dir rules/catalog] [--check]
+//
+// generate-packs writes rules/packs/<id>.yaml (pack-v2) from the catalogue and
+// rules/pack-definitions.yaml, and the public export rules/export/catalog.json.
 //
 // Exit codes: 0 ok; 1 the catalogue is invalid or a generated file is stale;
 // 2 utility/usage error or an I/O failure, including cancellation and writer failures.
@@ -19,12 +23,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/ruairispain/copilot-web/foundry-doctor/internal/catalog"
 )
 
-const usage = "usage: rulecatalog validate|generate-docs|generate-overlap [flags]"
+const usage = "usage: rulecatalog validate|generate-docs|generate-overlap|generate-packs [flags]"
 
 func main() { os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)) }
 
@@ -45,7 +50,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) (code int
 	case "-h", "--help", "help":
 		fmt.Fprintln(stdout, usage)
 		return 0
-	case "validate", "generate-docs", "generate-overlap":
+	case "validate", "generate-docs", "generate-overlap", "generate-packs":
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n%s\n", cmd, usage)
 		return 2
@@ -97,7 +102,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) (code int
 		return 2
 	}
 	var outputPath string
-	if cmd != "validate" {
+	if cmd != "validate" && cmd != "generate-packs" {
 		outputPath, err = confinedName(root, *out)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
@@ -122,9 +127,26 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) (code int
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	defsPath := filepath.ToSlash(filepath.Join(filepath.Dir(catalogueDir), "pack-definitions.yaml"))
+	defs, err := catalog.LoadPackDefs(rootFS{Root: repo}, defsPath)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		var inv *catalog.InvalidError
+		if errors.As(err, &inv) {
+			return 1
+		}
+		return 2
+	}
+	if err := catalog.ValidatePacks(rules, defs); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
 	if cmd == "validate" {
-		fmt.Fprintf(stdout, "catalogue valid: %d rules\n", len(rules))
+		fmt.Fprintf(stdout, "catalogue valid: %d rules, %d packs\n", len(rules), len(defs))
 		return 0
+	}
+	if cmd == "generate-packs" {
+		return generatePacks(ctx, repo, filepath.Dir(catalogueDir), rules, defs, *check, stdout, stderr)
 	}
 
 	doc := catalog.Markdown(rules)
@@ -155,6 +177,67 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) (code int
 		return 2
 	}
 	fmt.Fprintf(stdout, "wrote %s (%d rules)\n", *out, len(rules))
+	return 0
+}
+
+func generatePacks(ctx context.Context, repo *os.Root, rulesDir string, rules []catalog.Rule, defs []catalog.PackDef, check bool, stdout, stderr io.Writer) int {
+	files := catalog.GeneratePacks(rules, defs)
+	export, err := catalog.ExportJSON(rules, defs)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	files["rules/export/catalog.json"] = export
+	base := filepath.Dir(rulesDir) // the module root relative to the repo handle
+	names := make([]string, 0, len(files))
+	for k := range files {
+		names = append(names, k)
+	}
+	slices.Sort(names)
+	// Stale pack files: anything in rules/packs not generated.
+	var stale []string
+	if entries, err := fs.ReadDir(rootFS{Root: repo}, filepath.ToSlash(filepath.Join(base, "rules/packs"))); err == nil {
+		for _, e := range entries {
+			if _, ok := files["rules/packs/"+e.Name()]; !ok && !e.IsDir() {
+				stale = append(stale, filepath.Join(base, "rules/packs", e.Name()))
+			}
+		}
+	}
+	if check {
+		bad := false
+		for _, n := range names {
+			cur, err := readRootFile(repo, filepath.Join(base, n))
+			if err != nil || string(cur) != string(files[n]) {
+				fmt.Fprintf(stderr, "%s is stale; run: go run ./cmd/rulecatalog generate-packs\n", n)
+				bad = true
+			}
+		}
+		for _, s := range stale {
+			fmt.Fprintf(stderr, "%s is not generated from the catalogue; remove it\n", filepath.ToSlash(s))
+			bad = true
+		}
+		if bad {
+			return 1
+		}
+		return 0
+	}
+	for _, n := range names {
+		if err := ctx.Err(); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		if err := writeRootFileAtomic(repo, filepath.Join(base, n), files[n]); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+	}
+	for _, s := range stale {
+		if err := repo.Remove(s); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+	}
+	fmt.Fprintf(stdout, "wrote %d pack files and rules/export/catalog.json\n", len(names)-1)
 	return 0
 }
 

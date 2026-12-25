@@ -1,0 +1,88 @@
+id: FND-PUB-002
+version: 1
+group: PUB
+title: Agent endpoint auth patch drops a protocol
+description: A script or IaC patch changes an agent endpoint's authorisation or protocols and does not keep the responses
+  protocol or AzureRbac. Published channels then stop working.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An az rest PATCH or PUT to an agents/ URL whose line does not mention responses and AzureRbac.
+  confidence: uncertain
+recommendation: Keep responses and AzureRbac in every endpoint patch.
+fix: 'az rest --method patch ... --body ''{"protocols": ["responses"], "authorization": ["AzureRbac", ...]}'''
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PUB-002; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PUB-002/positive
+  negative:
+  - samples/lint/FND-PUB-002/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: PUB-002 (Suite PRD section 9). UNVERIFIED: The endpoint authorisation property names were not
+  read from a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-publish
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - shell
+  - powershell
+  - yaml
+  - markdown
+  patterns:
+  - (?i)az rest\b.*--method\s+(patch|put)\b.*agents/
+  negative:
+  - (?i)responses.*AzureRbac|AzureRbac.*responses
+  negativeScope: line
+  message: agent endpoint patch without responses and AzureRbac
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

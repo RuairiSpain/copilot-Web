@@ -1,0 +1,14 @@
+{
+ "columns": [
+  "deployment",
+  "tokens",
+  "calls"
+ ],
+ "rows": [
+  [
+   "chat",
+   1020000,
+   500
+  ]
+ ]
+}

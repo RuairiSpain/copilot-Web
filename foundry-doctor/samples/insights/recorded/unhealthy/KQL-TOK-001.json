@@ -1,0 +1,22 @@
+{
+ "columns": [
+  "TimeGenerated",
+  "model",
+  "deployment",
+  "agent",
+  "input",
+  "output",
+  "cachedInput"
+ ],
+ "rows": [
+  [
+   "2026-12-19T00:00:00Z",
+   "gpt-4.1",
+   "chat",
+   "support",
+   900000,
+   120000,
+   50000
+  ]
+ ]
+}

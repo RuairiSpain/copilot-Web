@@ -1,0 +1,86 @@
+id: FND-IDN-008
+version: 1
+group: IDN
+title: Old role display name in docs or scripts
+description: Documentation or scripts use a role display name that has been renamed. Role IDs are unchanged, so assignments
+  still work, but readers search for a name the portal no longer shows.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: The display name "Azure AI Developer" in scripts, IaC comments or Markdown.
+  confidence: uncertain
+recommendation: Use the current role display name, or the role definition ID.
+fix: az role assignment create --role 64702f94-c441-49e6-a78b-ef80e0188fee ...
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IDN-008; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IDN-008/positive
+  negative:
+  - samples/lint/FND-IDN-008/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: SEC-010 (Suite PRD section 9). UNVERIFIED: Which display names were renamed, and to what, was
+  not read from a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - shell
+  - powershell
+  - markdown
+  - bicep
+  - yaml
+  patterns:
+  - \b(Azure AI Developer)\b
+  message: role display name $1 may be outdated
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

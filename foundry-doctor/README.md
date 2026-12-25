@@ -39,7 +39,7 @@ go run ./cmd/foundry-doctor compare dev prod --dir <repo>
 - [Graph](docs/graph.md)
 - [Cost](docs/cost.md)
 - [Architecture decisions](docs/decisions/)
-- [V1 product ADR addenda](docs/adr/)
+- [V1 product ADR addenda](docs/decisions/) (ADR-014 to ADR-017)
 
 ## Authentication
 

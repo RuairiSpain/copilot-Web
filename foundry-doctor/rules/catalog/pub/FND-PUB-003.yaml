@@ -1,0 +1,85 @@
+id: FND-PUB-003
+version: 1
+group: PUB
+title: Teams agent without a session pool
+description: A Teams or Microsoft 365 published agent creates one session per user and has no session pool or BFF. Many users
+  then need many sessions.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: performance
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A Teams/M365 app manifest (manifest.json with bots or copilotAgents) and no session pool in code.
+  confidence: likely
+recommendation: Add a session pool in a backend-for-frontend (see FND-HOST-009).
+fix: pool = SessionPool(size=peak_turns * 1.2)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PUB-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PUB-003/positive
+  negative:
+  - samples/lint/FND-PUB-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: PUB-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-publish
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-HOST-009
+detector:
+  kind: presence
+  when:
+    patterns:
+    - '\"(bots|copilotAgents|declarativeAgents)\"\s*:'
+    languages:
+    - json
+  content: (?i)session[_-]?pool|SessionPool
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  message: Teams-published agent without a session pool

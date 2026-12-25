@@ -1,0 +1,22 @@
+{
+ "columns": [
+  "team",
+  "user",
+  "tokens",
+  "users"
+ ],
+ "rows": [
+  [
+   "support",
+   "9f86d081884c7d65",
+   500000,
+   7
+  ],
+  [
+   "legal",
+   "other",
+   20000,
+   2
+  ]
+ ]
+}

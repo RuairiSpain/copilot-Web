@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	runtimegw "github.com/ruairispain/copilot-web/foundry-doctor/internal/runtime/gateway"
@@ -29,6 +30,9 @@ func Register() []sdk.Rule {
 		rule{id: "FND-GW-004", fn: eval004},
 		rule{id: "FND-GW-005", fn: eval005},
 		rule{id: "FND-GW-006", fn: eval006},
+		rule{id: "FND-GW-007", fn: eval007},
+		rule{id: "FND-GW-008", fn: eval008},
+		rule{id: "FND-GW-011", fn: eval011},
 	}
 }
 
@@ -1178,4 +1182,231 @@ func unique(in []string) []string {
 		}
 	}
 	return out
+}
+
+// metricPolicies are the policy elements whose <dimension> children become
+// Azure Monitor metric dimensions.
+var metricPolicies = []string{"llm-emit-token-metric", "azure-openai-emit-token-metric", "emit-metric"}
+
+// highCardinality matches dimension values that take a new value per request
+// or per caller. llm-emit-token-metric tracks at most 100 unique values per
+// dimension and 1,000 active time series per namespace, and drops the rest
+// (learn.microsoft.com, llm-emit-token-metric policy, "Limits").
+var highCardinality = regexp.MustCompile(`(?i)context\.(RequestId|Request\.(IpAddress|Url|OriginalUrl|Headers|Body|MatchedParameters))|AsJwt\(|\.Claims\b|Guid\.NewGuid|DateTime\.|context\.Timestamp`)
+
+// highCardinalityNames are dimension names that carry the client address.
+var highCardinalityNames = regexp.MustCompile(`(?i)^\s*(client[ -]?ip|ip[ -]?address|request[ -]?id|correlation[ -]?id|trace[ -]?id)\b`)
+
+// personalData matches dimension values or names that read an email address or
+// user principal name.
+var personalData = regexp.MustCompile(`(?i)\b(email|e-mail|upn|preferred_username|unique_name|userprincipalname)\b|context\.User\.Email`)
+
+// metricDimensions returns the dimensions of every metric policy in v.
+func metricDimensions(v runtimegw.EffectivePolicy) []runtimegw.PolicyElement {
+	var out []runtimegw.PolicyElement
+	for _, name := range metricPolicies {
+		for _, el := range runtimegw.FindElements(v.Inbound, name) {
+			out = append(out, desc(el, "dimension")...)
+		}
+	}
+	return out
+}
+
+func dimensionLabel(d runtimegw.PolicyElement) string {
+	n := strings.TrimSpace(d.Attrs["name"])
+	if hasExpression(n) {
+		return "an expression-named dimension"
+	}
+	if n == "" {
+		return "an unnamed dimension"
+	}
+	return "dimension " + strconv.Quote(n)
+}
+
+// eval007 reports metric policies with more than five dimensions or a
+// dimension that takes a new value per request or caller.
+func eval007(in *sdk.Input) sdk.Result {
+	return evalMetricDimensions(in, func(v runtimegw.EffectivePolicy) ([]failure, string) {
+		var fails []failure
+		for _, name := range metricPolicies {
+			for _, el := range runtimegw.FindElements(v.Inbound, name) {
+				if n := len(desc(el, "dimension")); n > 5 {
+					fails = append(fails, failure{name + "-dimension-count", fmt.Sprintf("%s has %d dimensions; the policy allows at most five", name, n)})
+				}
+			}
+		}
+		for _, d := range metricDimensions(v) {
+			if highCardinality.MatchString(d.Attrs["value"]) || highCardinality.MatchString(d.Attrs["name"]) || highCardinalityNames.MatchString(d.Attrs["name"]) {
+				fails = append(fails, failure{"high-cardinality:" + strings.ToLower(strings.TrimSpace(d.Attrs["name"])), dimensionLabel(d) + " takes a new value per request or caller; a dimension tracks at most 100 values and the namespace 1,000 time series, and further metric data is dropped"})
+			}
+		}
+		return fails, ""
+	})
+}
+
+// eval008 reports metric dimensions that read an email address or UPN.
+func eval008(in *sdk.Input) sdk.Result {
+	return evalMetricDimensions(in, func(v runtimegw.EffectivePolicy) ([]failure, string) {
+		var fails []failure
+		for _, d := range metricDimensions(v) {
+			if personalData.MatchString(d.Attrs["value"]) || personalData.MatchString(d.Attrs["name"]) {
+				fails = append(fails, failure{"personal-data:" + strings.ToLower(strings.TrimSpace(d.Attrs["name"])), dimensionLabel(d) + " reads an email address or user principal name"})
+			}
+		}
+		return fails, ""
+	})
+}
+
+// evalMetricDimensions runs check on the effective policies of every AI API.
+// An API without any metric policy passes.
+func evalMetricDimensions(in *sdk.Input, check policyCheck) sdk.Result {
+	snap := snapshot(in)
+	a := &acc{}
+	seen := false
+	for _, svc := range sortedServices(snap) {
+		for _, api := range sortedAPIs(svc) {
+			if !aiAPI(a, svc, api) {
+				continue
+			}
+			seen = true
+			if !versionGate(a, svc, api) {
+				continue
+			}
+			evaluateAPI(a, svc, api, check)
+		}
+	}
+	if !seen && len(a.note) == 0 {
+		return sdk.Result{Skipped: &sdk.Skip{Reason: "api-not-fronting-a-model-endpoint"}}
+	}
+	return a.result()
+}
+
+// Semantic caching (FND-GW-011). llm-semantic-cache-lookup needs an Azure
+// Managed Redis instance with the RediSearch module, configured as an external
+// cache of the API Management instance; the module can be enabled only when
+// the cache is created (learn.microsoft.com, "Enable semantic caching for LLM
+// APIs in Azure API Management"). Azure Managed Redis is the
+// Microsoft.Cache/redisEnterprise resource type; modules are
+// properties.modules[].name of its databases.
+const (
+	typeAPIMCache     = "microsoft.apimanagement/service/caches"
+	typeRedisCluster  = "microsoft.cache/redisenterprise"
+	typeRedisDatabase = "microsoft.cache/redisenterprise/databases"
+)
+
+var basicRedisRef = regexp.MustCompile(`(?i)microsoft\.cache/redis(['/]|$)`)
+
+// cacheVerdict reports whether service svc has an external cache that can
+// serve semantic caching: fail is a definite defect, note an uncertainty.
+// Both empty means a suitable cache exists.
+func cacheVerdict(in *sdk.Input, svc string) (fail, note string) {
+	var caches []sdk.ARMResource
+	clusters := map[string]bool{}
+	dbModules := map[string][]string{} // cluster -> module names of its databases
+	dbSeen := map[string]bool{}
+	for _, r := range in.ARM.Resources() {
+		if r.Conditional && strings.EqualFold(strings.TrimSpace(r.Condition), "false") {
+			continue
+		}
+		parts := strings.Split(r.Name, "/")
+		switch strings.ToLower(r.Type) {
+		case typeAPIMCache:
+			if len(parts) == 2 && strings.EqualFold(parts[0], svc) {
+				caches = append(caches, r)
+			}
+		case typeRedisCluster:
+			clusters[strings.ToLower(r.Name)] = true
+		case typeRedisDatabase:
+			if len(parts) != 2 {
+				continue
+			}
+			c := strings.ToLower(parts[0])
+			dbSeen[c] = true
+			mods, _ := r.Properties["modules"].([]any)
+			for _, m := range mods {
+				if mm, ok := m.(map[string]any); ok {
+					if n, ok := mm["name"].(string); ok {
+						dbModules[c] = append(dbModules[c], n)
+					}
+				}
+			}
+		}
+	}
+	if len(caches) == 0 {
+		return "no external cache (Microsoft.ApiManagement/service/caches) is configured on " + svc, ""
+	}
+	var fails, notes []string
+	for _, c := range caches {
+		rid, _ := c.Properties["resourceId"].(string)
+		low := strings.ToLower(rid)
+		switch {
+		case strings.TrimSpace(rid) == "":
+			notes = append(notes, "external cache "+c.Name+" has no resourceId; its Redis type is unknown")
+		case strings.Contains(low, typeRedisCluster):
+			cluster := ""
+			for n := range clusters {
+				if strings.Contains(low, "'"+n+"'") || strings.Contains(low, "/redisenterprise/"+n) {
+					cluster = n
+				}
+			}
+			switch {
+			case cluster == "":
+				notes = append(notes, "external cache "+c.Name+" points to Azure Managed Redis outside the template; its modules are unknown")
+			case !dbSeen[cluster]:
+				notes = append(notes, "Azure Managed Redis "+cluster+" has no database in the template; its modules are unknown")
+			case slices.ContainsFunc(dbModules[cluster], func(m string) bool { return strings.EqualFold(m, "RediSearch") }):
+				return "", ""
+			default:
+				fails = append(fails, "external cache "+c.Name+" uses Azure Managed Redis "+cluster+" without the RediSearch module")
+			}
+		case basicRedisRef.MatchString(rid):
+			fails = append(fails, "external cache "+c.Name+" points to Azure Cache for Redis (Microsoft.Cache/redis), not Azure Managed Redis with RediSearch")
+		default:
+			notes = append(notes, "external cache "+c.Name+" points to a resource that is not recognised as Redis")
+		}
+	}
+	if len(notes) > 0 {
+		return "", strings.Join(notes, "; ")
+	}
+	return strings.Join(fails, "; "), ""
+}
+
+// eval011 reports AI APIs that call llm-semantic-cache-lookup while their
+// service has no Azure Managed Redis cache with RediSearch.
+func eval011(in *sdk.Input) sdk.Result {
+	snap := snapshot(in)
+	a := &acc{}
+	seen := false
+	for _, svc := range sortedServices(snap) {
+		var verdict *[2]string
+		for _, api := range sortedAPIs(svc) {
+			if !aiAPI(a, svc, api) {
+				continue
+			}
+			seen = true
+			if !versionGate(a, svc, api) {
+				continue
+			}
+			evaluateAPI(a, svc, api, func(v runtimegw.EffectivePolicy) ([]failure, string) {
+				if len(runtimegw.FindElements(v.Inbound, "llm-semantic-cache-lookup")) == 0 {
+					return nil, ""
+				}
+				if verdict == nil {
+					f, n := cacheVerdict(in, svc.Name)
+					verdict = &[2]string{f, n}
+				}
+				if verdict[1] != "" {
+					return nil, verdict[1]
+				}
+				if verdict[0] != "" {
+					return []failure{{"semantic-cache-store", "llm-semantic-cache-lookup is used but " + verdict[0]}}, ""
+				}
+				return nil, ""
+			})
+		}
+	}
+	if !seen && len(a.note) == 0 {
+		return sdk.Result{Skipped: &sdk.Skip{Reason: "api-not-fronting-a-model-endpoint"}}
+	}
+	return a.result()
 }

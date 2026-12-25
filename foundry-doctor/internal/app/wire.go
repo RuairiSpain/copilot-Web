@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	lcmrules "github.com/ruairispain/copilot-web/foundry-doctor/internal/rules/lcm"
+	retrules "github.com/ruairispain/copilot-web/foundry-doctor/internal/rules/ret"
 	"io"
 	"io/fs"
 	"net"
@@ -66,6 +68,12 @@ func builtinRules(in RunInput) (rs []sdk.Rule, cleanup func()) {
 	rs = append(rs, opsrules.RegisterWith(opsrules.Providers{Root: in.Source.Dir})...)
 	rs = append(rs, relrules.Register()...)
 	rs = append(rs, phase8Rules()...)
+	rp := retrules.Providers{Root: in.Source.Dir}
+	if c, err := repoConfig(in.Source.Dir); err == nil && c != nil && c.Retrieval != nil {
+		rp.Results, rp.Thresholds = c.Retrieval.Results, c.Retrieval.Thresholds
+	}
+	rs = append(rs, retrules.RegisterWith(rp)...)
+	rs = append(rs, lcmrules.RegisterWith(lcmrules.Providers{Root: in.Source.Dir})...)
 	return rs, closeLayout
 }
 
@@ -122,6 +130,7 @@ func NewServices(stderr io.Writer, o Options) Services {
 		Suppress:  suppressFilter{},
 		Reporter:  reportAdapter{},
 		Explainer: lazyExplainer{cat: cat},
+		Suite:     cat,
 		Narrator:  newNarrator(cat, getenv),
 		Cost:      costEngine{},
 		Now:       time.Now,
@@ -304,6 +313,7 @@ func bicepReason(err error) string {
 type lazyCatalog struct {
 	once  sync.Once
 	rules []catalog.Rule
+	packs []catalog.PackDef
 	err   error
 }
 
@@ -312,9 +322,34 @@ func (l *lazyCatalog) get(ctx context.Context) ([]catalog.Rule, error) {
 		l.rules, l.err = catalog.Load(ctx, ruledata.FS, ruledata.Root)
 		if l.err != nil {
 			l.err = fmt.Errorf("load rule catalogue: %w", l.err)
+			return
+		}
+		l.packs, l.err = catalog.LoadPackDefs(ruledata.FS, ruledata.PackDefinitions)
+		if l.err != nil {
+			l.err = fmt.Errorf("load pack definitions: %w", l.err)
 		}
 	})
 	return l.rules, l.err
+}
+
+// Suite implements SuiteCatalog.
+func (l *lazyCatalog) Suite(ctx context.Context) ([]catalog.Rule, []catalog.PackDef, error) {
+	rs, err := l.get(ctx)
+	return rs, l.packs, err
+}
+
+// doctor returns the Doctor rules of the enabled packs (Suite PRD D-02). An
+// unknown pack name is a usage error.
+func (l *lazyCatalog) doctor(ctx context.Context, packs []string) ([]catalog.Rule, error) {
+	rs, err := l.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := catalog.EnabledPacks(l.packs, packs, catalog.ProductDoctor)
+	if err != nil {
+		return nil, Usagef("rules.packs: %s", err)
+	}
+	return catalog.SelectPacks(rs, enabled, catalog.ProductDoctor), nil
 }
 
 type lazyExplainer struct{ cat *lazyCatalog }
@@ -359,26 +394,13 @@ type configAdapter struct {
 	stderr io.Writer
 }
 
-// DefaultRulePack is the only rule pack Phase 1 knows. Every registered rule
-// runs whatever rules.packs says (ADR-020).
-const DefaultRulePack = "foundry-core"
-
 // configWarnings returns the visible warnings for configuration that is parsed
 // but inert in Phase 1 (ADR-020): the PSRule adapter is deferred and rules.packs
-// is reserved.
+// was reserved; packs are applied since the suite (ADR-030).
 func configWarnings(eff *config.Effective) []string {
 	var w []string
 	if eff.Advanced.PSRule.Enabled == config.True {
 		w = append(w, "advanced.psrule.enabled is true but the PSRule adapter is not available in this release (ADR-020); no PSRule checks run and none are reported as passed")
-	}
-	var extra []string
-	for _, p := range eff.Rules.Packs {
-		if p != DefaultRulePack {
-			extra = append(extra, p)
-		}
-	}
-	if len(extra) > 0 {
-		w = append(w, fmt.Sprintf("rules.packs names %s but rule packs are reserved and not applied (ADR-020); every registered rule runs", strings.Join(extra, ", ")))
 	}
 	return w
 }
@@ -446,6 +468,7 @@ func (c configAdapter) Resolve(_ context.Context, r ConfigRequest) (Settings, er
 		Policy:        map[string]any(eff.Policy),
 		BicepRequired: eff.Validation.Bicep == config.ModeRequired,
 		Rules:         slices.Clone(eff.Rules.Include), Exclude: slices.Clone(eff.Rules.Exclude),
+		Packs: slices.Clone(eff.Rules.Packs),
 	}
 	if set.AzdVersion, err = azdVersionOverride(r.AzdVersion, c.getenv(EnvAzdVersion)); err != nil {
 		return Settings{}, err
@@ -601,7 +624,7 @@ type engineAdapter struct {
 }
 
 func (e engineAdapter) Run(ctx context.Context, in RunInput) (RunOutput, error) {
-	cat, err := e.cat.get(ctx)
+	cat, err := e.cat.doctor(ctx, in.Packs)
 	if err != nil {
 		return RunOutput{}, err
 	}

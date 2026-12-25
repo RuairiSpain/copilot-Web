@@ -18,8 +18,13 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Version is the only supported configuration schema version.
-const Version = 1
+// Version is the newest supported configuration schema version. Version 1
+// files keep working unchanged; the suite sections (lint, insights, retrieval,
+// capacity) need version 2 (Suite PRD 6.2).
+const Version = 2
+
+// MinVersion is the oldest supported configuration schema version.
+const MinVersion = 1
 
 // MaxConfigBytes bounds the size of a configuration file.
 const MaxConfigBytes = 1 << 20
@@ -41,6 +46,12 @@ type Config struct {
 	Outputs      Outputs              `yaml:"outputs,omitempty"`
 	Advanced     Advanced             `yaml:"advanced,omitempty"`
 	Environments map[string]EnvConfig `yaml:"environments,omitempty"`
+
+	// Suite sections (version 2).
+	Lint      *Lint      `yaml:"lint,omitempty"`
+	Insights  *Insights  `yaml:"insights,omitempty"`
+	Retrieval *Retrieval `yaml:"retrieval,omitempty"`
+	Capacity  *Capacity  `yaml:"capacity,omitempty"`
 }
 
 // EnvConfig holds per-environment overrides. Only policy may be overridden.
@@ -149,6 +160,7 @@ type Advanced struct {
 var (
 	envNameRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	ruleIDRe   = regexp.MustCompile(`^FND-[A-Z]+-[0-9]{3}$`)
+	packIDRe   = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	formatsSet = []string{"console", "json", "markdown", "sarif"}
 )
 
@@ -183,8 +195,8 @@ func Load(data []byte) (*Config, error) {
 func (c *Config) Validate() error {
 	var probs []error
 	add := func(format string, a ...any) { probs = append(probs, fmt.Errorf(format, a...)) }
-	if c.Version != Version {
-		add("version must be %d, got %d", Version, c.Version)
+	if c.Version < MinVersion || c.Version > Version {
+		add("version must be %d or %d, got %d", MinVersion, Version, c.Version)
 	}
 	if c.Profile != "" {
 		if _, ok := LookupProfile(c.Profile); !ok {
@@ -216,8 +228,11 @@ func (c *Config) Validate() error {
 	for _, v := range c.Rules.Packs {
 		if strings.TrimSpace(v) == "" {
 			add("rules.packs entries must not be empty")
+		} else if !packIDRe.MatchString(v) {
+			add("rules.packs %q is not a valid pack id", v)
 		}
 	}
+	probs = append(probs, c.validateSuite()...)
 	for _, m := range []struct {
 		k string
 		v Mode

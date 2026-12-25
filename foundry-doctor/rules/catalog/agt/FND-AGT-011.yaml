@@ -1,0 +1,91 @@
+id: FND-AGT-011
+version: 1
+group: AGT
+title: MCP tools with approval disabled
+description: 'An MCP tool is configured with require_approval set to never. Write-capable MCP tools then act without a human
+  or policy approval step. Related: FND-CFG-008 (azure.yaml MCP settings).'
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: require_approval / requireApproval set to never in code or configuration.
+  confidence: uncertain
+recommendation: Require approval for write-capable MCP tools, or restrict allowed_tools to read-only tools.
+fix: mcp = MCPTool(server_label="github", server_url=url, require_approval="always")
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-011; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-011/positive
+  negative:
+  - samples/lint/FND-AGT-011/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-011 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-CFG-008
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - yaml
+  - json
+  patterns:
+  - (?i)require[_-]?approval[\"']?\s*[:=]\s*[\"']never[\"']
+  message: MCP tool approval disabled (require_approval never)
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

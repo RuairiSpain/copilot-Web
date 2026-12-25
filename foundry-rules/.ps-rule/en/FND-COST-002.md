@@ -15,11 +15,16 @@ In dev use pay-per-token deployments (GlobalStandard or Standard), the Search fr
 ## EXAMPLES
 
 ```
-# azure.yaml - dev environment values
-deployments:
-  - name: chat
-    model: { format: OpenAI, name: gpt-5.4-mini, version: "2026-03-17" }
-    sku: { name: GlobalStandard, capacity: 10 }
+// Bicep - dev environment: a pay-per-token deployment type instead of a provisioned one.
+// Model name and version are placeholders; use a model available in your region.
+resource chat 'Microsoft.CognitiveServices/accounts/deployments@2026-09-01' = {
+  parent: account
+  name: 'chat'
+  sku: { name: 'GlobalStandard', capacity: 10 }
+  properties: {
+    model: { format: 'OpenAI', name: '<model>', version: '<version>' }
+  }
+}
 ```
 
 ## NOTES
@@ -33,7 +38,7 @@ deployments:
 
 ## LINKS
 
-- [https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types](https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types](https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types) (last verified 2026-10-18)
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/resource-manager/Microsoft.Search/Search/stable/2025-05-01/search.json) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/search-sku-tier](https://learn.microsoft.com/azure/search/search-sku-tier) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimdeployment.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimdeployment.json) (last verified 2026-10-04)

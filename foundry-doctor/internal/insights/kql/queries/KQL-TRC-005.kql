@@ -1,0 +1,15 @@
+// id: KQL-TRC-005
+// title: Run success rate by agent
+// audience: developer, sre
+// tables: spans
+// attributes: agentName, operationName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend agent = tostring({{col:properties}}["{{attr:agentName}}"]), op = tostring({{col:properties}}["{{attr:operationName}}"])
+| where op == "invoke_agent"
+| summarize runs = count(), succeeded = countif({{col:success}} == true) by agent
+| extend successRate = round(100.0 * succeeded / runs, 2)
+| take {{param:maxRows}}

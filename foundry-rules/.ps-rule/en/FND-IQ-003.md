@@ -39,3 +39,4 @@ Use Collection(Edm.Single) (or a documented narrow type), set dimensions to the 
 - [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/vector-search-how-to-assign-narrow-data-types](https://learn.microsoft.com/azure/search/vector-search-how-to-assign-narrow-data-types) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/vector-search-vectorizer-azure-open-ai](https://learn.microsoft.com/azure/search/vector-search-vectorizer-azure-open-ai) (last verified 2026-10-04)
+- [https://learn.microsoft.com/rest/api/searchservice/supported-data-types](https://learn.microsoft.com/rest/api/searchservice/supported-data-types) (last verified 2026-10-18)

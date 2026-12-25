@@ -6,7 +6,7 @@ Model deployment state and throttling signal
 
 ## DESCRIPTION
 
-Every model deployment that a project, agent or gateway route depends on must be in a succeeded provisioning state, and recent Azure Monitor metrics must not show HTTP 429 responses for it. The 429 threshold is a product opinion; the meaning of the deployment state and of the 429 status code is documented.
+Every model deployment that a project, agent or gateway route depends on must be in a succeeded provisioning state, and recent Azure Monitor metrics must not show a sustained rate of HTTP 429 responses for it. The deployment must not be paused (deploymentState Paused does not accept inference requests). The 429 rate threshold, the window and the minimum request count are product opinion and policy keys (runtime.throttling.maxRate429, runtime.throttling.windowMinutes, runtime.throttling.minRequests); the meaning of the deployment states and of the 429 status code is documented.
 
 ## RECOMMENDATION
 
@@ -36,8 +36,9 @@ resource gpt 'Microsoft.CognitiveServices/accounts/deployments@2026-09-01' = {
 
 ## LINKS
 
-- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json) (last verified 2026-10-04)
-- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/monitor/resource-manager/Microsoft.Insights/Insights/stable/2024-02-01/metrics.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/monitor/resource-manager/Microsoft.Insights/Insights/stable/2024-02-01/metrics.json) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-cognitiveservices-accounts-metrics](https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-cognitiveservices-accounts-metrics) (last verified 2026-10-18)
+- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json) (last verified 2026-10-17)
+- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/monitor/resource-manager/Microsoft.Insights/Insights/stable/2024-02-01/metrics.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/monitor/resource-manager/Microsoft.Insights/Insights/stable/2024-02-01/metrics.json) (last verified 2026-10-17)
 - [https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference](https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/foundry/openai/how-to/latency](https://learn.microsoft.com/azure/foundry/openai/how-to/latency) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/foundry/foundry-models/how-to/monitor-models](https://learn.microsoft.com/azure/foundry/foundry-models/how-to/monitor-models) (last verified 2026-10-04)

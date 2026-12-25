@@ -1,0 +1,68 @@
+id: FND-LCM-009
+version: 1
+group: LCM
+title: Replacement model available but not evaluated
+description: A replacement model is available in the region and no evaluation in the last 30 days references it.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+- control-plane
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: 'Live: models list in the region and evaluation run metadata (names and dates only).'
+  confidence: likely
+recommendation: Evaluate the replacement model against your regression set.
+fix: Run the regression evaluation on the replacement.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: LIFE-009 (Suite PRD section 9). Target severity after verification: I/W/W. UNVERIFIED: [VERIFY]
+  in the Suite PRD: the evaluation metadata API. Shipped as product opinion at info until verified from a primary source (Suite
+  PRD 18.4).'
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false

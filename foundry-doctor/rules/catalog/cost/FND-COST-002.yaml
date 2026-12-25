@@ -185,3 +185,9 @@ notes: >-
   cosmos-db.json 2025-04-15 (CreateUpdateOptions); the other Cosmos APIs (MongoDB, Gremlin, Cassandra, Table) are not
   evaluated. The waf basis was removed after the Phase 0 Azure black belt review because no WAF pillar tag
   or WARA recommendation is cited here; the WAF mapping is added in Phase 4 when the guidance is verified.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

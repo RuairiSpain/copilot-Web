@@ -129,3 +129,10 @@ notes: >-
   Dimension ranges are only asserted for the azureOpenAI vectorizer where a table exists. Limits for
   quantization or truncationDimension (preview-era MRL) are not asserted here.
   Round-1 fix (2026-10-18): vector-field classification limited to the documented vector types (or dimensions / vectorSearchProfile present). Unknown API versions are uncertain; no data plane read means skipped.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

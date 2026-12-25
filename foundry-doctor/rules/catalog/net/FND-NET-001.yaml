@@ -166,3 +166,9 @@ notes: >-
   (ADR-007). Profile key: policy.network.publicAccess (ADR-007); entra-only and allowed lower the severity, they never skip
   the rule. Since version 3 the rule sets the lower severity itself through the per-finding override (ADR-008 amendment 3):
   entra-only gives warning and allowed gives info. The override only lowers, so dev (info) is unchanged. Version 4 (review P5): entra-only lowers the severity only when properties.disableLocalAuth is provably true on the account, because Entra-only access is an authentication claim; otherwise the severity is kept and the evidence names the reason.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -1,0 +1,7 @@
+services:
+  tb:
+    host: azure.ai.toolbox
+    tools:
+      - {type: mcp, name: t0}
+      - {type: mcp, name: t1}
+      - {type: mcp, name: t2}

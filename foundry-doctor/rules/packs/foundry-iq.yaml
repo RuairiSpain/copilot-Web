@@ -1,0 +1,35 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-iq
+version: 1
+product: doctor
+defaultEnabled: false
+description: >-
+  Foundry IQ and Azure AI Search rules evaluated by Doctor, plus the Retrieval Lab threshold rule
+  FND-RET-006.
+detects:
+  - Search resources
+  - knowledge base connections
+rules:
+  - FND-IQ-001
+  - FND-IQ-002
+  - FND-IQ-003
+  - FND-IQ-004
+  - FND-IQ-005
+  - FND-IQ-006
+  - FND-IQ-007
+  - FND-IQ-008
+  - FND-IQ-009
+  - FND-IQ-010
+  - FND-IQ-011
+  - FND-IQ-012
+  - FND-IQ-013
+  - FND-IQ-014
+  - FND-IQ-015
+  - FND-IQ-017
+  - FND-IQ-018
+  - FND-IQ-021
+  - FND-IQ-023
+  - FND-IQ-024
+  - FND-IQ-027
+  - FND-RET-006

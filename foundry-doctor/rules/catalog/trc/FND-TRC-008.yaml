@@ -1,0 +1,66 @@
+id: FND-TRC-008
+version: 1
+group: TRC
+title: Tool search misses
+description: Tool search no-match rate over 10%.
+status: product-opinion
+phases:
+- m6
+inputs:
+- telemetry
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: KQL-TRC-008 (aggregates only).
+  confidence: likely
+recommendation: Investigate the traces linked from the report.
+fix: See foundry-doctor insights advise.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/insights
+testability: Offline against recorded query results under samples/insights.
+tests:
+  positive:
+  - samples/insights/recorded/unhealthy (internal/insights TestCheckRecorded)
+  negative:
+  - samples/insights/recorded/healthy
+  skipped:
+  - no workspace configured (insights.workspaceId unset)
+notes: 'Foundry Kit PRD v1 ID: TRC-008 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: insights
+dataAccess: telemetry-aggregate
+packs:
+- insights-traces
+fixClass: none
+previewSubject: false

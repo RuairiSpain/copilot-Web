@@ -1,0 +1,14 @@
+{
+ "columns": [
+  "tool",
+  "avgOutputTokens",
+  "maxOutputTokens"
+ ],
+ "rows": [
+  [
+   "search_docs",
+   24000,
+   61000
+  ]
+ ]
+}

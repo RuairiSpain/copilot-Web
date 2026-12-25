@@ -1,0 +1,16 @@
+{
+ "columns": [
+  "agent",
+  "spanType",
+  "p95",
+  "share"
+ ],
+ "rows": [
+  [
+   "support",
+   "chat",
+   4000,
+   40.0
+  ]
+ ]
+}

@@ -1,0 +1,6 @@
+on: push
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - run: azd ai agent eval run --no-prompt

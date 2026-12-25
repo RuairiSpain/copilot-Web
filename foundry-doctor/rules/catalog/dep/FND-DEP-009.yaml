@@ -156,3 +156,10 @@ notes: >-
   The implementation owner is the azure-policy adapter because decision is wrap (the brief maps wrap to a tool owner). Prod
   severity lowered to warning: the check is confidence likely and category nice-to-have, and an unverified preflight must
   not fail a production gate. Version 3: a deny on partial content is an uncertain note (a false fail on a dropped field was the round 2 finding), and the number of resources checked is capped. The cap (50) is an implementation constant, not a platform limit.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

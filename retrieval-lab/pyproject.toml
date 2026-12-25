@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foundry-retrieval-lab"
+version = "0.2.0"
+description = "Foundry Retrieval Lab: measure Azure AI Search and Foundry IQ retrieval quality against a golden set, and plan cheaper or faster index variants."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+search = ["azure-search-documents>=11.6.0", "azure-identity>=1.19.0"]
+eval = ["azure-ai-evaluation>=1.0.0"]
+test = ["pytest>=8"]
+
+[project.scripts]
+retrieval-lab = "retrieval_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+retrieval_lab = ["templates/*"]

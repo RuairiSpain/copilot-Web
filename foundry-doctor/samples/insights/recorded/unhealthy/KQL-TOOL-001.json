@@ -1,0 +1,16 @@
+{
+ "columns": [
+  "tool",
+  "calls",
+  "successRate",
+  "p95"
+ ],
+ "rows": [
+  [
+   "crm",
+   400,
+   97.5,
+   850
+  ]
+ ]
+}

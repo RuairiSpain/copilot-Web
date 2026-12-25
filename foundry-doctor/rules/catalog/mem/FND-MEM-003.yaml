@@ -1,0 +1,95 @@
+id: FND-MEM-003
+version: 1
+group: MEM
+title: Profile extraction without sensitive-data exclusions
+description: Memory extracts user profile facts and no exclusion for sensitive data is configured, so health, financial or
+  other sensitive facts can be stored.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Memory profile extraction settings in a file with no exclusion, exclude, sensitive or PII setting.
+  confidence: uncertain
+recommendation: Configure exclusions for sensitive categories before enabling profile extraction.
+fix: 'profile_details: ''Exclude health, financial and government ID information.'''
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-MEM-003; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-MEM-003/positive
+  negative:
+  - samples/lint/FND-MEM-003/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: MEM-003 (Suite PRD section 9). UNVERIFIED: Memory SDK method and parameter names were not read
+  from a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-memory
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - yaml
+  - json
+  patterns:
+  - (?i)(user_?profile\w*|profile_?(extraction|details)\w*|chat_summary\w*)[\"']?\s*[:=]
+  near:
+    patterns:
+    - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
+    lines: 15
+  negative:
+  - (?i)exclu|sensitive|\bpii\b|do not (store|remember)
+  message: memory profile extraction without exclusions
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

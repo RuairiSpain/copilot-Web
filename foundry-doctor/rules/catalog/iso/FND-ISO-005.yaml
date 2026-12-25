@@ -1,0 +1,90 @@
+id: FND-ISO-005
+version: 1
+group: ISO
+title: Session reused without cleaning per-job files
+description: Code writes job files into the session folder and never removes them. When the session is reused, later jobs
+  see earlier jobs' files.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Writes under /mnt/data or a session folder in a file with no rmtree, remove, unlink or cleanup.
+  confidence: uncertain
+recommendation: Remove per-job files when the job ends, or use a per-job folder.
+fix: shutil.rmtree(job_dir, ignore_errors=True)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-ISO-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-ISO-005/positive
+  negative:
+  - samples/lint/FND-ISO-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ISO-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)(/mnt/data|session_dir|SESSION_DIR)\b.*(open|write|save|copy)
+  - (?i)(open|write|save|copy)\w*\s*\(.*(/mnt/data|session_dir|SESSION_DIR)
+  negative:
+  - (?i)rmtree|os\.remove|unlink|cleanup|Directory\.Delete|File\.Delete|rmSync
+  message: session files written without clean-up
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

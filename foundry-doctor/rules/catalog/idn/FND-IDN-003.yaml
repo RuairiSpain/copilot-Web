@@ -140,3 +140,9 @@ notes: >-
   identity (AgentServicePrincipal exists in the spec; the Foundry articles assign by agentIdentityId
   through the CLI only). Unverified: how Bicep or ARM evaluates roleAssignment names (guid()) is out of
   scope; no source was read for it.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

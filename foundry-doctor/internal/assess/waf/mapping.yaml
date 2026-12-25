@@ -233,6 +233,102 @@ excluded:
 # opinion. Only FND-REL-007 has a configuration key (ADR-007); FND-IDN-005,
 # FND-OPS-002, FND-OPS-008 and FND-REL-009 have none, so they can only be
 # answered by deterministic evidence or remain QUESTION/SKIPPED (ADR-026).
+- rule: FND-AGT-008
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-AGT-013
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-GW-007
+  reason: "Foundry Doctor Suite AI gateway rule (phase m4); it needs gateway metadata that `assess waf` does not load (ADR-026)."
+- rule: FND-GW-008
+  reason: "Foundry Doctor Suite AI gateway rule (phase m4); it needs gateway metadata that `assess waf` does not load (ADR-026)."
+- rule: FND-GW-009
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-GW-010
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-GW-011
+  reason: "Foundry Doctor Suite AI gateway rule (phase m4); it needs gateway metadata that `assess waf` does not load (ADR-026)."
+- rule: FND-HOST-011
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IDN-011
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IDN-013
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IDN-014
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-013
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-014
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-015
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-017
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-018
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-021
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-023
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-024
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-IQ-027
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-ISO-001
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-ISO-010
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-LCM-002
+  reason: "Foundry Doctor Suite lifecycle rule (phase m4) in the foundry-lifecycle pack, which is off by default; `assess waf` evaluates foundry-core rules only (ADR-030)."
+- rule: FND-LCM-003
+  reason: "Foundry Doctor Suite lifecycle rule (phase m4) in the foundry-lifecycle pack, which is off by default; `assess waf` evaluates foundry-core rules only (ADR-030)."
+- rule: FND-LCM-004
+  reason: "Foundry Doctor Suite lifecycle rule (phase m4) in the foundry-lifecycle pack, which is off by default; `assess waf` evaluates foundry-core rules only (ADR-030)."
+- rule: FND-LCM-007
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-LCM-008
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-LCM-009
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-MEM-006
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-012
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-013
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-014
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-015
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-016
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-017
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-018
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-019
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-NET-021
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-OPS-012
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-OPS-013
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-OPS-016
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-OPS-017
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-PIPE-006
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-PIPE-009
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-PRV-006
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-PUB-001
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
+- rule: FND-RET-006
+  reason: "Retrieval quality gate on a Retrieval Lab result file; it is evidence for the quality dashboard, not a WAF control."
+- rule: FND-SEC-017
+  reason: "Foundry Doctor Suite rule (phase m4); no evaluator ships in this release, so it would only ever be SKIPPED."
 questions:
 - rule: FND-IDN-005
   prompt: Has the team reviewed standing human admin access with current business and support context?

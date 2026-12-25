@@ -1,0 +1,87 @@
+id: FND-APP-005
+version: 1
+group: APP
+title: No streaming for chat responses
+description: Chat calls wait for the whole response. Streaming shows the first tokens early, which matters for user-facing
+  chat.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: performance
+severity:
+  dev: info
+  test: info
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: chat.completions.create or responses.create without stream, in a file with no streaming call.
+  confidence: likely
+recommendation: Stream responses to user-facing clients.
+fix: stream = client.chat.completions.create(model=d, messages=m, stream=True)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-005/positive
+  negative:
+  - samples/lint/FND-APP-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: DEV-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: none
+previewSubject: false
+detector:
+  kind: call
+  languages:
+  - python
+  - typescript
+  - javascript
+  patterns:
+  - chat\.completions\.create|responses\.create
+  argsAbsent: (?i)stream
+  negative:
+  - (?i)stream\s*[=:]\s*(True|true)|\.stream\(|Streaming
+  message: chat call without streaming
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

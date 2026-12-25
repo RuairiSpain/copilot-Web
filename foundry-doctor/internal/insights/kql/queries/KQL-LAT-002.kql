@@ -1,0 +1,16 @@
+// id: KQL-LAT-002
+// title: Bottleneck share of root duration by span type
+// audience: sre
+// tables: spans
+// attributes: spanType
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend spanType = tostring({{col:properties}}["{{attr:spanType}}"])
+| summarize total = sum({{col:duration}}) by spanType
+| as T
+| extend share = round(100.0 * total / toscalar(T | summarize sum(total)), 1)
+| order by share desc
+| take {{param:maxRows}}

@@ -123,3 +123,10 @@ notes: >-
   reason confidence is likely. Operation-level duplicates (method plus urlTemplate) were not found in a source
   and are not checked.
   Round-1 fix (2026-10-18): a path that is an ARM expression is uncertain (path-from-unresolved-parameter) and a template without APIs is skipped (no-apis), never passed. APIM resources outside the verified api-versions are uncertain.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-gateway
+fixClass: none
+previewSubject: false

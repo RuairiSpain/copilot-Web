@@ -6,7 +6,7 @@ Controlled outbound egress informational
 
 ## DESCRIPTION
 
-Informational report on the outbound network posture of a Foundry deployment: managed network isolationMode (Disabled | AllowInternetOutbound | AllowOnlyApprovedOutbound), account restrictOutboundNetworkAccess with allowedFqdnList, and azure.yaml network.isolationMode on the azure.ai.project service. It surfaces whether outbound egress is controlled; it never fails.
+Informational report on the outbound network posture of a Foundry deployment: the managed network child resource Microsoft.CognitiveServices/accounts/managedNetworks (properties.managedNetwork.isolationMode: Disabled | AllowInternetOutbound | AllowOnlyApprovedOutbound), account restrictOutboundNetworkAccess with allowedFqdnList, and azure.yaml network.isolationMode on the azure.ai.project service. It surfaces whether outbound egress is controlled; findings are Info only.
 
 ## RECOMMENDATION
 
@@ -29,6 +29,7 @@ network:
 - Catalogue status: verified. Catalogue decision: native.
 - Evaluation class: static-yaml. Status: evaluated-subset.
 - Evaluated here: Informational. A fail result at level Information means properties.restrictOutboundNetworkAccess is not true on an AIServices account. The catalogue defines no fail state and notes the property is configuration evidence only. The azure.yaml network.isolationMode side is not evaluated.
+- The catalogue notes contain unverified items; see the catalogue entry notes field.
 
 ## LINKS
 

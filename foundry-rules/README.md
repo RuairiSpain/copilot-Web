@@ -1,6 +1,11 @@
+> **Moved (Foundry Doctor Suite, ADR-031).** The generator now lives at
+> `foundry-doctor/exporters/psrule/`. This folder is generated output only: do not edit it by hand.
+> Regenerate with `python3 foundry-doctor/exporters/psrule/generate.py`; CI fails when it is stale.
+> Only Doctor rules are exported; Lint, Insights and Retrieval Lab rules have no PSRule form.
+
 # foundry-rules
 
-The Foundry Doctor rule catalogue (108 rules, `FND-<GROUP>-<NNN>`) as a plain PSRule rule set. No Go code, no CLI,
+The Foundry Doctor rules of the catalogue (156 rules with `product: doctor`, `FND-<GROUP>-<NNN>`) as a plain PSRule rule set. No Go code, no CLI,
 no azd extension, no reporter, no engine. Rule IDs, titles, severities per profile, rationale, recommendation and
 documentation URLs are taken from `foundry-doctor/rules/catalog/` (read only). Nothing under `foundry-doctor/` depends
 on this folder, and this folder does not depend on it at run time.
@@ -21,7 +26,7 @@ rules outside the 28 evaluated in part as documentation, not as checks.
 
 Verified so far:
 
-- `tools/verify.py` (static, Python + PyYAML; also run by the workflow): all 108 catalogue IDs appear exactly once in
+- `foundry-doctor/exporters/psrule/verify.py` (static, Python + PyYAML; also run by the workflow): all Doctor catalogue IDs appear exactly once in
   the rule files (100 in `Foundry.Rule.yaml`, 8 in `Foundry.Rule.ps1`), in `docs/rule-index.md`, in `.ps-rule/en/` and
   in each of the three baselines; titles and dev/test/prod severities equal the catalogue; every YAML file and JSON
   fixture parses; every property path in a rule appears in the evidence of the same catalogue entry.
@@ -75,10 +80,10 @@ from PSRule for Azure do not run.
 | `.ps-rule/Foundry.Rule.ps1` | 8 PowerShell rules (`static-ps`), all single-object |
 | `.ps-rule/en/FND-*.md` | one page per rule: synopsis, description, recommendation, example, notes, links |
 | `baselines/{dev,test,prod}.Rule.yaml` | `Foundry.Dev`, `Foundry.Test`, `Foundry.Prod`: level per rule |
-| `docs/rule-index.md` | all 108 rules: ID, title, severity per profile, how evaluated, status |
+| `docs/rule-index.md` | all 156 Doctor rules: ID, title, severity per profile, how evaluated, status |
 | `docs/not-evaluated.md` | the 80 rules PSRule does not evaluate, with the reason |
 | `tests/` | 10 fixtures, `expected.md` and `Invoke-FixtureCheck.ps1` (asserts `expected.md`; run by CI, no Pester) |
-| `tools/` | `generate.py`, `verify.py`, `rulespec.py`, `rulelogic.py`: maintainer tools |
+| `../foundry-doctor/exporters/psrule/` | `generate.py`, `verify.py`, `rulespec.py`, `rulelogic.py`: maintainer tools (moved, ADR-031) |
 
 "One rule file per rule" is implemented as one rule definition per rule: PSRule loads all definitions from the files
 in `.ps-rule/`, and each ID is defined exactly once.
@@ -92,7 +97,7 @@ in `.ps-rule/`, and each ID is defined exactly once.
 | `needs-live` | 40 | Evidence comes from the control plane, a data plane, a runtime probe or a cost API. PSRule cannot evaluate it offline |
 | `needs-input` | 40 | Evidence needs input PSRule does not receive as one object: `.env`, pipeline files, API Management policy XML, JSON schemas, profile declarations, or several correlated resources |
 
-A rule that is not evaluated (80 of 108) is still defined, so it appears in the index and the rule docs. Its YAML
+A rule that is not evaluated (128 of 156; the 48 rules added by the Foundry Doctor Suite are all placeholders) is still defined, so it appears in the index and the rule docs. Its YAML
 definition has `type: Foundry.NotEvaluated`, which no input object has, so it never runs and can never be reported as
 passed. Skipped is not passed.
 
@@ -151,9 +156,9 @@ or precondition does not match.
 ## Regenerating (maintainers only)
 
 ```
-python3 foundry-rules/tools/generate.py   # rewrites generated files from foundry-doctor/rules/catalog
-python3 foundry-rules/tools/verify.py     # static checks listed above
+python3 foundry-doctor/exporters/psrule/generate.py   # rewrites generated files from foundry-doctor/rules/catalog
+python3 foundry-doctor/exporters/psrule/verify.py     # static checks listed above
 ```
 
-Edit `tools/rulespec.py` (class and subset per rule) and `tools/rulelogic.py` (the PSRule logic), never the generated
+Edit `foundry-doctor/exporters/psrule/rulespec.py` (class and subset per rule) and `foundry-doctor/exporters/psrule/rulelogic.py` (the PSRule logic), never the generated
 files. `tests/` and this README are hand-written.

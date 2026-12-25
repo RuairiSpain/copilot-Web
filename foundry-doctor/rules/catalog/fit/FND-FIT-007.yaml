@@ -1,0 +1,66 @@
+id: FND-FIT-007
+version: 1
+group: FIT
+title: Repeated identical prompts without a semantic cache
+description: Many identical prompts pass through the gateway without a semantic cache.
+status: product-opinion
+phases:
+- m6
+inputs:
+- telemetry
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: info
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: 'Gateway logs: share of requests whose prompt hash repeats within an hour, above 20%.'
+  confidence: likely
+recommendation: Add a semantic cache in the gateway.
+fix: See foundry-doctor insights advise.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/insights
+testability: Offline against recorded query results under samples/insights.
+tests:
+  positive:
+  - samples/insights/recorded/unhealthy (internal/insights TestCheckRecorded)
+  negative:
+  - samples/insights/recorded/healthy
+  skipped:
+  - no workspace configured (insights.workspaceId unset)
+notes: 'Foundry Kit PRD v1 ID: FIT-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: insights
+dataAccess: telemetry-aggregate
+packs:
+- insights-core
+fixClass: none
+previewSubject: false

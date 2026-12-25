@@ -147,3 +147,9 @@ notes: >-
   discovery to select the environment for the FND-CFG rules; this rule compares every environment directory (at most 100).
   Version 4: the uncertain note for a service-level literal resourceGroup is reported once, not once per environment.
   Version 5: uncertain notes (an unusable environment, an environment with a missing value) are returned as uncertain skips next to findings, not dropped. Findings carry a Key: the check kind, the variable name when there is one, and the sorted environment pair, never a value or a value fingerprint, so a rotated value does not resurface a baselined finding.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

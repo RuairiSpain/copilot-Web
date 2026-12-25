@@ -174,3 +174,10 @@ notes: >-
   Security review remediation: indexer errorMessage, errors and warnings are not ingested at all because they can
   contain document keys or content snippets; only structured status, itemsProcessed and itemsFailed are retained. See
   ADR-006 item 8.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

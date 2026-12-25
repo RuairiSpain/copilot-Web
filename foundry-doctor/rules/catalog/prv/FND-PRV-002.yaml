@@ -1,0 +1,91 @@
+id: FND-PRV-002
+version: 1
+group: PRV
+title: Foundry-Features header requests a preview feature
+description: Code sends a Foundry-Features header whose value ends in Preview. The header opts a project-endpoint call into
+  a preview feature, which fails with 403 PreviewFeaturesDisabled when the project disables preview features.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A string literal value of the Foundry-Features header (any casing) ends in Preview.
+  confidence: uncertain
+recommendation: Remove the preview opt-in, or keep preview features enabled on the project and record the dependency.
+fix: 'headers = {}  # no Foundry-Features preview opt-in'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PRV-002; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PRV-002/positive
+  negative:
+  - samples/lint/FND-PRV-002/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FPS-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-preview
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - shell
+  - powershell
+  - yaml
+  - json
+  patterns:
+  - (?i)[\"']?foundry-features[\"']?\s*[:=,]\s*[\"']([^\"']*preview)[\"']
+  message: Foundry-Features header value $1 opts in to a preview feature
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -1,0 +1,16 @@
+{
+ "columns": [
+  "agent",
+  "runs",
+  "succeeded",
+  "successRate"
+ ],
+ "rows": [
+  [
+   "support",
+   500,
+   450,
+   90.0
+  ]
+ ]
+}

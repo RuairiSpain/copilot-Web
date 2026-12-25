@@ -1,0 +1,19 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: insights-traces
+version: 1
+product: insights
+defaultEnabled: false
+description: >-
+  Trace anti-patterns (TRC): tool loops, swallowed errors, slow spans, low cache hit rates.
+detects:
+  - OpenTelemetry tracing present
+rules:
+  - FND-TRC-001
+  - FND-TRC-002
+  - FND-TRC-003
+  - FND-TRC-004
+  - FND-TRC-005
+  - FND-TRC-006
+  - FND-TRC-007
+  - FND-TRC-008

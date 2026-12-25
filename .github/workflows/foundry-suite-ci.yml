@@ -1,0 +1,66 @@
+name: foundry-suite-ci
+
+# Foundry Doctor Suite checks outside the Go module: Retrieval Lab (Python), the GitHub Copilot skills, and
+# parity between the preview-scan fallback script and `foundry-doctor lint --packs lint-preview`.
+# Offline only: no Azure credentials, read-only token.
+on:
+  pull_request:
+    paths:
+      - "retrieval-lab/**"
+      - "copilot-skills/**"
+      - "foundry-doctor/rules/catalog/prv/**"
+      - "foundry-doctor/samples/lint/**"
+      - ".github/workflows/foundry-suite-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "retrieval-lab/**"
+      - "copilot-skills/**"
+      - "foundry-doctor/rules/catalog/prv/**"
+      - "foundry-doctor/samples/lint/**"
+      - ".github/workflows/foundry-suite-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  retrieval-lab:
+    name: retrieval-lab (python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # GitHub-hosted runners ship several Python versions; select one without a third-party action.
+      - name: Test
+        working-directory: retrieval-lab
+        run: |
+          PY="python${{ matrix.python }}"
+          command -v "$PY" || PY=python3
+          "$PY" -m venv .venv
+          .venv/bin/pip install -e ".[test]"
+          .venv/bin/python -m pytest -q tests
+
+  skills:
+    name: copilot skills and preview-scan parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: foundry-doctor/go.mod
+          cache-dependency-path: foundry-doctor/go.sum
+      - name: Build foundry-doctor
+        working-directory: foundry-doctor
+        run: go build -o "$RUNNER_TEMP/foundry-doctor" ./cmd/foundry-doctor
+      - name: Structural and scripted-prompt checks
+        run: |
+          python3 -m pip install pyyaml pytest
+          python3 copilot-skills/check_skills.py
+      - name: Preview-scan parity
+        run: FOUNDRY_DOCTOR_BIN="$RUNNER_TEMP/foundry-doctor" python3 -m pytest -q copilot-skills/tests

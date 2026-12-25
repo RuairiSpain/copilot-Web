@@ -1,0 +1,105 @@
+id: FND-MEM-001
+version: 1
+group: MEM
+title: Memory scope not per user
+description: A memory scope is a fixed string. All users then share one memory, and one user's facts surface for another.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A scope argument or setting with a literal value, within 5 lines of memory store or memory search code, where
+    the literal has no {{$userId}} placeholder.
+  confidence: uncertain
+recommendation: Scope memory per user, for example scope="{{$userId}}" or the authenticated user's ID.
+fix: memory = MemorySearchTool(memory_store_name=store, scope="{{$userId}}")
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-MEM-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-MEM-001/positive
+  negative:
+  - samples/lint/FND-MEM-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: MEM-001 (Suite PRD section 9). UNVERIFIED: Memory SDK method and parameter names were not read
+  from a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-memory
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - yaml
+  - json
+  when:
+    patterns:
+    - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
+    languages:
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+    - yaml
+    - json
+  patterns:
+  - (?i)\bscope[\"']?\s*[:=]\s*[\"']([^\"'{$]+)[\"']
+  near:
+    patterns:
+    - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
+    lines: 5
+  message: memory scope is the fixed value $1
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

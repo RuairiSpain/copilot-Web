@@ -151,3 +151,9 @@ notes: >-
   licence (the RBAC article says users with eligible or time-bound assignments need a valid licence).
   Foundry Owner and Foundry Account Owner are included as a product choice, not a documented
   privileged-role list.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

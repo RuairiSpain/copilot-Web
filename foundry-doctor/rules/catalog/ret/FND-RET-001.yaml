@@ -1,0 +1,85 @@
+id: FND-RET-001
+version: 1
+group: RET
+title: RAG application without a golden set
+description: The application retrieves from Azure AI Search or a knowledge base but the repository has no golden set of labelled
+  queries, so retrieval quality cannot be measured.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A Search or knowledge base client is used and no golden/qrels.jsonl (or **/qrels.jsonl) exists.
+  confidence: likely
+recommendation: Create a golden set with retrieval-lab init and label at least 50 queries.
+fix: 'retrieval-lab init   # scaffolds golden/queries.jsonl, golden/qrels.jsonl, golden/thresholds.yaml'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-RET-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-RET-001/positive
+  negative:
+  - samples/lint/FND-RET-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: RET-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-retrieval
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-RET-006
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)SearchClient|azure\.search\.documents|@azure/search-documents|Azure\.Search\.Documents|knowledge_?base|KnowledgeBase
+    languages:
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+  files:
+  - golden/qrels.jsonl
+  - '**/qrels.jsonl'
+  message: retrieval is used but no golden set (qrels.jsonl) exists

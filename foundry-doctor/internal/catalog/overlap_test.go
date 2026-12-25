@@ -149,27 +149,31 @@ func TestRealCatalogueInvariantsAndGeneratedDocs(t *testing.T) {
 	if err := Validate(rules, Options{Now: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
+	// The v1 catalogue (108 rules) stays intact and in foundry-core (ADR-030);
+	// the suite adds 161 rules (Suite PRD section 9 totals).
 	groupCounts := map[string]int{"CFG": 12, "COST": 4, "DEP": 12, "ENV": 4, "GW": 6, "IDN": 6, "IQ": 12, "NET": 11, "OPS": 10, "REL": 9, "RUN": 8, "SEC": 14}
-	if len(rules) != 108 {
-		t.Fatalf("catalogue has %d rules, want canonical 108", len(rules))
-	}
-	seen := map[string]int{}
-	for _, r := range rules {
-		seen[r.Group]++
-	}
-	if len(seen) != len(groupCounts) {
-		t.Fatalf("groups = %v, want %v", seen, groupCounts)
+	if len(rules) != 108+161 {
+		t.Fatalf("catalogue has %d rules, want 108 v1 + 161 suite rules", len(rules))
 	}
 	for group, count := range groupCounts {
-		if seen[group] != count {
-			t.Errorf("group %s has %d rules, want %d", group, seen[group], count)
-		}
 		for n := 1; n <= count; n++ {
 			id := fmt.Sprintf("FND-%s-%03d", group, n)
-			if _, ok := slices.BinarySearchFunc(rules, id, func(r Rule, id string) int { return strings.Compare(r.ID, id) }); !ok {
+			i, ok := slices.BinarySearchFunc(rules, id, func(r Rule, id string) int { return strings.Compare(r.ID, id) })
+			if !ok {
 				t.Errorf("canonical id %s is missing", id)
+				continue
+			}
+			if r := rules[i]; r.Product != ProductDoctor || !slices.Contains(r.Packs, "foundry-core") {
+				t.Errorf("%s: v1 rule must stay a doctor rule in foundry-core (ADR-030)", id)
 			}
 		}
+	}
+	defs, err := LoadPackDefs(os.DirFS(root), "rules/pack-definitions.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidatePacks(rules, defs); err != nil {
+		t.Fatal(err)
 	}
 	for name, got := range map[string]string{
 		"docs/rule-catalog.md":     Markdown(rules),

@@ -1,0 +1,89 @@
+id: FND-IDN-009
+version: 1
+group: IDN
+title: User-scoped data called with the app identity
+description: Code calls Microsoft Graph or SharePoint with the application's own identity, and the file has no on-behalf-of
+  flow. Users then see data the app can read rather than data they can read.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: graph.microsoft.com, sharepoint.com or GraphServiceClient in a file with no on-behalf-of (OBO) token flow.
+  confidence: uncertain
+recommendation: Use the on-behalf-of flow so downstream calls carry the user's identity.
+fix: cred = OnBehalfOfCredential(tenant_id, client_id, client_secret=..., user_assertion=user_token)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IDN-009; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IDN-009/positive
+  negative:
+  - samples/lint/FND-IDN-009/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ID-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; copy
+  its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)(graph\.microsoft\.com|[\w-]+\.sharepoint\.com|GraphServiceClient)
+  negative:
+  - (?i)on[_-]?behalf[_-]?of|OnBehalfOfCredential|acquire_token_on_behalf_of|AcquireTokenOnBehalfOf|\bobo\b
+  message: user-scoped data ($1) called with the app identity
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

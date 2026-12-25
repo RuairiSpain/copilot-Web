@@ -15,7 +15,8 @@ hooks) is in the repo-root `.claude/`; its rules are scoped to `foundry-doctor/*
 
 ## Source of truth (read in this order)
 
-1. `docs/requirements/Foundry_Doctor_Implementation_PRD.md`
+1. `docs/requirements/Foundry_Doctor_Suite_PRD.md` (product line, Lint, Insights, packs; wins for new scope) and
+   `docs/requirements/Foundry_Doctor_Implementation_PRD.md` (wins for the v1 doctor commands)
 2. `docs/rule-catalog.md` and `rules/catalog/` (after Phase 0)
 3. `docs/overlap-analysis.md` (after Phase 0)
 4. `docs/decisions/` (ADRs)

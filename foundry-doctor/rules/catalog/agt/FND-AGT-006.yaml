@@ -1,0 +1,81 @@
+id: FND-AGT-006
+version: 1
+group: AGT
+title: Invalid SKILL.md
+description: 'A SKILL.md file is not loadable: it has no YAML front matter with name and description, the name is not lowercase
+  letters, digits and hyphens (at most 64 characters) or differs from its folder, or the description is over 1,024 characters.'
+status: product-opinion
+phases:
+- m3
+inputs:
+- skill
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: error
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'Front matter parsed from SKILL.md files: presence of name and description, name pattern and length, folder
+    match and description length.'
+  confidence: likely
+recommendation: Fix the front matter so the skill loads.
+fix: |
+  ---
+  name: summarise-tickets
+  description: Summarise support tickets. Use when ...
+  ---
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-006; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-006/positive
+  negative:
+  - samples/lint/FND-AGT-006/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-006 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: prompt
+  paths:
+  - '**/SKILL.md'
+  checks:
+  - frontmatter
+  - skill-name
+  - description-length
+  message: 'SKILL.md: $1'

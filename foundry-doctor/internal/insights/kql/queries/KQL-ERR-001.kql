@@ -1,0 +1,14 @@
+// id: KQL-ERR-001
+// title: Error and throttling rates by deployment and agent
+// audience: sre
+// tables: spans
+// attributes: deployment, agentName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend deployment = tostring({{col:properties}}["{{attr:deployment}}"]), agent = tostring({{col:properties}}["{{attr:agentName}}"])
+| summarize calls = count(), errors = countif({{col:success}} == false), throttled = countif({{col:resultCode}} == "429") by deployment, agent
+| extend errorRate = round(100.0 * errors / calls, 2), throttleRate = round(100.0 * throttled / calls, 2)
+| take {{param:maxRows}}

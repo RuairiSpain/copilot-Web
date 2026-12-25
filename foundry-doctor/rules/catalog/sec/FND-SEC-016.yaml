@@ -1,0 +1,90 @@
+id: FND-SEC-016
+version: 1
+group: SEC
+title: Key-based authentication in code
+description: Code authenticates to a Foundry, Azure OpenAI or Search endpoint with an API key (AzureKeyCredential, an api-key
+  header or an api_key argument) where Microsoft Entra ID is supported. Keys cannot be scoped per caller and must be rotated
+  by hand.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: AzureKeyCredential construction, an api-key header literal, or an api_key/apiKey argument read from configuration.
+  confidence: uncertain
+recommendation: Use a managed identity credential and RBAC role assignments.
+fix: credential = ManagedIdentityCredential(client_id=os.environ['AZURE_CLIENT_ID'])
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-SEC-016; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-SEC-016/positive
+  negative:
+  - samples/lint/FND-SEC-016/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: SEC-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: suggested
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (AzureKeyCredential)\s*\(
+  - '(?i)[\"''](api-key)[\"'']\s*:'
+  - (?i)\b(api_?key|apiKey)\s*[:=]\s*(os\.|process\.env|Environment\.|config|settings)
+  message: key-based authentication ($1)
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'
