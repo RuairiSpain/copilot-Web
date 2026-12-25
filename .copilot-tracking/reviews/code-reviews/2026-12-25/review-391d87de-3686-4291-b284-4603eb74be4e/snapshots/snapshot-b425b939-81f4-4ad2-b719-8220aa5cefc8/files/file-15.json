@@ -1,0 +1,889 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-15",
+  "lines": [
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using System;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using RaceIQ.Core;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "internal static class Program"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    private const float Dt = 1f / 60f;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    private static int checks;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "    private static void Main()"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "        TestJumpAndCoyote();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        TestJumpBuffer();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        TestJumpCutAndSlide();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        TestRaceLifecycle();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        TestOscillation();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        Console.WriteLine(\"Passed \" + checks + \" core checks.\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "    private static void TestJumpAndCoyote()"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "        var m = new Movement(new MovementSettings());"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "        m.Step(new MovementInput(), true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        for (int i = 0; i < 6; i++) m.Step(new MovementInput(), false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "        m.Step(new MovementInput { JumpPressed = true, JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "        Check(m.JumpedThisStep && m.VerticalSpeed > 0, \"jump within coyote window\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "        m.Reset();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "        m.Step(new MovementInput(), true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "        for (int i = 0; i < 9; i++) m.Step(new MovementInput(), false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "        m.Step(new MovementInput { JumpPressed = true, JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "        Check(!m.JumpedThisStep, \"expired coyote time\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "    private static void TestJumpBuffer()"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "        var m = new Movement(new MovementSettings());"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": "        m.Step(new MovementInput { JumpPressed = true, JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "        for (int i = 0; i < 5; i++) m.Step(new MovementInput { JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "        m.Step(new MovementInput { JumpHeld = true }, true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "        Check(m.JumpedThisStep, \"buffered jump on landing\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "        m.Step(new MovementInput { JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": "        Check(!m.JumpedThisStep, \"buffer consumed once\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "        m.Reset();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "        m.Step(new MovementInput { JumpPressed = true, JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": "        for (int i = 0; i < 10; i++) m.Step(new MovementInput { JumpHeld = true }, false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": "        m.Step(new MovementInput { JumpHeld = true }, true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "        Check(!m.JumpedThisStep, \"expired jump buffer\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "        m.Reset();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "        m.Step(new MovementInput { Direction = 1f }, true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "        Check(m.HorizontalSpeed > 0f && m.HorizontalSpeed < 7f, \"running accelerates\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "        for (int i = 0; i < 60; i++) m.Step(new MovementInput { Direction = 1f }, true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": "        Check(Math.Abs(m.HorizontalSpeed - 7f) < 0.001f, \"running speed is capped\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "    private static void TestJumpCutAndSlide()"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "        var m = new Movement(new MovementSettings());"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "        m.Step(new MovementInput { JumpPressed = true, JumpHeld = true }, true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "        float heldSpeed = m.VerticalSpeed;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": "        m.Step(new MovementInput(), false, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": "        Check(m.VerticalSpeed < heldSpeed * 0.6f, \"release cuts upward speed\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "        m.Reset();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "        m.Step(new MovementInput { SlideHeld = true }, true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": "        m.Step(new MovementInput(), true, false, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "        Check(m.Sliding, \"cannot stand beneath ceiling\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "        m.Hit(2f, 4f);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "        m.Step(new MovementInput(), false, false, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "        Check(m.Sliding, \"impact does not force standing beneath ceiling\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "        m.Step(new MovementInput(), true, true, Dt);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": "        Check(!m.Sliding, \"stand when clear\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "        m.Hit(3f, 4f);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "        Check(m.HorizontalSpeed == 3f && m.VerticalSpeed == 4f, \"impact applies bounded caller impulse\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "        m.AddHorizontalVelocity(1.5f);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "        Check(m.HorizontalSpeed == 4.5f, \"platform take-off transfers horizontal velocity\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 77,
+      "text": "        m.Reset();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 78,
+      "text": "        Check(m.HorizontalSpeed == 0f && m.VerticalSpeed == 0f, \"reset clears motion\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 79,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 80,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 81,
+      "text": "    private static void TestRaceLifecycle()"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 82,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 83,
+      "text": "        var r = new Race();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 84,
+      "text": "        r.Fall();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 85,
+      "text": "        Check(r.Phase == RacePhase.Ready, \"fall before start ignored\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 86,
+      "text": "        r.Step(false);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 87,
+      "text": "        Check(r.ElapsedTicks == 0 && r.Phase == RacePhase.Ready, \"ready does not tick\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 88,
+      "text": "        r.Step(true);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 89,
+      "text": "        Check(r.ElapsedTicks == 1 && r.Phase == RacePhase.Racing, \"intent starts race\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 90,
+      "text": "        Check(!r.Finish(), \"finish requires checkpoint\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 91,
+      "text": "        r.Fall();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 92,
+      "text": "        r.ReachCheckpoint();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 93,
+      "text": "        Check(!r.CheckpointReached && !r.Finish(), \"checkpoint and finish ignored during recovery\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 94,
+      "text": "        for (int i = 0; i < Race.RecoveryTicks - 1; i++) r.Step(false);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 95,
+      "text": "        Check(r.Phase == RacePhase.Recovering && !r.ShouldRespawn, \"recovery delay\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 96,
+      "text": "        r.Step(false);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 97,
+      "text": "        Check(r.ShouldRespawn && r.ElapsedTicks == 46, \"recovery counts toward time\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 98,
+      "text": "        r.ReachCheckpoint();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 99,
+      "text": "        r.Fall();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 100,
+      "text": "        for (int i = 0; i < Race.RecoveryTicks; i++) r.Step(false);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 101,
+      "text": "        Check(r.CheckpointReached && r.ShouldRespawn, \"checkpoint survives fall\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 102,
+      "text": "        Check(r.Finish(), \"finish after checkpoint\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 103,
+      "text": "        int finishTicks = r.ElapsedTicks;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 104,
+      "text": "        r.Step(true);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 105,
+      "text": "        Check(r.ElapsedTicks == finishTicks, \"finish freezes clock\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 106,
+      "text": "        r.Restart();"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 107,
+      "text": "        Check(r.Phase == RacePhase.Ready && !r.CheckpointReached && r.ElapsedTicks == 0, \"restart resets race\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 108,
+      "text": "        Check(Race.FormatTime(61) == \"00:01.016\", \"timer truncates milliseconds\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 109,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 110,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 111,
+      "text": "    private static void TestOscillation()"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 112,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 113,
+      "text": "        Check(Math.Abs(Oscillation.Sample(0f, 4f, 0f)) < 0.0001f, \"oscillation starts at phase\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 114,
+      "text": "        Check(Math.Abs(Oscillation.Sample(1f, 4f, 0f) - 1f) < 0.0001f, \"oscillation quarter cycle\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 115,
+      "text": "        bool rejected = false;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 116,
+      "text": "        try { Oscillation.Sample(0f, 0f, 0f); }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 117,
+      "text": "        catch (ArgumentOutOfRangeException) { rejected = true; }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 118,
+      "text": "        Check(rejected, \"invalid period rejected\");"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 119,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 120,
+      "text": ""
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 121,
+      "text": "    private static void Check(bool condition, string name)"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 122,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 123,
+      "text": "        if (!condition) throw new Exception(\"Failed: \" + name);"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 124,
+      "text": "        checks++;"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 125,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-15-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 126,
+      "text": "}"
+    }
+  ]
+}

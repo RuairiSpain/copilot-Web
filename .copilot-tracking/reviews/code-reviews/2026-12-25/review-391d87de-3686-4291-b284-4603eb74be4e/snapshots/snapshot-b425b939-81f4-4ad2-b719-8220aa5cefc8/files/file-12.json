@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-12",
+  "lines": [
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using UnityEngine.InputSystem.UI;"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": ""
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    [RequireComponent(typeof(InputSystemUIInputModule))]"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    public sealed class PocUiSetup : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        private void Awake()"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "            var inputModule = GetComponent<InputSystemUIInputModule>();"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "            if (inputModule.actionsAsset == null) inputModule.AssignDefaultActions();"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-12-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "}"
+    }
+  ]
+}

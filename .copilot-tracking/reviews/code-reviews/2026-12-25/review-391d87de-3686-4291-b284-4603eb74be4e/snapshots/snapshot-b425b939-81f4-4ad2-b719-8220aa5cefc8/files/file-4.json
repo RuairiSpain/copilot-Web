@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-4",
+  "lines": [
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "namespace RaceIQ.Core"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "    public enum RacePhase"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "        Ready,"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "        Racing,"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "        Recovering,"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "        Finished"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "    public sealed class Race"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        public const int TicksPerSecond = 60;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        public const int RecoveryTicks = 45;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        private int recoveryRemaining;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        public RacePhase Phase { get; private set; } = RacePhase.Ready;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        public int ElapsedTicks { get; private set; }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        public bool CheckpointReached { get; private set; }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        public bool ShouldRespawn { get; private set; }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "        public void Step(bool startIntent)"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "            ShouldRespawn = false;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "            if (Phase == RacePhase.Ready && startIntent) Phase = RacePhase.Racing;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "            if (Phase != RacePhase.Racing && Phase != RacePhase.Recovering) return;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "            ElapsedTicks++;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "            if (Phase == RacePhase.Recovering && --recoveryRemaining <= 0)"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "                Phase = RacePhase.Racing;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "                ShouldRespawn = true;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "        public void ReachCheckpoint()"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "            if (Phase == RacePhase.Racing) CheckpointReached = true;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "        public void Fall()"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": "            if (Phase != RacePhase.Racing) return;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "            Phase = RacePhase.Recovering;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "            recoveryRemaining = RecoveryTicks;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "        public bool Finish()"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "            if (Phase != RacePhase.Racing || !CheckpointReached) return false;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "            Phase = RacePhase.Finished;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "            return true;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "        public void Restart()"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "            Phase = RacePhase.Ready;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "            ElapsedTicks = 0;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "            CheckpointReached = false;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "            recoveryRemaining = 0;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "            ShouldRespawn = false;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": ""
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "        public static string FormatTime(int ticks)"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": "            long milliseconds = (long)ticks * 1000 / TicksPerSecond;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "            long minutes = milliseconds / 60000;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "            long seconds = milliseconds / 1000 % 60;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "            long fraction = milliseconds % 1000;"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "            return string.Format(\"{0:00}:{1:00}.{2:000}\", minutes, seconds, fraction);"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-4-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "}"
+    }
+  ]
+}

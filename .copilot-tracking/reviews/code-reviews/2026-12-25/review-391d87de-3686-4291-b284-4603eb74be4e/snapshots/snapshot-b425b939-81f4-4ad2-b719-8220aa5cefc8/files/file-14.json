@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-14",
+  "lines": [
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "<Project Sdk=\"Microsoft.NET.Sdk\">"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "  <PropertyGroup>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "    <OutputType>Exe</OutputType>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "    <TargetFramework>net11.0</TargetFramework>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "    <ImplicitUsings>disable</ImplicitUsings>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    <Nullable>disable</Nullable>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "  </PropertyGroup>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "  <ItemGroup>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "    <Compile Include=\"../../UnitySource/Assets/RaceIQ/Runtime/Core/*.cs\" Link=\"Core/%(Filename)%(Extension)\" />"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "  </ItemGroup>"
+    },
+    {
+      "hunkId": "file-14-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "</Project>"
+    }
+  ]
+}

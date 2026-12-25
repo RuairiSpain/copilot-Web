@@ -1,0 +1,882 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-2",
+  "lines": [
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using System;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "namespace RaceIQ.Core"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "    public struct MovementInput"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "        public float Direction;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "        public bool JumpPressed;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        public bool JumpHeld;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        public bool SlideHeld;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "    [Serializable]"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "    public sealed class MovementSettings"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        public float RunSpeed = 7f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        public float Acceleration = 35f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        public float AirAcceleration = 20f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        public float Gravity = 25f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        public float JumpSpeed = 10f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "        public float JumpReleaseFactor = 0.5f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "        public float CoyoteTime = 0.12f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        public float JumpBufferTime = 0.15f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "    public sealed class Movement"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "        private readonly MovementSettings settings;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "        private float coyoteRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "        private float jumpBufferRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "        private bool jumpCut;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "        public float HorizontalSpeed { get; private set; }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "        public float VerticalSpeed { get; private set; }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "        public bool Sliding { get; private set; }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "        public bool JumpedThisStep { get; private set; }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "        public Movement(MovementSettings settings)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "            this.settings = settings ?? throw new ArgumentNullException(nameof(settings));"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": "        public void Step(MovementInput input, bool grounded, bool canStand, float delta)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "            if (delta <= 0f || float.IsNaN(delta) || float.IsInfinity(delta))"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": "                throw new ArgumentOutOfRangeException(nameof(delta));"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "            JumpedThisStep = false;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "            if (grounded)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "                coyoteRemaining = settings.CoyoteTime;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "                if (VerticalSpeed < 0f) VerticalSpeed = -2f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": "            else"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": "                coyoteRemaining -= delta;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "            if (input.JumpPressed) jumpBufferRemaining = settings.JumpBufferTime;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "            Sliding = input.SlideHeld || (Sliding && !canStand);"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": "            float direction = Math.Max(-1f, Math.Min(1f, input.Direction));"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "            float acceleration = grounded ? settings.Acceleration : settings.AirAcceleration;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "            HorizontalSpeed = MoveTowards(HorizontalSpeed, direction * settings.RunSpeed, acceleration * delta);"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "            if (jumpBufferRemaining >= 0f && coyoteRemaining >= 0f)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "                VerticalSpeed = settings.JumpSpeed;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "                jumpBufferRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "                coyoteRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": "                jumpCut = false;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "                JumpedThisStep = true;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "            else"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 77,
+      "text": "                jumpBufferRemaining -= delta;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 78,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 79,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 80,
+      "text": "            if (VerticalSpeed > 0f && !input.JumpHeld && !jumpCut)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 81,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 82,
+      "text": "                VerticalSpeed *= settings.JumpReleaseFactor;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 83,
+      "text": "                jumpCut = true;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 84,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 85,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 86,
+      "text": "            VerticalSpeed -= settings.Gravity * delta;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 87,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 88,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 89,
+      "text": "        public void Hit(float horizontal, float vertical)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 90,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 91,
+      "text": "            HorizontalSpeed = horizontal;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 92,
+      "text": "            VerticalSpeed = Math.Max(0f, vertical);"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 93,
+      "text": "            coyoteRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 94,
+      "text": "            jumpBufferRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 95,
+      "text": "            jumpCut = true;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 96,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 97,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 98,
+      "text": "        public void AddHorizontalVelocity(float velocity)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 99,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 100,
+      "text": "            HorizontalSpeed += velocity;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 101,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 102,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 103,
+      "text": "        public void StopUpwardMovement()"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 104,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 105,
+      "text": "            if (VerticalSpeed > 0f) VerticalSpeed = 0f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 106,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 107,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 108,
+      "text": "        public void Reset()"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 109,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 110,
+      "text": "            HorizontalSpeed = 0f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 111,
+      "text": "            VerticalSpeed = 0f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 112,
+      "text": "            Sliding = false;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 113,
+      "text": "            JumpedThisStep = false;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 114,
+      "text": "            coyoteRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 115,
+      "text": "            jumpBufferRemaining = -1f;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 116,
+      "text": "            jumpCut = false;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 117,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 118,
+      "text": ""
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 119,
+      "text": "        private static float MoveTowards(float current, float target, float maxDelta)"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 120,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 121,
+      "text": "            if (Math.Abs(target - current) <= maxDelta) return target;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 122,
+      "text": "            return current + Math.Sign(target - current) * maxDelta;"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 123,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 124,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-2-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 125,
+      "text": "}"
+    }
+  ]
+}

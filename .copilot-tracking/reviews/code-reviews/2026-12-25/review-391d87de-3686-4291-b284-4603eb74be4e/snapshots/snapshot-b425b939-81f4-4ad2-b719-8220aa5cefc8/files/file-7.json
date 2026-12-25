@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-7",
+  "lines": [
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using RaceIQ.Core;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": ""
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    public sealed class PocHammer : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "        [SerializeField] private float angle = 55f;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        [SerializeField] private float period = 3f;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        [SerializeField] private float phase;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "        [SerializeField] private Collider impactArea;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        [SerializeField] private float horizontalImpact = 6f;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        [SerializeField] private float verticalImpact = 5f;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        private int cooldown;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": ""
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        public void Configure(Collider area) { impactArea = area; }"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": ""
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        public void SetRaceTime(float time, bool reset)"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "            transform.localRotation = Quaternion.Euler(0f, 0f, angle * Oscillation.Sample(time, period, phase));"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "            if (reset) cooldown = 0;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "            else if (cooldown > 0) cooldown--;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": ""
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "        public void CheckImpact(PocPlayer player)"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "            if (cooldown > 0 || impactArea == null || !impactArea.bounds.Intersects(player.Body.bounds)) return;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "            float direction = player.transform.position.x < impactArea.bounds.center.x ? -1f : 1f;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "            player.Hit(direction * horizontalImpact, verticalImpact);"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "            cooldown = 30;"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-7-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "}"
+    }
+  ]
+}

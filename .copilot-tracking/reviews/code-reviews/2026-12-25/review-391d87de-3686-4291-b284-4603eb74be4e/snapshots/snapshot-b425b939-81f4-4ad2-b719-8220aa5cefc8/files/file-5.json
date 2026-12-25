@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-5",
+  "lines": [
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": ""
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "    public sealed class PocCamera : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "        [SerializeField] private Transform target;"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "        private Vector3 velocity;"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": ""
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        public void Configure(Transform player) { target = player; }"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": ""
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        private void LateUpdate()"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "            if (target == null) return;"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "            Vector3 desired = new Vector3(target.position.x + 2f, target.position.y + 5.5f, -20f);"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "            transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, 0.22f);"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "            transform.rotation = Quaternion.Euler(12f, 0f, 0f);"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-5-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "}"
+    }
+  ]
+}

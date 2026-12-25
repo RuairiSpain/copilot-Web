@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-9",
+  "lines": [
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using RaceIQ.Core;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": ""
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    public sealed class PocMovingPlatform : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "        [SerializeField] private float travel = 2.1f;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        [SerializeField] private float period = 5f;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        [SerializeField] private float phase = -1.5707963f;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "        private Vector3 origin;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": ""
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        public Vector3 Delta { get; private set; }"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": ""
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        private void Awake() { origin = transform.position; }"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": ""
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        public void SetRaceTime(float time, bool reset)"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "            Vector3 next = origin + Vector3.right * (travel * Oscillation.Sample(time, period, phase));"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "            Delta = reset ? Vector3.zero : next - transform.position;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "            transform.position = next;"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-9-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "}"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "reviewId": "review-391d87de-3686-4291-b284-4603eb74be4e",
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "execution": "completed",
+  "coverage": {
+    "fileIds": [
+      "file-1",
+      "file-2",
+      "file-3",
+      "file-4",
+      "file-5",
+      "file-6",
+      "file-7",
+      "file-8",
+      "file-9",
+      "file-10",
+      "file-11",
+      "file-12",
+      "file-13",
+      "file-14",
+      "file-15"
+    ],
+    "hunkIds": [
+      "file-1-h1",
+      "file-2-h1",
+      "file-3-h1",
+      "file-4-h1",
+      "file-5-h1",
+      "file-6-h1",
+      "file-7-h1",
+      "file-8-h1",
+      "file-9-h1",
+      "file-10-h1",
+      "file-11-h1",
+      "file-12-h1",
+      "file-13-h1",
+      "file-14-h1",
+      "file-15-h1"
+    ],
+    "notApplicable": null
+  },
+  "limitations": [],
+  "workItemId": "functional-1",
+  "summary": "Reviewed POC input, movement, obstacles, race flow, geometry and core checks.",
+  "findings": [
+    {
+      "id": "checkpoint-jump-bypass",
+      "severity": "High",
+      "vector": "functional",
+      "claim": "Checkpoint and finish activation require the player bounds center to be inside short trigger volumes.",
+      "consequence": "A normal full-height jump across the checkpoint can overlap the volume without its center entering it, so the checkpoint is missed and the finish rejects the run until the player backtracks. Jumping over the finish can similarly fail to finish.",
+      "anchors": [
+        {
+          "fileId": "file-6",
+          "hunkId": "file-6-h1",
+          "side": "new",
+          "startLine": 66,
+          "endLine": 68
+        },
+        {
+          "fileId": "file-1",
+          "hunkId": "file-1-h1",
+          "side": "new",
+          "startLine": 59,
+          "endLine": 60
+        }
+      ],
+      "criterion": "POC setup guide: checkpoint and finish must register for the race to complete.",
+      "remediation": "Detect valid crossings or overlaps over the full reachable jump height, with Unity tests for grounded and airborne checkpoint and finish crossings."
+    }
+  ],
+  "observations": [
+    "The 29 standalone core checks passed.",
+    "Calculated a full-speed jump starting at x=15.8 crosses the checkpoint while player center y remains above 2.5; Unity playtesting was unavailable."
+  ]
+}

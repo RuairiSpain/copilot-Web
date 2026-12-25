@@ -1,0 +1,539 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-13",
+  "lines": [
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "# Unity POC source"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "This is **source code, not a Unity project or a playable build**. Unity was not"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "available in the development environment. The Unity scripts, generated scene,"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "touch controls, collision behaviour and Web build have **not** been compiled or"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "tested in Unity. Only the engine-independent core has been checked with .NET."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "The POC is separate from the planned twelve-obstacle vertical slice. It contains"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "source for a primitive character, run/variable jump/slide, a gap, swinging"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "hammer, moving platform, one checkpoint, finish, timer and recovery."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "## Set up on your laptop"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "1. Install a licensed Unity 6.3 LTS editor with **Web Build Support** using Unity"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "   Hub or the Unity CLI. Keep your credentials in Unity's own sign-in flow."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "2. Create a new **Universal 3D/URP** project outside this source folder. The"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "   exact editor patch and package versions have not yet been verified; record"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "   them after the project is successfully created."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "3. In Package Manager, install or enable **Input System** and **Unity UI**."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "   In Player settings, select the Input System as an active input handler and"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "   restart the editor if prompted."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "4. Copy `UnitySource/Assets/RaceIQ` into the new project's `Assets/` directory."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "   Let Unity import and compile it. Resolve any editor/package incompatibility"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "   before proceeding; this source has not yet been tested against Unity."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "5. Select **Race IQ > Create POC Scene**. The command creates"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "   `Assets/RaceIQ/Generated/RaceIQ-POC.unity` and primitive materials. It asks"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "   before replacing an existing generated scene and before discarding unsaved"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "   scene changes. It reuses existing generated materials without replacing them."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "6. Enter Play mode. Add the generated scene to a Web build profile, build and"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "   serve it using Unity's build-and-run option or a suitable local web server."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "   Play it in a real browser; merely creating a build is not verification."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "Unity generates the project settings, package lock, scene and `.meta` files."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "Do not treat this source folder as an already-generated project. Preserve those"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "files in source control when the real project is established."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": "## Controls"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "| Action | Keyboard | On-screen |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "| --- | --- | --- |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "| Move | A/D or left/right arrows | LEFT / RIGHT |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": "| Jump; release early for a shorter jump | Space | JUMP |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": "| Slide | Shift or S | SLIDE |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "| Return to latest checkpoint | Backspace | RECOVER |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "| Restart | R | RESTART |"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": "The race starts on movement or jump. The finish requires the checkpoint."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "Falling below the course or using recovery returns to start or the checkpoint"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "after a delay; the race timer continues. Obstacles and timer reset on restart."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "## Local core checks"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "The standalone test runner requires the .NET 11 SDK and no third-party test"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": "packages. From the repository root:"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": "```sh"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "dotnet run --project Race-IQ/tests/CoreChecks/CoreChecks.csproj"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "```"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "These checks cover the pure movement, race lifecycle and obstacle oscillation"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "logic. They do **not** verify Unity API compatibility, physics contacts,"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": "generated scene geometry, input devices, rendering, browser performance or"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": "physical mobile devices."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "## Known gaps"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": ""
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "- The project, package versions, Unity compilation, scene, Web build and"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "  real-device touch support need validation on the laptop."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "- Platform carry, hammer contact, jump feel and course reachability need"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "  PlayMode and browser testing. The hammer currently uses a conservative"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "  bounds-based hit check; tune it after observing actual contacts."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": "- Touch layout and visual presentation are provisional; safe-area adjustment,"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "  reduced-motion options, gamepad, audio, ghosts, persistence and offline"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "  caching are not implemented."
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "- This POC does not yet implement the full documented hitch/pause policy or"
+    },
+    {
+      "hunkId": "file-13-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "  provide a fairness guarantee for competitive timings."
+    }
+  ]
+}

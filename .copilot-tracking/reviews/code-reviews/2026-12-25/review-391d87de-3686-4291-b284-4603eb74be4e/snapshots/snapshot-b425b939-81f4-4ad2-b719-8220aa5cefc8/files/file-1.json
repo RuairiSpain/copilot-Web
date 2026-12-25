@@ -1,0 +1,1540 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-1",
+  "lines": [
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using System;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using RaceIQ.Poc;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "using UnityEditor;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "using UnityEditor.SceneManagement;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "using UnityEngine.EventSystems;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "using UnityEngine.InputSystem.UI;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "using UnityEngine.SceneManagement;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "using UnityEngine.UI;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "namespace RaceIQ.Editor"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "    public static class PocSceneBuilder"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        private const string Output = \"Assets/RaceIQ/Generated\";"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        private const string ScenePath = Output + \"/RaceIQ-POC.unity\";"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        [MenuItem(\"Race IQ/Create POC Scene\")]"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        public static void CreateScene()"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null &&"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "                !EditorUtility.DisplayDialog(\"Race IQ\", \"Replace the existing generated POC scene?\", \"Replace\", \"Cancel\"))"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "                return;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "            EnsureFolder(\"Assets\", \"RaceIQ\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "            EnsureFolder(\"Assets/RaceIQ\", \"Generated\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "            Material floor = Material(\"Floor\", new Color(0.17f, 0.72f, 0.91f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "            Material trim = Material(\"Trim\", new Color(1f, 0.68f, 0.12f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "            Material hazard = Material(\"Hazard\", new Color(0.98f, 0.22f, 0.28f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "            Material skin = Material(\"Skin\", new Color(1f, 0.76f, 0.49f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "            Material clothes = Material(\"Clothes\", new Color(0.48f, 0.27f, 0.88f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "            Material water = Material(\"Water\", new Color(0.13f, 0.48f, 0.78f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "            Material marker = Material(\"Marker\", new Color(0.35f, 0.9f, 0.35f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "            Box(\"Start platform\", new Vector3(3f, -0.5f, 0f), new Vector3(10f, 1f, 3f), floor);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "            Box(\"Hammer platform\", new Vector3(15.1f, -0.5f, 0f), new Vector3(9.8f, 1f, 3f), floor);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "            Box(\"Finish platform\", new Vector3(31.3f, -0.5f, 0f), new Vector3(10f, 1f, 3f), floor);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "            GameObject waterPlane = Box(\"Water (visual only)\", new Vector3(17f, -4.5f, 0f), new Vector3(50f, 0.3f, 12f), water);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": "            UnityEngine.Object.DestroyImmediate(waterPlane.GetComponent<Collider>());"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "            GameObject platformObject = Box(\"Moving platform\", new Vector3(22.8f, -0.3f, 0f), new Vector3(2.4f, 1f, 3f), trim);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "            var platform = platformObject.AddComponent<PocMovingPlatform>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": "            GameObject hammerRoot = new GameObject(\"Swinging hammer\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "            hammerRoot.transform.position = new Vector3(13f, 4f, 0f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "            Part(PrimitiveType.Cube, \"Hammer arm\", hammerRoot.transform, new Vector3(0f, -1.5f, 0f), new Vector3(0.25f, 3f, 0.25f), trim, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "            GameObject head = Part(PrimitiveType.Sphere, \"Hammer head\", hammerRoot.transform, new Vector3(0f, -3f, 0f), new Vector3(1.5f, 1.5f, 1.5f), hazard, true);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "            head.GetComponent<Collider>().isTrigger = true;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "            var hammer = hammerRoot.AddComponent<PocHammer>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "            hammer.Configure(head.GetComponent<Collider>());"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "            var start = new GameObject(\"Start point\").transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": "            start.position = new Vector3(0f, 0.05f, 0f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "            var checkpointSpawn = new GameObject(\"Checkpoint spawn\").transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "            checkpointSpawn.position = new Vector3(18.4f, 0.05f, 0f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "            Collider checkpoint = Trigger(\"Checkpoint\", new Vector3(18.4f, 1f, 0f), new Vector3(1.5f, 3f, 3f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "            Collider finish = Trigger(\"Finish\", new Vector3(34f, 1f, 0f), new Vector3(1f, 3f, 3f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "            Box(\"Checkpoint flag\", new Vector3(18.4f, 1.8f, 1.3f), new Vector3(0.15f, 3.6f, 0.15f), marker);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": "            Box(\"Finish flag\", new Vector3(34f, 1.8f, 1.3f), new Vector3(0.15f, 3.6f, 0.15f), trim);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "            GameObject playerObject = new GameObject(\"Runner\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "            playerObject.transform.position = start.position;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": "            var controller = playerObject.AddComponent<CharacterController>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "            controller.height = 2f;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "            controller.radius = 0.4f;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "            controller.center = Vector3.up;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "            controller.stepOffset = 0.25f;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "            var player = playerObject.AddComponent<PocPlayer>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": "            Transform visual = new GameObject(\"Visual\").transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "            visual.SetParent(playerObject.transform, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "            Part(PrimitiveType.Sphere, \"Head\", visual, new Vector3(0f, 1.55f, 0f), Vector3.one * 0.75f, skin, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "            Part(PrimitiveType.Capsule, \"Body\", visual, new Vector3(0f, 0.9f, 0f), new Vector3(0.7f, 0.45f, 0.5f), clothes, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "            Transform legA = Part(PrimitiveType.Capsule, \"Left leg\", visual, new Vector3(-0.2f, 0.27f, 0f), new Vector3(0.22f, 0.27f, 0.22f), trim, false).transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 77,
+      "text": "            Transform legB = Part(PrimitiveType.Capsule, \"Right leg\", visual, new Vector3(0.2f, 0.27f, 0f), new Vector3(0.22f, 0.27f, 0.22f), trim, false).transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 78,
+      "text": "            Transform armA = Part(PrimitiveType.Capsule, \"Left arm\", visual, new Vector3(-0.45f, 0.95f, 0f), new Vector3(0.18f, 0.28f, 0.18f), skin, false).transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 79,
+      "text": "            Transform armB = Part(PrimitiveType.Capsule, \"Right arm\", visual, new Vector3(0.45f, 0.95f, 0f), new Vector3(0.18f, 0.28f, 0.18f), skin, false).transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 80,
+      "text": "            player.ConfigureVisual(visual, legA, legB, armA, armB);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 81,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 82,
+      "text": "            GameObject lightObject = new GameObject(\"Sun\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 83,
+      "text": "            Light light = lightObject.AddComponent<Light>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 84,
+      "text": "            light.type = LightType.Directional;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 85,
+      "text": "            lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 86,
+      "text": "            RenderSettings.ambientLight = Color.white * 0.7f;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 87,
+      "text": "            RenderSettings.skybox = null;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 88,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 89,
+      "text": "            GameObject cameraObject = new GameObject(\"Main Camera\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 90,
+      "text": "            cameraObject.tag = \"MainCamera\";"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 91,
+      "text": "            var camera = cameraObject.AddComponent<Camera>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 92,
+      "text": "            camera.clearFlags = CameraClearFlags.SolidColor;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 93,
+      "text": "            camera.backgroundColor = new Color(0.42f, 0.75f, 0.95f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 94,
+      "text": "            camera.fieldOfView = 50f;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 95,
+      "text": "            cameraObject.transform.position = new Vector3(2f, 5.5f, -20f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 96,
+      "text": "            cameraObject.AddComponent<PocCamera>().Configure(playerObject.transform);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 97,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 98,
+      "text": "            GameObject gameObject = new GameObject(\"Race\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 99,
+      "text": "            var input = gameObject.AddComponent<PocInput>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 100,
+      "text": "            var game = gameObject.AddComponent<PocGame>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 101,
+      "text": "            Text timer;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 102,
+      "text": "            Text status;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 103,
+      "text": "            CreateUi(input, out timer, out status);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 104,
+      "text": "            game.Configure(player, input, platform, hammer, start, checkpointSpawn, checkpoint, finish, timer, status);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 105,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 106,
+      "text": "            if (!EditorSceneManager.SaveScene(scene, ScenePath))"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 107,
+      "text": "                throw new InvalidOperationException(\"Could not save Race IQ scene at \" + ScenePath);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 108,
+      "text": "            AssetDatabase.SaveAssets();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 109,
+      "text": "            Debug.Log(\"Created \" + ScenePath + \". Add it to the Web build profile.\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 110,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 111,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 112,
+      "text": "        private static void CreateUi(PocInput input, out Text timer, out Text status)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 113,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 114,
+      "text": "            GameObject canvasObject = new GameObject(\"HUD\", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 115,
+      "text": "            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 116,
+      "text": "            var scaler = canvasObject.GetComponent<CanvasScaler>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 117,
+      "text": "            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 118,
+      "text": "            scaler.referenceResolution = new Vector2(1280f, 720f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 119,
+      "text": "            scaler.matchWidthOrHeight = 0.5f;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 120,
+      "text": "            Transform canvas = canvasObject.transform;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 121,
+      "text": "            timer = Label(\"Timer\", canvas, \"00:00.000\", new Vector2(0.5f, 1f), new Vector2(0f, -45f), new Vector2(320f, 60f), 38);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 122,
+      "text": "            status = Label(\"Status\", canvas, \"Move or jump to start\", new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(650f, 52f), 25);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 123,
+      "text": "            TouchButton(canvas, input, \"LEFT\", TouchAction.Left, new Vector2(0f, 0f), new Vector2(95f, 85f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 124,
+      "text": "            TouchButton(canvas, input, \"RIGHT\", TouchAction.Right, new Vector2(0f, 0f), new Vector2(245f, 85f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 125,
+      "text": "            TouchButton(canvas, input, \"JUMP\", TouchAction.Jump, new Vector2(1f, 0f), new Vector2(-95f, 85f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 126,
+      "text": "            TouchButton(canvas, input, \"SLIDE\", TouchAction.Slide, new Vector2(1f, 0f), new Vector2(-245f, 85f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 127,
+      "text": "            TouchButton(canvas, input, \"RESTART\", TouchAction.Restart, new Vector2(1f, 1f), new Vector2(-90f, -50f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 128,
+      "text": "            TouchButton(canvas, input, \"RECOVER\", TouchAction.Recover, new Vector2(1f, 1f), new Vector2(-235f, -50f));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 129,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 130,
+      "text": "            GameObject events = new GameObject(\"EventSystem\", typeof(EventSystem), typeof(InputSystemUIInputModule), typeof(PocUiSetup));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 131,
+      "text": "            events.GetComponent<InputSystemUIInputModule>().deselectOnBackgroundClick = false;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 132,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 133,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 134,
+      "text": "        private static void TouchButton(Transform parent, PocInput input, string text, TouchAction action, Vector2 anchor, Vector2 position)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 135,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 136,
+      "text": "            GameObject button = new GameObject(text, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(PocTouchButton));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 137,
+      "text": "            button.transform.SetParent(parent, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 138,
+      "text": "            var rect = button.GetComponent<RectTransform>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 139,
+      "text": "            rect.anchorMin = anchor;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 140,
+      "text": "            rect.anchorMax = anchor;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 141,
+      "text": "            rect.pivot = new Vector2(0.5f, 0.5f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 142,
+      "text": "            rect.anchoredPosition = position;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 143,
+      "text": "            rect.sizeDelta = new Vector2(130f, 90f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 144,
+      "text": "            button.GetComponent<Image>().color = new Color(0.08f, 0.12f, 0.25f, 0.8f);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 145,
+      "text": "            button.GetComponent<PocTouchButton>().Configure(input, action);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 146,
+      "text": "            Label(\"Label\", button.transform, text, new Vector2(0.5f, 0.5f), Vector2.zero, rect.sizeDelta, 22);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 147,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 148,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 149,
+      "text": "        private static Text Label(string name, Transform parent, string value, Vector2 anchor, Vector2 position, Vector2 size, int fontSize)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 150,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 151,
+      "text": "            GameObject label = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 152,
+      "text": "            label.transform.SetParent(parent, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 153,
+      "text": "            var rect = label.GetComponent<RectTransform>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 154,
+      "text": "            rect.anchorMin = anchor;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 155,
+      "text": "            rect.anchorMax = anchor;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 156,
+      "text": "            rect.anchoredPosition = position;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 157,
+      "text": "            rect.sizeDelta = size;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 158,
+      "text": "            var text = label.GetComponent<Text>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 159,
+      "text": "            text.font = Resources.GetBuiltinResource<Font>(\"LegacyRuntime.ttf\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 160,
+      "text": "            if (text.font == null) throw new InvalidOperationException(\"Unity's built-in UI font is unavailable.\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 161,
+      "text": "            text.text = value;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 162,
+      "text": "            text.fontSize = fontSize;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 163,
+      "text": "            text.alignment = TextAnchor.MiddleCenter;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 164,
+      "text": "            text.color = Color.white;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 165,
+      "text": "            text.raycastTarget = false;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 166,
+      "text": "            return text;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 167,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 168,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 169,
+      "text": "        private static Collider Trigger(string name, Vector3 position, Vector3 size)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 170,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 171,
+      "text": "            var obj = new GameObject(name);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 172,
+      "text": "            obj.transform.position = position;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 173,
+      "text": "            var box = obj.AddComponent<BoxCollider>();"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 174,
+      "text": "            box.isTrigger = true;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 175,
+      "text": "            box.size = size;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 176,
+      "text": "            return box;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 177,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 178,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 179,
+      "text": "        private static GameObject Box(string name, Vector3 position, Vector3 size, Material material)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 180,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 181,
+      "text": "            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 182,
+      "text": "            obj.name = name;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 183,
+      "text": "            obj.transform.position = position;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 184,
+      "text": "            obj.transform.localScale = size;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 185,
+      "text": "            obj.GetComponent<Renderer>().sharedMaterial = material;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 186,
+      "text": "            return obj;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 187,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 188,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 189,
+      "text": "        private static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale, Material material, bool keepCollider)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 190,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 191,
+      "text": "            GameObject obj = GameObject.CreatePrimitive(type);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 192,
+      "text": "            obj.name = name;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 193,
+      "text": "            obj.transform.SetParent(parent, false);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 194,
+      "text": "            obj.transform.localPosition = position;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 195,
+      "text": "            obj.transform.localScale = scale;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 196,
+      "text": "            obj.GetComponent<Renderer>().sharedMaterial = material;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 197,
+      "text": "            if (!keepCollider) UnityEngine.Object.DestroyImmediate(obj.GetComponent<Collider>());"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 198,
+      "text": "            return obj;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 199,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 200,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 201,
+      "text": "        private static Material Material(string name, Color color)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 202,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 203,
+      "text": "            string path = Output + \"/\" + name + \".mat\";"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 204,
+      "text": "            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 205,
+      "text": "            if (existing != null) return existing;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 206,
+      "text": "            Shader shader = Shader.Find(\"Universal Render Pipeline/Lit\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 207,
+      "text": "            if (shader == null) throw new InvalidOperationException(\"URP Lit shader not found. Create the project from a Unity URP template.\");"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 208,
+      "text": "            var material = new Material(shader);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 209,
+      "text": "            material.color = color;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 210,
+      "text": "            AssetDatabase.CreateAsset(material, path);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 211,
+      "text": "            return material;"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 212,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 213,
+      "text": ""
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 214,
+      "text": "        private static void EnsureFolder(string parent, string child)"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 215,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 216,
+      "text": "            if (!AssetDatabase.IsValidFolder(parent + \"/\" + child)) AssetDatabase.CreateFolder(parent, child);"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 217,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 218,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-1-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 219,
+      "text": "}"
+    }
+  ]
+}

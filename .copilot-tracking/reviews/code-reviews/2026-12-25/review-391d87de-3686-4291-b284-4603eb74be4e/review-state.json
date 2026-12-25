@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "reviewId": "review-391d87de-3686-4291-b284-4603eb74be4e",
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "revision": 6,
+  "status": "completed",
+  "snapshotPath": "snapshots/snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8/snapshot.json",
+  "areas": [
+    {
+      "id": "changes",
+      "title": "Captured changes",
+      "fileIds": [
+        "file-1",
+        "file-2",
+        "file-3",
+        "file-4",
+        "file-5",
+        "file-6",
+        "file-7",
+        "file-8",
+        "file-9",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15"
+      ],
+      "summary": "",
+      "before": "",
+      "after": "",
+      "impact": []
+    }
+  ],
+  "workItems": [
+    {
+      "id": "functional-1",
+      "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+      "perspective": "functional",
+      "areaIds": [
+        "changes"
+      ],
+      "fileIds": [
+        "file-1",
+        "file-2",
+        "file-3",
+        "file-4",
+        "file-5",
+        "file-6",
+        "file-7",
+        "file-8",
+        "file-9",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15"
+      ],
+      "hunkIds": [
+        "file-1-h1",
+        "file-2-h1",
+        "file-3-h1",
+        "file-4-h1",
+        "file-5-h1",
+        "file-6-h1",
+        "file-7-h1",
+        "file-8-h1",
+        "file-9-h1",
+        "file-10-h1",
+        "file-11-h1",
+        "file-12-h1",
+        "file-13-h1",
+        "file-14-h1",
+        "file-15-h1"
+      ],
+      "required": true,
+      "status": "completed",
+      "outputPath": "results/snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8/functional-1.json",
+      "coverage": {
+        "fileIds": [
+          "file-1",
+          "file-2",
+          "file-3",
+          "file-4",
+          "file-5",
+          "file-6",
+          "file-7",
+          "file-8",
+          "file-9",
+          "file-10",
+          "file-11",
+          "file-12",
+          "file-13",
+          "file-14",
+          "file-15"
+        ],
+        "hunkIds": [
+          "file-1-h1",
+          "file-2-h1",
+          "file-3-h1",
+          "file-4-h1",
+          "file-5-h1",
+          "file-6-h1",
+          "file-7-h1",
+          "file-8-h1",
+          "file-9-h1",
+          "file-10-h1",
+          "file-11-h1",
+          "file-12-h1",
+          "file-13-h1",
+          "file-14-h1",
+          "file-15-h1"
+        ],
+        "notApplicable": null
+      },
+      "resultKey": "7fa1176b2bb301d73f5a3e26f3a5bed3cdbbb0791b1c5cb417493138dec08e7c",
+      "summary": "Reviewed POC input, movement, obstacles, race flow, geometry and core checks.",
+      "observations": [
+        "The 29 standalone core checks passed.",
+        "Calculated a full-speed jump starting at x=15.8 crosses the checkpoint while player center y remains above 2.5; Unity playtesting was unavailable."
+      ]
+    },
+    {
+      "id": "standards-2",
+      "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+      "perspective": "standards",
+      "areaIds": [
+        "changes"
+      ],
+      "fileIds": [
+        "file-1",
+        "file-2",
+        "file-3",
+        "file-4",
+        "file-5",
+        "file-6",
+        "file-7",
+        "file-8",
+        "file-9",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15"
+      ],
+      "hunkIds": [
+        "file-1-h1",
+        "file-2-h1",
+        "file-3-h1",
+        "file-4-h1",
+        "file-5-h1",
+        "file-6-h1",
+        "file-7-h1",
+        "file-8-h1",
+        "file-9-h1",
+        "file-10-h1",
+        "file-11-h1",
+        "file-12-h1",
+        "file-13-h1",
+        "file-14-h1",
+        "file-15-h1"
+      ],
+      "required": true,
+      "status": "completed",
+      "outputPath": "results/snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8/standards-2.json",
+      "coverage": {
+        "fileIds": [
+          "file-1",
+          "file-2",
+          "file-3",
+          "file-4",
+          "file-5",
+          "file-6",
+          "file-7",
+          "file-8",
+          "file-9",
+          "file-10",
+          "file-11",
+          "file-12",
+          "file-13",
+          "file-14",
+          "file-15"
+        ],
+        "hunkIds": [
+          "file-1-h1",
+          "file-2-h1",
+          "file-3-h1",
+          "file-4-h1",
+          "file-5-h1",
+          "file-6-h1",
+          "file-7-h1",
+          "file-8-h1",
+          "file-9-h1",
+          "file-10-h1",
+          "file-11-h1",
+          "file-12-h1",
+          "file-13-h1",
+          "file-14-h1",
+          "file-15-h1"
+        ],
+        "notApplicable": null
+      },
+      "resultKey": "241c5ff87022f19d310e87b3042ae79d3a25109cb312652c675f33de952e21dd",
+      "summary": "Reviewed the selected POC against Race-IQ/AGENTS.md and the POC setup guide.",
+      "observations": [
+        "Race IQ game source and tests remain under Race-IQ/.",
+        "Unity source is explicitly described as unverified."
+      ]
+    },
+    {
+      "id": "readiness-3",
+      "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+      "perspective": "readiness",
+      "areaIds": [
+        "changes"
+      ],
+      "fileIds": [
+        "file-1",
+        "file-2",
+        "file-3",
+        "file-4",
+        "file-5",
+        "file-6",
+        "file-7",
+        "file-8",
+        "file-9",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15"
+      ],
+      "hunkIds": [
+        "file-1-h1",
+        "file-2-h1",
+        "file-3-h1",
+        "file-4-h1",
+        "file-5-h1",
+        "file-6-h1",
+        "file-7-h1",
+        "file-8-h1",
+        "file-9-h1",
+        "file-10-h1",
+        "file-11-h1",
+        "file-12-h1",
+        "file-13-h1",
+        "file-14-h1",
+        "file-15-h1"
+      ],
+      "required": true,
+      "status": "completed",
+      "outputPath": "results/snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8/readiness-3.json",
+      "coverage": {
+        "fileIds": [
+          "file-1",
+          "file-2",
+          "file-3",
+          "file-4",
+          "file-5",
+          "file-6",
+          "file-7",
+          "file-8",
+          "file-9",
+          "file-10",
+          "file-11",
+          "file-12",
+          "file-13",
+          "file-14",
+          "file-15"
+        ],
+        "hunkIds": [
+          "file-1-h1",
+          "file-2-h1",
+          "file-3-h1",
+          "file-4-h1",
+          "file-5-h1",
+          "file-6-h1",
+          "file-7-h1",
+          "file-8-h1",
+          "file-9-h1",
+          "file-10-h1",
+          "file-11-h1",
+          "file-12-h1",
+          "file-13-h1",
+          "file-14-h1",
+          "file-15-h1"
+        ],
+        "notApplicable": null
+      },
+      "resultKey": "98568f057ab6cb9486cc65a41610ca37e3aacaf4c932ccb5c4fbf8908461ec60",
+      "summary": "Reviewed the POC guide against the selected code and test setup.",
+      "observations": [
+        "The guide distinguishes standalone core checks from Unity, browser and device validation.",
+        "No PR metadata was in scope."
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "checkpoint-jump-bypass",
+      "severity": "High",
+      "vector": "functional",
+      "claim": "Checkpoint and finish activation require the player bounds center to be inside short trigger volumes.",
+      "consequence": "A normal full-height jump across the checkpoint can overlap the volume without its center entering it, so the checkpoint is missed and the finish rejects the run until the player backtracks. Jumping over the finish can similarly fail to finish.",
+      "anchors": [
+        {
+          "fileId": "file-6",
+          "hunkId": "file-6-h1",
+          "side": "new",
+          "startLine": 66,
+          "endLine": 68
+        },
+        {
+          "fileId": "file-1",
+          "hunkId": "file-1-h1",
+          "side": "new",
+          "startLine": 59,
+          "endLine": 60
+        }
+      ],
+      "criterion": "POC setup guide: checkpoint and finish must register for the race to complete.",
+      "remediation": "Detect valid crossings or overlaps over the full reachable jump height, with Unity tests for grounded and airborne checkpoint and finish crossings.",
+      "sources": [
+        "functional-1"
+      ],
+      "disposition": "accepted",
+      "reason": "Verified the authored trigger bounds and fixed-step jump trajectory against the captured player-center check; Unity playtesting remains unavailable."
+    }
+  ],
+  "limitations": [],
+  "artifacts": {
+    "report": "review.md",
+    "reportDigest": "6c9bc5694dd0d6a7266f055a63d3f868a5a41303d6f0e5e45a66e76a0e69a9df"
+  },
+  "outcome": "request_changes",
+  "scope": {
+    "profile": "standard",
+    "depth": "standard",
+    "mode": "sweep",
+    "rationale": "Selected POC source, tests, and setup documentation; functional review only."
+  }
+}

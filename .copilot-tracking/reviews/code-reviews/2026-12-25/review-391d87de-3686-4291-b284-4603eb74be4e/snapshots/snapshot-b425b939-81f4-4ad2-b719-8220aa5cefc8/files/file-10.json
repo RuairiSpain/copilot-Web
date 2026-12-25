@@ -1,0 +1,826 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-10",
+  "lines": [
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using RaceIQ.Core;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    [RequireComponent(typeof(CharacterController))]"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    public sealed class PocPlayer : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        [SerializeField] private LayerMask groundMask = ~0;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        [SerializeField] private Transform visual;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "        [SerializeField] private Transform leftLeg;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        [SerializeField] private Transform rightLeg;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        [SerializeField] private Transform leftArm;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        [SerializeField] private Transform rightArm;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        [SerializeField] private MovementSettings settings = new MovementSettings();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        private Movement movement;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        private CharacterController body;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        private PocMovingPlatform support;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        private readonly Collider[] clearanceHits = new Collider[16];"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        private float animationTime;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "        private float facing = 1f;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "        private const float StandingHeight = 2f;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        private const float SlidingHeight = 1f;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "        public CharacterController Body { get { return body; } }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "        private void Awake()"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "            body = GetComponent<CharacterController>();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "            movement = new Movement(settings);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "        public void ConfigureVisual(Transform root, Transform legA, Transform legB, Transform armA, Transform armB)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "            visual = root;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "            leftLeg = legA;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": "            rightLeg = legB;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "            leftArm = armA;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "            rightArm = armB;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": "        public void Step(MovementInput input, float delta)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "            bool grounded = body.isGrounded;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "            PocMovingPlatform priorSupport = grounded ? support : null;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": "            if (priorSupport != null) body.Move(priorSupport.Delta);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "            bool canStand = CanStand();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "            movement.Step(input, grounded, canStand, delta);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "            if (movement.JumpedThisStep && priorSupport != null)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "                movement.AddHorizontalVelocity(Mathf.Clamp(priorSupport.Delta.x / delta, -settings.RunSpeed, settings.RunSpeed));"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "            body.height = movement.Sliding ? SlidingHeight : StandingHeight;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "            body.center = new Vector3(0f, body.height * 0.5f, 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "            Vector3 motion = new Vector3(movement.HorizontalSpeed, movement.VerticalSpeed, 0f) * delta;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": "            CollisionFlags flags = body.Move(motion);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "            if ((flags & CollisionFlags.Above) != 0) movement.StopUpwardMovement();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "            Vector3 position = transform.position;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "            position.z = 0f;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "            transform.position = position;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "            support = FindSupport();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": "            if (Mathf.Abs(input.Direction) > 0.01f) facing = Mathf.Sign(input.Direction);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "            Animate(delta);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "        public void Hit(float horizontal, float vertical)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "            support = null;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "            movement.Hit(Mathf.Clamp(horizontal, -12f, 12f), Mathf.Clamp(vertical, 0f, 12f));"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "        public void Respawn(Vector3 position)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "            body.enabled = false;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "            transform.position = new Vector3(position.x, position.y, 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 77,
+      "text": "            body.enabled = true;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 78,
+      "text": "            body.height = StandingHeight;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 79,
+      "text": "            body.center = Vector3.up;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 80,
+      "text": "            movement.Reset();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 81,
+      "text": "            support = null;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 82,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 83,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 84,
+      "text": "        private PocMovingPlatform FindSupport()"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 85,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 86,
+      "text": "            RaycastHit hit;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 87,
+      "text": "            if (Physics.Raycast(transform.position + Vector3.up * 0.2f, Vector3.down, out hit, 0.4f, groundMask, QueryTriggerInteraction.Ignore))"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 88,
+      "text": "                return hit.collider.GetComponentInParent<PocMovingPlatform>();"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 89,
+      "text": "            return null;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 90,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 91,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 92,
+      "text": "        private bool CanStand()"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 93,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 94,
+      "text": "            if (!movement.Sliding) return true;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 95,
+      "text": "            Vector3 bottom = transform.position + Vector3.up * SlidingHeight;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 96,
+      "text": "            Vector3 top = transform.position + Vector3.up * (StandingHeight - body.radius);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 97,
+      "text": "            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, body.radius * 0.95f,"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 98,
+      "text": "                clearanceHits, groundMask, QueryTriggerInteraction.Ignore);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 99,
+      "text": "            if (count == clearanceHits.Length) return false;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 100,
+      "text": "            for (int i = 0; i < count; i++)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 101,
+      "text": "                if (clearanceHits[i] != body) return false;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 102,
+      "text": "            return true;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 103,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 104,
+      "text": ""
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 105,
+      "text": "        private void Animate(float delta)"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 106,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 107,
+      "text": "            if (visual == null) return;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 108,
+      "text": "            animationTime += delta * Mathf.Abs(movement.HorizontalSpeed) * 2f;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 109,
+      "text": "            float swing = Mathf.Sin(animationTime) * Mathf.Clamp01(Mathf.Abs(movement.HorizontalSpeed) / 4f) * 40f;"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 110,
+      "text": "            visual.localRotation = Quaternion.Euler(0f, facing < 0f ? 180f : 0f, movement.Sliding ? 65f * facing : 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 111,
+      "text": "            if (leftLeg != null) leftLeg.localRotation = Quaternion.Euler(swing, 0f, 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 112,
+      "text": "            if (rightLeg != null) rightLeg.localRotation = Quaternion.Euler(-swing, 0f, 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 113,
+      "text": "            if (leftArm != null) leftArm.localRotation = Quaternion.Euler(-swing, 0f, 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 114,
+      "text": "            if (rightArm != null) rightArm.localRotation = Quaternion.Euler(swing, 0f, 0f);"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 115,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 116,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-10-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 117,
+      "text": "}"
+    }
+  ]
+}

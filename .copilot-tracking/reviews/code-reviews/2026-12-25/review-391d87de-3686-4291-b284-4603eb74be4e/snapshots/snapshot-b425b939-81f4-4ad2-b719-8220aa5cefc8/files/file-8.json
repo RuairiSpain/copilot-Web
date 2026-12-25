@@ -1,0 +1,826 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-8",
+  "lines": [
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using System.Collections.Generic;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using RaceIQ.Core;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "using UnityEngine.InputSystem;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "    public enum TouchAction { Left, Right, Jump, Slide, Restart, Recover }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "    public sealed class PocInput : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        private readonly HashSet<int> left = new HashSet<int>();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        private readonly HashSet<int> right = new HashSet<int>();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        private readonly HashSet<int> jump = new HashSet<int>();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        private readonly HashSet<int> slide = new HashSet<int>();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        private bool jumpQueued;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        private bool restartQueued;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        private bool recoveryQueued;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        private float keyboardDirection;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        private bool keyboardJump;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "        private bool keyboardSlide;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        private void Update()"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "            Keyboard keyboard = Keyboard.current;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "            if (keyboard == null)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "                keyboardDirection = 0f;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "                keyboardJump = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "                keyboardSlide = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "                return;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "            keyboardDirection = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1f : 0f)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "                - (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1f : 0f);"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "            keyboardJump = keyboard.spaceKey.isPressed;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": "            keyboardSlide = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed || keyboard.sKey.isPressed;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "            if (keyboard.spaceKey.wasPressedThisFrame) jumpQueued = true;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "            if (keyboard.rKey.wasPressedThisFrame) restartQueued = true;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "            if (keyboard.backspaceKey.wasPressedThisFrame) recoveryQueued = true;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": "        public MovementInput Consume()"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "            float direction = Mathf.Clamp(keyboardDirection + (right.Count > 0 ? 1f : 0f) - (left.Count > 0 ? 1f : 0f), -1f, 1f);"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": "            var input = new MovementInput"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "                Direction = direction,"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "                JumpPressed = jumpQueued,"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "                JumpHeld = keyboardJump || jump.Count > 0,"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "                SlideHeld = keyboardSlide || slide.Count > 0"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "            };"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "            jumpQueued = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": "            return input;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "        public bool ConsumeRestart()"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "            bool result = restartQueued;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "            restartQueued = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "            return result;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "        public void QueueRestart() { restartQueued = true; }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": "        public bool ConsumeRecovery()"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "            bool result = recoveryQueued;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "            recoveryQueued = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "            return result;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": "        public void SetTouch(TouchAction action, int pointer, bool down)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "            if (action == TouchAction.Restart)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 77,
+      "text": "                if (down) QueueRestart();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 78,
+      "text": "                return;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 79,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 80,
+      "text": "            if (action == TouchAction.Recover)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 81,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 82,
+      "text": "                if (down) recoveryQueued = true;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 83,
+      "text": "                return;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 84,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 85,
+      "text": "            HashSet<int> held = action == TouchAction.Left ? left"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 86,
+      "text": "                : action == TouchAction.Right ? right"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 87,
+      "text": "                : action == TouchAction.Jump ? jump : slide;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 88,
+      "text": "            if (down)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 89,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 90,
+      "text": "                if (held.Add(pointer) && action == TouchAction.Jump) jumpQueued = true;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 91,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 92,
+      "text": "            else held.Remove(pointer);"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 93,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 94,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 95,
+      "text": "        public void Clear()"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 96,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 97,
+      "text": "            left.Clear();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 98,
+      "text": "            right.Clear();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 99,
+      "text": "            jump.Clear();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 100,
+      "text": "            slide.Clear();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 101,
+      "text": "            keyboardDirection = 0f;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 102,
+      "text": "            keyboardJump = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 103,
+      "text": "            keyboardSlide = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 104,
+      "text": "            jumpQueued = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 105,
+      "text": "            restartQueued = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 106,
+      "text": "            recoveryQueued = false;"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 107,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 108,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 109,
+      "text": "        private void OnApplicationFocus(bool focus)"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 110,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 111,
+      "text": "            if (!focus) Clear();"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 112,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 113,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 114,
+      "text": "        private void OnDisable() { Clear(); }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 115,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 116,
+      "text": ""
+    },
+    {
+      "hunkId": "file-8-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 117,
+      "text": "}"
+    }
+  ]
+}

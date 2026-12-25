@@ -1,0 +1,294 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-11",
+  "lines": [
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using System.Collections.Generic;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "using UnityEngine.EventSystems;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": ""
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    public sealed class PocTouchButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        [SerializeField] private PocInput input;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        [SerializeField] private TouchAction action;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "        private readonly HashSet<int> activePointers = new HashSet<int>();"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": ""
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        public void Configure(PocInput target, TouchAction touchAction)"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "            input = target;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "            action = touchAction;"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": ""
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        public void OnPointerDown(PointerEventData eventData)"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "            activePointers.Add(eventData.pointerId);"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": "            input.SetTouch(action, eventData.pointerId, true);"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": ""
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "        public void OnPointerUp(PointerEventData eventData) { Release(eventData.pointerId); }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "        public void OnPointerExit(PointerEventData eventData) { Release(eventData.pointerId); }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": ""
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "        private void Release(int pointer)"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "            activePointers.Remove(pointer);"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "            if (input != null) input.SetTouch(action, pointer, false);"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": ""
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "        private void OnDisable()"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "            if (input != null)"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": "                foreach (int pointer in activePointers) input.SetTouch(action, pointer, false);"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "            activePointers.Clear();"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-11-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "}"
+    }
+  ]
+}

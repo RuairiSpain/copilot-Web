@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-6",
+  "lines": [
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using RaceIQ.Core;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": "using UnityEngine;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "using UnityEngine.UI;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "namespace RaceIQ.Poc"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "    public sealed class PocGame : MonoBehaviour"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "        [SerializeField] private PocPlayer player;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "        [SerializeField] private PocInput input;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "        [SerializeField] private PocMovingPlatform platform;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        [SerializeField] private PocHammer hammer;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "        [SerializeField] private Transform start;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "        [SerializeField] private Transform checkpointSpawn;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 15,
+      "text": "        [SerializeField] private Collider checkpoint;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 16,
+      "text": "        [SerializeField] private Collider finish;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 17,
+      "text": "        [SerializeField] private Text timer;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 18,
+      "text": "        [SerializeField] private Text status;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 19,
+      "text": "        [SerializeField] private float fallHeight = -4f;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 20,
+      "text": "        private readonly Race race = new Race();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 21,
+      "text": "        private bool hasFocus = true;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 22,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 23,
+      "text": "        public void Configure(PocPlayer runner, PocInput controls, PocMovingPlatform movingPlatform, PocHammer swingingHammer,"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 24,
+      "text": "            Transform startPoint, Transform checkpointPoint, Collider checkpointArea, Collider finishArea, Text timerText, Text statusText)"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 25,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 26,
+      "text": "            player = runner;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 27,
+      "text": "            input = controls;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 28,
+      "text": "            platform = movingPlatform;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 29,
+      "text": "            hammer = swingingHammer;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 30,
+      "text": "            start = startPoint;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 31,
+      "text": "            checkpointSpawn = checkpointPoint;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 32,
+      "text": "            checkpoint = checkpointArea;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 33,
+      "text": "            finish = finishArea;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 34,
+      "text": "            timer = timerText;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 35,
+      "text": "            status = statusText;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 36,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 37,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 38,
+      "text": "        private void Start()"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 39,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 40,
+      "text": "            Time.fixedDeltaTime = 1f / Race.TicksPerSecond;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 41,
+      "text": "            RestartRace();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 42,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 43,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 44,
+      "text": "        private void FixedUpdate()"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 45,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 46,
+      "text": "            if (!hasFocus) return;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 47,
+      "text": "            if (input.ConsumeRestart()) RestartRace();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 48,
+      "text": "            MovementInput move = input.Consume();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 49,
+      "text": "            bool intent = Mathf.Abs(move.Direction) > 0.01f || move.JumpPressed;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 50,
+      "text": "            race.Step(intent);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 51,
+      "text": "            if (input.ConsumeRecovery()) race.Fall();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 52,
+      "text": "            float raceTime = (float)race.ElapsedTicks / Race.TicksPerSecond;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 53,
+      "text": "            platform.SetRaceTime(raceTime, false);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 54,
+      "text": "            hammer.SetRaceTime(raceTime, false);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 55,
+      "text": "            Physics.SyncTransforms();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 56,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 57,
+      "text": "            if (race.ShouldRespawn)"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 58,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 59,
+      "text": "                player.Respawn(race.CheckpointReached ? checkpointSpawn.position : start.position);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 60,
+      "text": "                input.Clear();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 61,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 62,
+      "text": "            else if (race.Phase == RacePhase.Racing)"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 63,
+      "text": "            {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 64,
+      "text": "                player.Step(move, Time.fixedDeltaTime);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 65,
+      "text": "                hammer.CheckImpact(player);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 66,
+      "text": "                Vector3 center = player.Body.bounds.center;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 67,
+      "text": "                if (checkpoint.bounds.Contains(center)) race.ReachCheckpoint();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 68,
+      "text": "                if (finish.bounds.Contains(center)) race.Finish();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 69,
+      "text": "                if (player.transform.position.y < fallHeight) race.Fall();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 70,
+      "text": "            }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 71,
+      "text": "            UpdateHud();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 72,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 73,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 74,
+      "text": "        public void RestartRace()"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 75,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 76,
+      "text": "            race.Restart();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 77,
+      "text": "            input.Clear();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 78,
+      "text": "            platform.SetRaceTime(0f, true);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 79,
+      "text": "            hammer.SetRaceTime(0f, true);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 80,
+      "text": "            Physics.SyncTransforms();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 81,
+      "text": "            player.Respawn(start.position);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 82,
+      "text": "            UpdateHud();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 83,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 84,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 85,
+      "text": "        private void UpdateHud()"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 86,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 87,
+      "text": "            if (timer != null) timer.text = Race.FormatTime(race.ElapsedTicks);"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 88,
+      "text": "            if (status == null) return;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 89,
+      "text": "            if (!hasFocus) status.text = \"PAUSED\";"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 90,
+      "text": "            else if (race.Phase == RacePhase.Ready) status.text = \"Move or jump to start\";"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 91,
+      "text": "            else if (race.Phase == RacePhase.Recovering) status.text = \"Respawning...\";"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 92,
+      "text": "            else if (race.Phase == RacePhase.Finished) status.text = \"FINISHED! Press R or Restart\";"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 93,
+      "text": "            else status.text = race.CheckpointReached ? \"Checkpoint reached!\" : \"Reach the checkpoint\";"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 94,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 95,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 96,
+      "text": "        private void OnApplicationFocus(bool focus)"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 97,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 98,
+      "text": "            hasFocus = focus;"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 99,
+      "text": "            if (!focus && input != null) input.Clear();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 100,
+      "text": "            if (status != null) UpdateHud();"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 101,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 102,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 103,
+      "text": ""
+    },
+    {
+      "hunkId": "file-6-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 104,
+      "text": "}"
+    }
+  ]
+}

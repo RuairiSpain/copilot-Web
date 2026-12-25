@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "fileId": "file-3",
+  "lines": [
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 1,
+      "text": "using System;"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 2,
+      "text": ""
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 3,
+      "text": "namespace RaceIQ.Core"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 4,
+      "text": "{"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 5,
+      "text": "    public static class Oscillation"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 6,
+      "text": "    {"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 7,
+      "text": "        public static float Sample(float time, float period, float phaseRadians)"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 8,
+      "text": "        {"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 9,
+      "text": "            if (period <= 0f || float.IsNaN(period) || float.IsInfinity(period))"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 10,
+      "text": "                throw new ArgumentOutOfRangeException(nameof(period));"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 11,
+      "text": "            return (float)Math.Sin((2d * Math.PI * time / period) + phaseRadians);"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 12,
+      "text": "        }"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 13,
+      "text": "    }"
+    },
+    {
+      "hunkId": "file-3-h1",
+      "kind": "add",
+      "oldLine": null,
+      "newLine": 14,
+      "text": "}"
+    }
+  ]
+}

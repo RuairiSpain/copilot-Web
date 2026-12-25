@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "reviewId": "review-391d87de-3686-4291-b284-4603eb74be4e",
+  "snapshotId": "snapshot-b425b939-81f4-4ad2-b719-8220aa5cefc8",
+  "execution": "completed",
+  "coverage": {
+    "fileIds": [
+      "file-1",
+      "file-2",
+      "file-3",
+      "file-4",
+      "file-5",
+      "file-6",
+      "file-7",
+      "file-8",
+      "file-9",
+      "file-10",
+      "file-11",
+      "file-12",
+      "file-13",
+      "file-14",
+      "file-15"
+    ],
+    "hunkIds": [
+      "file-1-h1",
+      "file-2-h1",
+      "file-3-h1",
+      "file-4-h1",
+      "file-5-h1",
+      "file-6-h1",
+      "file-7-h1",
+      "file-8-h1",
+      "file-9-h1",
+      "file-10-h1",
+      "file-11-h1",
+      "file-12-h1",
+      "file-13-h1",
+      "file-14-h1",
+      "file-15-h1"
+    ],
+    "notApplicable": null
+  },
+  "limitations": [],
+  "workItemId": "readiness-3",
+  "summary": "Reviewed the POC guide against the selected code and test setup.",
+  "findings": [],
+  "observations": [
+    "The guide distinguishes standalone core checks from Unity, browser and device validation.",
+    "No PR metadata was in scope."
+  ]
+}
