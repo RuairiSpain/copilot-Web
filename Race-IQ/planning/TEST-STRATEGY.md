@@ -1,6 +1,8 @@
 # Verification strategy
 
-No gameplay tests have run; this is the plan for implementation evidence.
+Standalone gameplay-core checks exist for the three-obstacle POC. Unity
+gameplay tests and browser playthroughs remain unverified; the gates below are
+the plan for further implementation evidence.
 
 | Gate | Required checks |
 | --- | --- |

@@ -96,3 +96,29 @@ ranges, not quotes; revise after the compatibility and movement spikes.
 A full internal editor is unnecessary before the slice: use Unity scene/prefab
 authoring with JSON validation/export first. A safe player editor and publication
 system are separate substantial products.
+
+## Supplied starter archive intake
+
+The user-supplied `Download Race-IQ-starter.zip` is in repository `main` commit
+`d5181081806c0b2a9cc2800a8291198d479864a2` (blob
+`38cc4a286850c8e479675b8becd89a289fd9ee6a`, SHA-256
+`e9f625d9271912d5c8a8e8f79360b03c4b8c1138647d4a7baf6dc80ee02ab1e6`).
+Its text files were inspected as proposed inputs, not executed or overlaid onto
+the repository. It contains short planning documents, workflow instructions,
+eight generic specialist-agent drafts and eight reference image files; it
+contains no gameplay code or Unity project.
+
+| Starter proposal | Adaptation to the current plan |
+| --- | --- |
+| Three-action movement, recovery and obstacle timing | Already covered by the POC and [game design](GAME-DESIGN.md); validate feel before expanding scope |
+| Twelve obstacles and a 60-90 second course | Retain as the later R01-R12 slice, not the current three-obstacle POC |
+| Casual assistance and separate competitive records; ghosts, editor and multiplayer | Keep the existing assistance profiles and phased backlog; none is added to the immediate POC |
+| Competitor overview | Adapted as a preliminary [competitive analysis](COMPETITIVE-ANALYSIS.md); verify product and market claims before using them as evidence |
+| Starter FR/NFR IDs and P00-P13 labels | Proposals, not replacements for the existing R01-R12 requirements, B00-B13 backlog or A0-A5 gates |
+| Generic agents and Unity instructions | Reuse existing HVE and project guidance; defer dedicated specialists until a concrete need justifies one |
+| Screenshot files | Research-only reference material of unverified provenance; not imported as game assets or redistributed here |
+
+The starter's schedule and performance figures are unverified proposals, not
+acceptance evidence. Its character, replay and networking concepts do not
+establish working implementations. Use the existing [SDLC](SDLC.md) and
+[test strategy](TEST-STRATEGY.md) to plan and verify later work.
