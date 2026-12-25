@@ -1,0 +1,18 @@
+# Financial data never belongs in Git, wherever it is written.
+data/**
+!data/*/
+!data/*/.gitkeep
+*.parquet
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+.processed-*/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.env
+.env.*
+!.env.*.example

@@ -1,0 +1,4 @@
+dependencies:
+  - pip:
+      - azure-identity==1.27.1
+      - pydantic==2.14.4

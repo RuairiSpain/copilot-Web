@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "KpiApplyRetention",
+    "description": "Deletes expired history that is neither held nor needed"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "2730dd25-0951-5690-8ca1-45693990b4e5"
+  }
+}

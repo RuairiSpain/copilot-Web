@@ -1,0 +1,137 @@
+# Read by the pipelines, the workflows and the Fabric notebooks. Fill the null values
+# from the `settings` output of infra/main.bicep, here or as PWC_DEV_ variables.
+environment: dev
+azure:
+  tenant_id: null
+  subscription_id: null
+  location: null
+  resource_group: null
+  workspace_name: null
+  storage_account_name: null
+  container_registry_name: null
+  key_vault_name: null
+  application_insights_name: null
+  log_analytics_workspace_name: null
+  managed_identity_resource_id: null
+network:
+  public_network_access: disabled
+  virtual_network_resource_id: null
+  compute_subnet_resource_id: null
+  private_endpoint_subnet_resource_id: null
+  private_dns_zone_resource_ids: []
+  outbound_approval: required
+data:
+  classification: synthetic_only
+  local_workbook: data/raw/PwC KPI Synthetic Data.xlsx
+  train_asset_name: null
+  train_asset_version: null
+  validation_asset_name: null
+  validation_asset_version: null
+  test_asset_name: null
+  test_asset_version: null
+  score_asset_name: null
+  score_asset_version: null
+  holdout_asset_name: null
+  holdout_asset_version: null
+  holdout_access: evaluator_only
+automl:
+  enabled: false
+  compute_name: null
+  compute_vm_size: null
+  compute_max_instances: null
+  experiment_name_prefix: null
+  component_versions: {}
+  config_path: config/forecasting.yaml
+  evaluation_config_path: config/evaluation.yaml
+  dataset_access_identity_resource_id: null
+oidc:
+  github_environment: dev
+  github_repository: null
+  github_branch: null
+  tenant_id: null
+  client_id: null
+  federated_credential_subject: null
+governance:
+  model_registry_name: null
+  model_name_prefix: null
+  promotion_enabled: false
+  promotion_target_environment: stage
+  required_approvals: null
+  acceptance_tolerance: null
+  bias_limits: null
+workflows:
+  training_enabled: false
+  evaluation_enabled: false
+  promotion_enabled: false
+  monthly_forecast_enabled: false
+  retraining_enabled: false
+  monthly_schedule_utc: null
+  retraining_schedule_utc: null
+  runner_labels: []
+  output_storage_uri: null
+fabric:
+  workspace_id: null
+  lakehouse_id: null
+  pipeline_id: null
+  inference_interval_days: 7
+  source_max_age_hours: null
+  max_concurrent_runs: 1
+  source_snapshot_manifest_uri: null
+  source_observations_table: null
+  source_hierarchy_table: null
+  source_columns: {}
+  snapshot_classification: synthetic
+  scoring_component_version: null
+  scoring_model_version: null
+  app_client_id: null
+  key_vault_url: null
+  certificate_name: kpi-notebooks
+  notebook_connection_id: null
+  sql_server: null
+  sql_database: null
+  schedule_enabled: false
+retention:
+  forecast_days: null
+  source_days: null
+  notification_days: null
+  audit_days: null
+  delta_vacuum_hours: 168
+  immutable_archive_uri: null
+  evaluator_storage_uri: null
+  legal_hold_registry_uri: null
+  archive_policy_verified: false
+notifications:
+  # Dev holds synthetic data only, so the email may show the values.
+  email_template_mode: financial_table
+  financial_email_approved: true
+  sender_address: null
+  allowed_recipient_domains: []
+  dashboard_base_url: null
+  email_endpoint: null
+  admin_recipients: []
+  # Percentage at L1, L2, L3 and L4: about three times the benchmark error. Needs approval.
+  anomaly_thresholds:
+    Revenue: [5, 10, 20, 60]
+    GrossMargin: [8, 15, 25, 65]
+    ChargeableHours: [6, 12, 25, 60]
+    Billings: [15, 25, 50, 100]
+    Utilisation: [3, 5, 8, 12]
+    DebtorDays: [12, 15, 20, 30]
+  max_attempts: 3
+  retry_base_seconds: 30
+  retry_max_seconds: 3600
+  dlq_count_threshold: 0
+  dlq_oldest_age_minutes: 15
+  independent_action_group_id: null
+  replay_max_items: 10
+  cooldown_hours: 24
+  llm_enabled: false
+  llm_endpoint: null
+  llm_deployment: null
+  llm_timeout_seconds: 15
+readiness:
+  security_review_approved: false
+  private_connectivity_verified: false
+  holdout_denial_verified: false
+  business_gates_approved: false
+  recovery_verified: false

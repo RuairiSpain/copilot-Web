@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "VariableLibrary",
+    "displayName": "KpiSettings",
+    "description": "Settings of this environment, written by fabric/deploy.py"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "1c739832-1519-5b79-87c1-411e33802091"
+  }
+}

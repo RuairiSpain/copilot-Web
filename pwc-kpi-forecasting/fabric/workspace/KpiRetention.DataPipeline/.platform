@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "KpiRetention",
+    "description": "Delete expired history"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "397e4048-29e4-58cd-a1bb-3e263fffdf87"
+  }
+}
