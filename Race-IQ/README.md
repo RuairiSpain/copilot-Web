@@ -4,14 +4,19 @@ An original, colourful, family-friendly 2.5D obstacle racer, designed for browse
 Android and iOS. Three actions: move, jump and slide. No copied characters,
 branding, assets, music or course layouts.
 
-**Status: reviewed planning package, not a playable game.** No engine project,
-browser build, mobile build, gameplay tests or performance measurements exist
-yet. This directory is independent of the host Copilot Web application.
+**Status: planning package and unverified Unity POC source, not a playable
+game.** No Unity project, browser build, mobile build or performance measurements
+exist yet. The pure gameplay core has standalone .NET checks; Unity-specific
+behaviour has not been tested. This directory is independent of the host
+Copilot Web application.
 
-Start with [PRD](planning/PRD.md), [game design](planning/GAME-DESIGN.md),
-[research](planning/RESEARCH.md), [architecture](planning/ARCHITECTURE.md) and
-[backlog](planning/BACKLOG.md). [Decisions](planning/DECISIONS.md) records the
-engine recommendation and independent review resolutions.
+See [Unity POC source and laptop setup](UnitySource/README.md) for the small
+three-obstacle prototype and its explicit verification limitations.
+
+The [document map](planning/README.md) routes future Copilot and HVE sessions
+to the relevant requirements, design, architecture, backlog, source and test
+evidence. [SDLC guidance](planning/SDLC.md) describes the adopted HVE Core
+workflow, snapshot identity, setup and validation limitations.
 
 The first implementation gate is a tiny Unity web/mobile compatibility spike,
 not twenty levels. The vertical slice then grows incrementally to one original

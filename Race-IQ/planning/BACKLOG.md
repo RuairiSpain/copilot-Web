@@ -1,7 +1,14 @@
 # Engineering backlog
 
-All implementation items are **not started**. This handoff does not create an
-engine project or claim milestone acceptance.
+The separate three-obstacle POC has source and standalone core checks under
+`UnitySource/` and `tests/CoreChecks/`; Unity import, scene generation and
+browser validation remain outstanding. This does not constitute a Unity project
+or acceptance of the full vertical slice below.
+
+For the POC playthrough, use the questions in
+[competitive analysis](COMPETITIVE-ANALYSIS.md) to assess control clarity,
+obstacle timing and recovery. These observations inform later work; they do not
+replace the Unity and browser acceptance evidence.
 
 | ID | Work packet | Depends on | Exit evidence |
 | --- | --- | --- | --- |

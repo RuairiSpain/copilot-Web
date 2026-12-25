@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "hve-core-local": {
+      "source": {
+        "source": "directory",
+        "path": ".hve-core"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "hve-core@hve-core-local": true
+  }
+}
