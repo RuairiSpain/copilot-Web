@@ -978,6 +978,9 @@ def artifact_kind_for_path(path: str) -> ArtifactKind:
         return ArtifactKind.IMPLEMENTATION_SUMMARY
     if "implementation" in tokens:
         return ArtifactKind.IMPLEMENTATION_SUMMARY
+    for kind in ArtifactKind:
+        if f"_{kind.value}_" in f"_{name}_":
+            return kind
     return ArtifactKind.IMPLEMENTATION
 
 

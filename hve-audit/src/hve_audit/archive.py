@@ -45,13 +45,13 @@ def audit_repository_name(source_repository: str, created_at: datetime, partitio
         suffix = created_at.strftime("-%Y")
     else:
         suffix = ""
-    normalized = re.sub(r"[^A-Za-z0-9_.-]+", "-", name).strip(".-")
+    normalized = re.sub(r"[^A-Za-z0-9_.-]+", "-", name).lstrip(".-")
     marker = "-hve-audit"
-    discriminator = hashlib.sha256(source_repository.casefold().encode()).hexdigest()[:10]
-    available = 100 - len(suffix) - len(marker) - len(discriminator) - 1
-    base = normalized[: max(1, available)].rstrip(".-")
-    if len(normalized) > available:
-        base = f"{base}-{discriminator}"
+    available = 100 - len(suffix) - len(marker)
+    base = normalized
+    if len(base) > available:
+        discriminator = hashlib.sha256(source_repository.casefold().encode()).hexdigest()[:10]
+        base = f"{base[: available - len(discriminator) - 1]}-{discriminator}"
     return f"{owner}/{base}{marker}{suffix}"
 
 
@@ -211,14 +211,14 @@ def push_snapshot(
             raise StoreError("existing remote snapshot manifest is invalid") from exc
         if existing_snapshot.snapshot_id != snapshot.snapshot_id:
             raise StoreError("remote snapshot id already exists with different content")
-        existing_immutable = existing_snapshot.model_dump(
-            mode="json",
-            exclude={"generated_at", "active", "protected", "metadata"},
-        )
-        current_immutable = snapshot.model_dump(
-            mode="json",
-            exclude={"generated_at", "active", "protected", "metadata"},
-        )
+        excluded = {
+            "generated_at": True,
+            "active": True,
+            "protected": True,
+            "artifacts": {"__all__": {"generated_at"}},
+        }
+        existing_immutable = existing_snapshot.model_dump(mode="json", exclude=excluded)
+        current_immutable = snapshot.model_dump(mode="json", exclude=excluded)
         if existing_immutable != current_immutable:
             raise StoreError("remote snapshot id already exists with conflicting evidence")
         manifest_exists = True

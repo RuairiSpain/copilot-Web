@@ -43,7 +43,7 @@ from hve_audit.security import (
     collect_files,
     sanitize_text,
 )
-from hve_audit.storage import LocalArchive, StoreError
+from hve_audit.storage import LocalArchive, StoreError, artifact_kind_for_path
 from hve_audit.traceability import sync_pull_request_events
 from hve_audit.validation import _authorized_approval, _valid_exception
 
@@ -75,6 +75,19 @@ class PolicyTests(unittest.TestCase):
 
 
 class ArchiveNameTests(unittest.TestCase):
+    def test_fitting_names_and_source_punctuation_are_preserved(self) -> None:
+        now = datetime.now(UTC)
+        name = "a" * 90
+        self.assertEqual(
+            audit_repository_name(f"example/{name}", now, "none"), f"example/{name}-hve-audit"
+        )
+        self.assertEqual(
+            audit_repository_name("example/app-", now, "none"), "example/app--hve-audit"
+        )
+        self.assertEqual(
+            audit_repository_name("example/app.", now, "none"), "example/app.-hve-audit"
+        )
+
     def test_long_repository_names_keep_marker_and_discriminator(self) -> None:
         first = audit_repository_name(
             "example/" + "a" * 90,
@@ -175,6 +188,19 @@ class ApprovalAuthorizationTests(unittest.TestCase):
 
 
 class EvidenceSecurityTests(unittest.TestCase):
+    def test_quoted_and_bare_credentials_with_escapes(self) -> None:
+        for raw in (
+            r'''"password": "word with spaces, and 'quotes' and \"escapes\""''',
+            r"""'password': 'word with "quotes" and \'escapes\''""",
+            '"password": abcdefghijk',
+        ):
+            with self.subTest(raw=raw):
+                sanitized, findings = sanitize_text(raw)
+                self.assertIn("[REDACTED]", sanitized)
+                self.assertNotIn("escapes", sanitized)
+                self.assertNotIn("abcdefghijk", sanitized)
+                self.assertTrue(findings)
+
     def test_known_github_token_is_redacted_before_storage(self) -> None:
         raw = "token = ghp_" + "A" * 36
 
@@ -396,6 +422,43 @@ class RemoteArchiveTests(unittest.TestCase):
 
             with self.assertRaisesRegex(StoreError, "remote evidence object"):
                 push_snapshot(snapshot, store, client, partition="none")
+
+    def test_manifest_compares_metadata_but_not_collection_timestamps(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            commit = "a" * 40
+            content = b"plan"
+            file = SanitizedFile("plan.md", content, hashlib.sha256(content).hexdigest(), ())
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                ),
+                change=EvidenceChange(final_head_sha=commit),
+                files=[file],
+                metadata={"profile": "standard"},
+            )
+            previous = snapshot.model_dump(mode="json")
+            previous["generated_at"] = (snapshot.generated_at - timedelta(days=1)).isoformat()
+            previous["artifacts"][0]["generated_at"] = previous["generated_at"]
+            previous["active"] = not snapshot.active
+            client = self.PartialRemote(json.dumps(previous).encode(), object_content=content)
+            self.assertEqual(
+                push_snapshot(snapshot, store, client, partition="none")[1], "already-archived"
+            )
+            previous["metadata"]["profile"] = "critical"
+            client.manifest = json.dumps(previous).encode()
+            with self.assertRaisesRegex(StoreError, "conflicting evidence"):
+                push_snapshot(snapshot, store, client, partition="none")
+
+
+class ArtifactKindTests(unittest.TestCase):
+    def test_canonical_kinds_and_boundaries(self) -> None:
+        for kind in ("work_item", "approval", "release", "exception", "operation"):
+            with self.subTest(kind=kind):
+                self.assertEqual(artifact_kind_for_path(f"prefix-{kind}.md"), kind)
+        self.assertEqual(artifact_kind_for_path("disapproval.md"), "implementation")
+        self.assertEqual(artifact_kind_for_path("security-review.md"), "review")
 
 
 class GitHubContentTests(unittest.TestCase):
