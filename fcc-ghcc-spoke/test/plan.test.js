@@ -199,6 +199,96 @@ test('a budget scope with no mapping blocks the plan instead of guessing', funct
     assert.ok(f.codes(run(d).errors).indexOf('budget_scope_unmapped') !== -1);
 });
 
+test('a live budget takes precedence over a retired duplicate target', function () {
+    var d = f.desired();
+    d.budgets[0].amount = 1500;
+    d.budgets.push({ scope: 'cost_center', entity: 'platform', amount: 1000, preventUsage: true, state: 'retired' });
+    var observed = {
+        costCenters: [
+            { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [{ type: 'Org', name: 'acme-platform' }] },
+            { id: 'cc-2', name: 'Platform', state: 'active', resources: [{ type: 'Team', name: 'platform-eng' }, { type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme-platform/api' }] }
+        ],
+        budgets: [{ id: 'b-1', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 1000, prevent_further_usage: true }]
+    };
+    var p = run(d, observed);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.deepEqual(f.kinds(p), ['update_budget']);
+});
+
+test('inactive budget duplicates emit only one delete operation', function () {
+    var d = f.desired();
+    d.budgets = [
+        { scope: 'cost_center', entity: 'Platform', amount: 1000, preventUsage: true, state: 'retired' },
+        { scope: 'cost_center', entity: 'platform', amount: 1500, preventUsage: true, state: 'retired' },
+        { scope: 'override', user: 'grace', amount: 100, preventUsage: true, expiry: '2026-10-01', override: true, costCenter: 'Platform', requesterRole: 'team_manager' },
+        { scope: 'override', user: 'GRACE', amount: 150, preventUsage: true, expiry: '2026-10-01', override: true, costCenter: 'Platform', requesterRole: 'team_manager' }
+    ];
+    var observed = {
+        costCenters: [
+            { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [{ type: 'Org', name: 'acme-platform' }] },
+            { id: 'cc-2', name: 'Platform', state: 'active', resources: [{ type: 'Team', name: 'platform-eng' }, { type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme-platform/api' }] }
+        ],
+        budgets: [
+            { id: 'b-1', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 1000, prevent_further_usage: true },
+            { id: 'b-7', budget_scope: 'user', budget_entity_name: '', user: 'grace', budget_amount: 100, prevent_further_usage: true }
+        ]
+    };
+    var p = run(d, observed);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.deepEqual(f.kinds(p), ['delete_budget', 'delete_budget']);
+});
+
+test('an override expiring today is planned for deletion', function () {
+    var d = f.desired();
+    d.budgets = [{ scope: 'override', user: 'grace', amount: 100, preventUsage: true, expiry: f.TODAY, override: true, costCenter: 'Platform', requesterRole: 'team_manager' }];
+    var observed = {
+        costCenters: [
+            { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [{ type: 'Org', name: 'acme-platform' }] },
+            { id: 'cc-2', name: 'Platform', state: 'active', resources: [{ type: 'Team', name: 'platform-eng' }, { type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme-platform/api' }] }
+        ],
+        budgets: [{ id: 'b-7', budget_scope: 'user', budget_entity_name: '', user: 'grace', budget_amount: 100, prevent_further_usage: true }]
+    };
+    var p = run(d, observed);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.deepEqual(f.kinds(p), ['delete_budget']);
+    assert.equal(p.operations[0].reason, 'expired');
+});
+
+test('a live override renews an expired duplicate instead of deleting it', function () {
+    var d = f.desired();
+    d.budgets = [
+        { scope: 'override', user: 'grace', amount: 150, preventUsage: true, expiry: '2026-11-30', override: true, costCenter: 'Platform', requesterRole: 'team_manager' },
+        { scope: 'override', user: 'grace', amount: 100, preventUsage: true, expiry: f.TODAY, override: true, costCenter: 'Platform', requesterRole: 'team_manager' }
+    ];
+    var observed = {
+        costCenters: [
+            { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [{ type: 'Org', name: 'acme-platform' }] },
+            { id: 'cc-2', name: 'Platform', state: 'active', resources: [{ type: 'Team', name: 'platform-eng' }, { type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme-platform/api' }] }
+        ],
+        budgets: [{ id: 'b-7', budget_scope: 'user', budget_entity_name: '', user: 'grace', budget_amount: 100, prevent_further_usage: true }]
+    };
+    var p = run(d, observed);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.deepEqual(f.kinds(p), ['update_budget']);
+});
+
+test('matching duplicate observed budgets block instead of choosing the last record', function () {
+    var d = f.desired();
+    var observed = {
+        costCenters: [
+            { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [{ type: 'Org', name: 'acme-platform' }] },
+            { id: 'cc-2', name: 'Platform', state: 'active', resources: [{ type: 'Team', name: 'platform-eng' }, { type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme-platform/api' }] }
+        ],
+        budgets: [
+            { id: 'b-1', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 1000, prevent_further_usage: true, budget_type: 'ProductPricing', budget_product_sku: 'A' },
+            { id: 'b-2', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 1000, prevent_further_usage: true, budget_type: 'ProductPricing', budget_product_sku: 'B' }
+        ]
+    };
+    var p = run(d, observed);
+    assert.deepEqual(f.codes(p.errors), ['ambiguous_budget_identity']);
+    assert.deepEqual(p.operations.filter(function (o) { return o.kind === 'update_budget' || o.kind === 'create_budget' || o.kind === 'delete_budget'; }), []);
+});
+
 test('the scope map can be replaced from policy', function () {
     var d = f.desired();
     d.budgets.push({ scope: 'universal_user', amount: 50, preventUsage: true });

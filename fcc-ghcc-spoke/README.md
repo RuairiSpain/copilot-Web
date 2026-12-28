@@ -35,9 +35,10 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 - **Operations**, in the order they run: `create_cost_center`, `add_resources`, `move_resources`, `remove_resources`, `create_budget`, `update_budget`, `delete_budget`, `delete_cost_center`. Each has an `id` (`op-1`), a `description` for the plan screen, and a `githubId` where it targets an existing object.
 - **Blocked plans.** Any validation error sets `blocked`; the operations still show what would happen, but `apply` refuses to run them. Rules covered: R1, R2, R3, R5, B5 caps and second approver, the cost center limit, budgets on unknown cost centers, $0 or non-protective budgets, overrides without an expiry, duplicates, and licensed users left unallocated. Warnings do not block.
 - **Safety.** Resources are removed only from cost centers marked managed, and only when no desired assignment exists for them anywhere. A resource that sits in another cost center is never moved without approval from both managers.
+- **Concurrency limitation.** These safety checks use the observed state at planning time. The client cannot atomically verify resource locations while writing, so another writer can invalidate a plan before apply.
 - **Re-running.** After a successful apply, planning again returns no operations. After a failed apply, the rest are marked skipped and re-planning picks up from where it stopped.
 
-**Assumption to confirm:** which GitHub budget scope stands for "every licensed user" and "each user in one cost center" (`lib/budgetmap.js`). The defaults are guesses until the Phase 0 budget spike runs; `policy.budgetScopeMap` replaces them without code changes.
+**Assumption to confirm:** which GitHub budget scope stands for "every licensed user" and "each user in one cost center" (`lib/budgetmap.js`). The `universal_user` scope has no default mapping; the `cost_center_user` default is a guess until the Phase 0 budget spike runs. `policy.budgetScopeMap` replaces the defaults without code changes.
 
 ## How the client is built
 

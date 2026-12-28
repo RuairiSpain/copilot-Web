@@ -12,7 +12,6 @@ var util = require('./util');
  */
 var DEFAULT_SCOPE_MAP = {
     enterprise: 'enterprise',
-    universal_user: 'multi_user',
     cost_center: 'cost_center',
     cost_center_user: 'multi_user',
     override: 'user'
@@ -28,7 +27,7 @@ function toGithub(budget, scopeMap) {
         budget_scope: scope,
         budget_entity_name: '',
         budget_amount: budget.amount,
-        prevent_further_usage: budget.preventUsage
+        prevent_further_usage: budget.preventUsage === true
     };
     if (COST_CENTER_SCOPES[budget.scope]) {
         out.budget_entity_name = budget.entity || '';

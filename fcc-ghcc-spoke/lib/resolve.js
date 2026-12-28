@@ -16,7 +16,7 @@ var lower = util.lower;
  * { type, name, costCenter, source } and userCenter maps a lower-case login to
  * the cost center name it resolves to, or null.
  */
-function resolve(desired, policy) {
+function resolve(desired, policy, observedActive) {
     var errors = [];
     var warnings = [];
     var assignments = [];
@@ -36,6 +36,9 @@ function resolve(desired, policy) {
             centerNames[lower(c.name)] = c.name;
         }
     }
+    Object.keys(observedActive || {}).forEach(function (name) {
+        centerNames[name] = observedActive[name].name;
+    });
 
     for (i = 0; i < teams.length; i++) {
         t = teams[i];
