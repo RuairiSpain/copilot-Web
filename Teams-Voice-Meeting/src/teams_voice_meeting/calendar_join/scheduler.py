@@ -97,8 +97,8 @@ class CalendarScheduler:
         for e in self.store.data.values():
             if e["status"] != "joined":
                 continue
-            try:
-                if not e.get("confirmed"):
+            if not e.get("confirmed"):
+                try:
                     state = self.graph.get_call(e["call_id"]).get("state")
                     if state == "established":
                         e["confirmed"] = True
@@ -106,8 +106,18 @@ class CalendarScheduler:
                     elif state in ("terminating", "terminated"):
                         e.update(status="failed", error=f"call {state} before it was established")
                         log.error("join of %r ended before it was established", e.get("subject"))
-                    continue
-                if now - datetime.fromisoformat(e["last_keepalive"]) >= KEEPALIVE_EVERY:
+                        continue
+                except GraphError as exc:
+                    if exc.status in (404, 410):
+                        e.update(status="failed", error="call no longer exists")
+                        log.error("call for %r no longer exists", e.get("subject"))
+                        continue
+                    log.warning("call %s check failed: %s", e["call_id"], exc)
+                except Exception as exc:
+                    log.warning("call %s check failed: %s", e["call_id"], exc)
+            try:
+                last = e.get("last_keepalive")
+                if last is None or now - datetime.fromisoformat(last) >= KEEPALIVE_EVERY:
                     self.graph.keep_alive(e["call_id"])
                     e["last_keepalive"] = now.isoformat()
             except GraphError as exc:
@@ -136,11 +146,21 @@ class CalendarScheduler:
                 log.info("left %r", e.get("subject"))
 
     def run(self, once: bool = False, sleep: Callable[[float], None] = time.sleep) -> None:
+        next_poll = self.now()
+        next_maintenance = next_poll + KEEPALIVE_EVERY
         while True:
+            now = self.now()
             try:
-                self.tick()
+                if now >= next_poll:
+                    next_poll = now + timedelta(seconds=self.s.poll_seconds)
+                    self.tick()
+                elif now >= next_maintenance:
+                    self._maintain_calls(now)
+                    self.store.save()
             except Exception as exc:
                 log.error("tick failed: %s", exc)
+            if now >= next_maintenance:
+                next_maintenance = now + KEEPALIVE_EVERY
             if once:
                 return
-            sleep(self.s.poll_seconds)
+            sleep(max(0, (min(next_poll, next_maintenance) - self.now()).total_seconds()))

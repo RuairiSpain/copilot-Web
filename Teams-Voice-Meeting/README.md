@@ -56,9 +56,9 @@ short `/meet/` URLs carry no tenant ID and are skipped too. Set `ALLOW_EXTERNAL_
 and unverifiable meetings. This is a URL-based guard, not authenticated proof of organizer identity. The manual
 `calendar join-url` command bypasses this scheduler guard.
 
-What `teams-voice calendar run` does, every `POLL_SECONDS`:
+What `teams-voice calendar run` does:
 
-1. `GET /users/{agent}/calendarView` for events starting within `JOIN_LEAD_SECONDS`, or already running.
+1. Every `POLL_SECONDS`, `GET /users/{agent}/calendarView` for events starting within `JOIN_LEAD_SECONDS`, or already running.
 2. Keeps Teams meetings that are not cancelled and not declined.
 3. Parses the join URL (long `meetup-join` or short `/meet/<id>?p=` form, the two forms the Microsoft EchoBot sample accepts)
    and posts a join request to Graph.

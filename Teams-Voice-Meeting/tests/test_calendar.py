@@ -313,6 +313,69 @@ def test_established_calls_get_keepalive_every_15_minutes(tmp_path):
     assert g.keepalives == ["call-1", "call-1"]
 
 
+def test_preexisting_call_without_keepalive_timestamp_is_pinged_after_restart(tmp_path):
+    g, clock = FakeGraph([]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    sch.store.data["old"] = {"status": "joined", "call_id": "old-call",
+                             "end": (T0 + timedelta(hours=2)).isoformat(), "attempts": 1}
+    sch.store.save()
+    scheduler(tmp_path, g, clock).tick()
+    assert g.keepalives == ["old-call"]
+    assert StateStore(str(tmp_path / "state.json")).data["old"]["last_keepalive"] == T0.isoformat()
+
+
+def test_keepalive_continues_when_call_confirmation_and_calendar_fail(tmp_path):
+    g, clock = FakeGraph([event(minutes=120)]), [T0]
+    g.call_state = "establishing"
+    sch = scheduler(tmp_path, g, clock)
+    sch.tick()
+    def down(*a): raise RuntimeError("Graph unavailable")
+    g.calendar_view = down
+    g.get_call = down
+    clock[0] += timedelta(minutes=16)
+    sch.tick()
+    assert g.keepalives == ["call-1"]
+
+
+def test_failed_keepalive_retries_without_blocking_other_calls(tmp_path):
+    g, clock = FakeGraph([]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    for call_id in ("first", "second"):
+        sch.store.data[call_id] = {"status": "joined", "call_id": call_id, "confirmed": True,
+                                   "end": (T0 + timedelta(hours=2)).isoformat(), "attempts": 1,
+                                   "last_keepalive": (T0 - timedelta(minutes=16)).isoformat()}
+    def keep_alive(call_id):
+        if call_id == "first":
+            raise RuntimeError("temporary failure")
+        g.keepalives.append(call_id)
+    g.keep_alive = keep_alive
+    sch.tick()
+    assert g.keepalives == ["second"]
+    assert sch.store.data["first"]["last_keepalive"] == (T0 - timedelta(minutes=16)).isoformat()
+    g.keep_alive = g.keepalives.append
+    clock[0] += timedelta(seconds=30)
+    sch.tick()
+    assert g.keepalives == ["second", "first"]
+
+
+def test_keepalive_runs_between_long_calendar_poll_intervals(tmp_path):
+    g, clock = FakeGraph([event(minutes=120)]), [T0]
+    polls = []
+    def calendar_view(*args):
+        polls.append(clock[0])
+        return g.events
+    g.calendar_view = calendar_view
+    sch = scheduler(tmp_path, g, clock, poll_seconds=3600)
+    def sleep(seconds):
+        clock[0] += timedelta(seconds=seconds)
+        if clock[0] >= T0 + timedelta(minutes=31):
+            raise StopIteration
+    with pytest.raises(StopIteration):
+        sch.run(sleep=sleep)
+    assert polls == [T0]
+    assert g.keepalives == ["call-1", "call-1"]
+
+
 def test_callback_registry_is_bounded_and_rejects_bad_shapes():
     r = CallRegistry()
     for i in range(CallRegistry.MAX_ENTRIES + 50):
