@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from hve_audit.archive import finish_operation, push_snapshot
-from hve_audit.git import GitRepository
+from hve_audit.git import GitError, GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
     EffectivePolicy,
@@ -210,7 +210,7 @@ def retry_remote_archives(
                     registration.audit_repository if registration is not None else None
                 ),
             )
-        except (GitHubError, StoreError) as exc:
+        except (GitHubError, GitError, StoreError, ValueError) as exc:
             failed.append(operation.operation_id)
             updated = OperationRecord.model_validate(
                 {

@@ -98,6 +98,9 @@ validation, and organization discovery check this marker, so ephemeral runner
 SQLite state is not the authority for offboarding. Removing the topic is an
 administrator-controlled re-onboarding action. The token must have permission
 to read and update repository topics.
+Use `hve-audit onboard --re-onboard` only after verifying the remote topic
+has been removed. Re-onboarding is explicit and cannot occur merely because
+the topic lookup succeeds with no marker.
 
 `templates/organization-onboarding.yml` accepts `repository_dispatch` events
 of type `repository_created` as well as daily discovery. GitHub Actions cannot

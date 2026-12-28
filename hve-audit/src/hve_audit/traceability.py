@@ -74,7 +74,7 @@ def collect_exception_approval(
             None,
         )
 
-    final_tree_hash = git_repository.source_tree_hash()
+    final_tree_hash = git_repository.source_tree_hash(final_head_sha)
     review_history = client.list_reviews(repository, pull_request_number)
     latest_by_reviewer: dict[str, tuple[datetime, int, dict[str, Any]]] = {}
     for review in review_history:
@@ -104,6 +104,26 @@ def collect_exception_approval(
         login: str(review.get("state", "")).casefold()
         for login, (_, _, review) in latest_by_reviewer.items()
     }
+    latest_revocation: dict[str, tuple[datetime, int]] = {}
+    for review in review_history:
+        state = str(review.get("state", "")).casefold()
+        if state not in {"dismissed", "changes_requested"}:
+            continue
+        user = review.get("user") or {}
+        login = str(user.get("login", "")).casefold()
+        if not login:
+            continue
+        try:
+            submitted = datetime.fromisoformat(
+                str(review.get("submitted_at")).replace("Z", "+00:00")
+            )
+            identifier = int(review.get("id"))
+        except (TypeError, ValueError):
+            continue
+        if submitted.utcoffset() is None or submitted > checked_at:
+            continue
+        if login not in latest_revocation or (submitted, identifier) > latest_revocation[login]:
+            latest_revocation[login] = (submitted, identifier)
     for login in latest_by_reviewer:
         if login not in allowed or latest_state[login] in {"dismissed", "changes_requested"}:
             continue
@@ -119,6 +139,9 @@ def collect_exception_approval(
                 review_time = datetime.fromisoformat(str(submitted_at).replace("Z", "+00:00"))
                 identifier = int(review.get("id"))
             except (TypeError, ValueError):
+                continue
+            revocation = latest_revocation.get(login)
+            if revocation is not None and (review_time, identifier) <= revocation:
                 continue
             commit_sha = review.get("commit_id")
             if review_time.utcoffset() is None or review_time > checked_at:

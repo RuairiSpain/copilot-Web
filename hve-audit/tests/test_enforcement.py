@@ -157,6 +157,16 @@ class EnforcementTests(unittest.TestCase):
                 required_approvals=-1,
             )
 
+    def test_ruleset_pull_request_rule_requires_review_thread_resolution(self) -> None:
+        payload = ruleset_payload("main", DEFAULT_CHECK_CONTEXT)
+        pull_request_rule = next(
+            rule for rule in payload["rules"] if rule["type"] == "pull_request"
+        )
+        self.assertIs(
+            pull_request_rule["parameters"]["required_review_thread_resolution"],  # type: ignore[index]
+            True,
+        )
+
     def test_drift_detection_rejects_non_strict_status_checks(self) -> None:
         rules = [
             {
@@ -176,8 +186,9 @@ class EnforcementTests(unittest.TestCase):
         jobs = workflow["jobs"]
 
         self.assertIn("pull_request", events)
-        self.assertIn("pull_request_review", events)
+        self.assertIn("merge_group", events)
         self.assertNotIn("workflow_call", events)
+        self.assertNotIn("pull_request_review", events)
         self.assertEqual(jobs["evidence"]["name"], "Validate evidence")
         self.assertEqual(jobs["evidence"]["needs"], ["tests", "hve-review"])
         self.assertNotIn("HVE_AUDIT_GITHUB_TOKEN", str(jobs["tests"]))

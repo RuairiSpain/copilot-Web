@@ -2,9 +2,8 @@ name: HVE Audit Merge Guard
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
-  pull_request_review:
-    types: [submitted, dismissed]
+    types: [opened, synchronize, reopened]
+  merge_group:
 
 permissions:
   contents: read
@@ -24,7 +23,7 @@ jobs:
       - name: Check out pull-request head without a persisted token
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           persist-credentials: false
           path: source
       - name: Check out the exact required workflow repository revision
@@ -60,7 +59,7 @@ jobs:
       - name: Check out pull-request head without a persisted token
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           persist-credentials: false
           path: source
       - name: Check out the exact required workflow repository revision
@@ -94,7 +93,7 @@ jobs:
       - name: Check out pull-request head without a persisted token
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           fetch-depth: 0
           persist-credentials: false
           path: source
@@ -118,12 +117,23 @@ jobs:
           REVIEWED_COMMIT_SHA: ${{ needs.hve-review.outputs.reviewed_sha }}
           TEST_EXECUTION_SHA: ${{ needs.tests.outputs.tested_sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           if [ -z "$REVIEWED_COMMIT_SHA" ] || [ -z "$TEST_EXECUTION_SHA" ]; then
             echo "Trusted review or test job did not report a source commit." >&2
             exit 1
+          fi
+          if [ -z "$PR_NUMBER" ]; then
+            PR_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty')
+          fi
+          if [ -z "$PR_NUMBER" ]; then
+            echo "Cannot associate merge-group evidence with a pull request." >&2
+            exit 1
+          fi
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')
+            BASE_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.base.sha')
           fi
           args=(
             merge-guard
@@ -134,7 +144,14 @@ jobs:
             --head-sha "$HEAD_SHA"
             --reviewed-commit-sha "$REVIEWED_COMMIT_SHA"
             --test-execution-sha "$TEST_EXECUTION_SHA"
+            --work-item-type "${{ vars.HVE_AUDIT_WORK_ITEM_TYPE }}"
             --organization-policy governance/hve-audit/policies/default.yaml
             --upload
           )
+          if [ "${{ vars.HVE_AUDIT_PRODUCTION_IMPACT }}" = "true" ]; then
+            args+=(--production-impact)
+          fi
+          if [ -n "${{ vars.HVE_AUDIT_HVE_VERSION }}" ]; then
+            args+=(--hve-version "${{ vars.HVE_AUDIT_HVE_VERSION }}")
+          fi
           hve-audit "${args[@]}"

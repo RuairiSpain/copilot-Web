@@ -9,7 +9,7 @@ from typing import Any
 from hve_audit.github import GitHubClient, GitHubError
 
 RULESET_NAME = "HVE Audit Merge Guard"
-DEFAULT_CHECK_CONTEXT = "HVE Audit Merge Guard / Validate evidence"
+DEFAULT_CHECK_CONTEXT = "Validate evidence"
 
 
 def _validate_branch(branch: str) -> None:
@@ -55,6 +55,7 @@ def ruleset_payload(
                     "dismiss_stale_reviews_on_push": True,
                     "require_code_owner_review": False,
                     "require_last_push_approval": required_approvals > 0,
+                    "required_review_thread_resolution": True,
                 },
             },
         ],
@@ -130,12 +131,16 @@ def provision_ruleset(
         "include": [repository_name],
         "exclude": [],
     }
-    named = [
-        ruleset
-        for ruleset in client.list_organization_rulesets(owner)
-        if ruleset.get("name") == RULESET_NAME
-        and _ruleset_targets_repository(ruleset, repository_name)
-    ]
+    named: list[dict[str, Any]] = []
+    for summary in client.list_organization_rulesets(owner):
+        if summary.get("name") != RULESET_NAME:
+            continue
+        ruleset_id = summary.get("id")
+        if not isinstance(ruleset_id, int):
+            continue
+        details = client.get_organization_ruleset(owner, ruleset_id)
+        if _ruleset_targets_repository(details, repository_name):
+            named.append(details)
     if len(named) > 1:
         raise GitHubError(409, "duplicate_rulesets", "multiple HVE Audit rulesets exist")
     if named:
@@ -208,6 +213,7 @@ def _has_pull_request_review_protection(
             and count >= required_approvals
             and parameters.get("dismiss_stale_reviews_on_push") is True
             and (required_approvals == 0 or parameters.get("require_last_push_approval") is True)
+            and parameters.get("required_review_thread_resolution") is True
         ):
             return True
     return False

@@ -42,8 +42,11 @@ class GitRepository:
         return result.stdout
 
     def commit_sha(self, revision: str = "HEAD") -> str:
-        if revision != "HEAD" and not _is_object_id(revision):
-            raise GitError("revision must be HEAD or a Git object id")
+        if revision != "HEAD" and not (
+            _is_object_id(revision)
+            or re.fullmatch(r"refs/remotes/hve-audit/recovery/[1-9][0-9]*", revision)
+        ):
+            raise GitError("revision must be HEAD, a Git object id, or an HVE recovery ref")
         sha = (
             self._run("rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}")
             .decode()
@@ -121,6 +124,19 @@ class GitRepository:
         ):
             raise GitError("artifact path must be relative")
         return self._run("show", f"{revision}:{path}")
+
+    def file_exists(self, revision: str, path: str) -> bool:
+        if revision != "HEAD" and not _is_object_id(revision):
+            raise GitError("revision must be HEAD or a Git object id")
+        if (
+            not path
+            or path.startswith("/")
+            or "\x00" in path
+            or ".." in path.replace("\\", "/").split("/")
+        ):
+            raise GitError("artifact path must be relative")
+        entries = self._run("ls-tree", "-z", "--name-only", revision, "--", path).split(b"\0")
+        return any(entry.decode("utf-8", errors="replace") == path for entry in entries)
 
     def fetch_pull_request_head(self, pull_request_number: int, expected_sha: str) -> str:
         if pull_request_number < 1 or not _is_object_id(expected_sha):

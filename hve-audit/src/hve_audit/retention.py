@@ -113,7 +113,9 @@ def plan_remote_partition_prune(
     current = now or datetime.now(UTC)
     repository_info = client.verify_private_audit_repository(audit_repository)
     description = str(repository_info.get("description", ""))
-    if source_repository and description != f"Private HVE Audit evidence for {source_repository}":
+    if source_repository and (
+        description.casefold() != f"Private HVE Audit evidence for {source_repository}".casefold()
+    ):
         raise StoreError(
             "audit repository description does not match the requested source repository"
         )

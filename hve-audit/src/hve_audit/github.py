@@ -401,6 +401,12 @@ class GitHubClient:
             raise ValueError("pull request number must be positive")
         return self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/reviews")
 
+    def list_pull_request_files(self, repo: str, pull_number: int) -> list[dict[str, Any]]:
+        owner, name = self._slug(repo)
+        if pull_number < 1:
+            raise ValueError("pull request number must be positive")
+        return self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/files")
+
     def list_repository_rulesets(self, repo: str) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)
         return self._paginate(

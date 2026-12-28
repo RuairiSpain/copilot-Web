@@ -102,6 +102,16 @@ results and re-run dependency review when versions change.
   explicit merge status, and preserves failed/operational retention categories.
   Recovery fetches and verifies each pending PR's recorded head and refreshes
   approvals before validating that exact commit.
+- PR #100 second follow-up: base-revision policy reads distinguish an absent
+  file from Git failures; fresh-store onboarding checks the durable offboarding
+  topic and requires explicit re-onboarding; archived/fork registrations can
+  be offboarded locally. Exception cleanup history is read from PR file history,
+  revocations invalidate earlier approvals, final revisions hash the PR commit,
+  and reconciliation catches Git/API/value failures per operation. Rulesets fetch
+  full organization ruleset details, require explicit review-thread resolution,
+  and use the actual evidence job name. The merge template removes unsupported
+  review triggers, adds merge-group revalidation, and passes trusted work-item,
+  impact, and HVE version values.
 
 ## Phase status
 

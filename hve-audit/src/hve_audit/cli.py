@@ -97,6 +97,11 @@ def build_parser() -> argparse.ArgumentParser:
     onboard.add_argument(
         "--provision", action="store_true", help="create or verify its private audit repository"
     )
+    onboard.add_argument(
+        "--re-onboard",
+        action="store_true",
+        help="re-enable a disabled registration after removing the remote offboarding topic",
+    )
     onboard.add_argument("--partition", choices=["monthly", "annual", "none"], default="monthly")
 
     offboard = commands.add_parser(
@@ -336,10 +341,12 @@ def _policy_sha(policy: EffectivePolicy) -> str:
 
 
 def _repository_policy_at_revision(git: GitRepository, revision: str) -> PolicyDocument:
+    if not git.file_exists(revision, ".hve-audit.yaml"):
+        return PolicyDocument()
     try:
         content = git.file_content(revision, ".hve-audit.yaml")
     except GitError:
-        return PolicyDocument()
+        raise
     return load_policy_content(content, source=f"repository policy at {revision}")
 
 
@@ -368,24 +375,27 @@ def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
         repository = str(item["full_name"])
         name = repository.split("/", 1)[1]
         is_audit_repository = _is_audit_repository_name(name)
-        if (
-            (item.get("fork") is True and not args.include_forks)
-            or (item.get("archived") is True and not args.include_archived)
-            or is_audit_repository
-        ):
-            skipped.append(repository)
-            continue
-        if "hve-audit-offboarded" in {
-            topic.casefold() for topic in client.get_repository_topics(repository)
-        }:
-            skipped.append(repository)
-            continue
-        existing = registrations.get(repository.casefold())
-        if existing is not None and not existing.enabled:
-            skipped.append(repository)
-            continue
-        audit_repository = existing.audit_repository if existing else None
         try:
+            if (
+                (item.get("fork") is True and not args.include_forks)
+                or (item.get("archived") is True and not args.include_archived)
+                or is_audit_repository
+            ):
+                skipped.append(repository)
+                continue
+            topics = {topic.casefold() for topic in client.get_repository_topics(repository)}
+            if "hve-audit-offboarded" in topics:
+                skipped.append(repository)
+                continue
+            existing = registrations.get(repository.casefold())
+            if (
+                existing is not None
+                and not existing.enabled
+                and not getattr(args, "re_onboard", False)
+            ):
+                skipped.append(repository)
+                continue
+            audit_repository = existing.audit_repository if existing else None
             if args.provision:
                 candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
                 audit_repository = (existing.audit_repository if existing else None) or candidate
@@ -478,7 +488,7 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 ),
                 None,
             )
-            if existing is not None and not existing.enabled:
+            if existing is not None and not existing.enabled and not args.re_onboard:
                 _json(
                     {
                         "status": "skipped",
@@ -519,7 +529,13 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             ),
             None,
         )
-        if existing is not None and not existing.enabled:
+        if existing is not None and not existing.enabled and not args.re_onboard:
+            _json({"status": "skipped", "reason": "repository is offboarded"})
+            return 0
+        client = GitHubClient()
+        if "hve-audit-offboarded" in {
+            topic.casefold() for topic in client.get_repository_topics(repository)
+        }:
             _json({"status": "skipped", "reason": "repository is offboarded"})
             return 0
         if args.provision:
@@ -545,11 +561,24 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         repository = _repository(root, args.repository)
         client = GitHubClient()
         source = client.get_repository(repository)
-        if source.get("archived") is True or source.get("fork") is True:
-            raise PolicyError("archived or forked repositories cannot be offboarded")
-        client.set_repository_topic(repository, "hve-audit-offboarded", enabled=True)
+        remote_marker = False
+        if source.get("archived") is not True:
+            try:
+                client.set_repository_topic(repository, "hve-audit-offboarded", enabled=True)
+                remote_marker = True
+            except GitHubError as exc:
+                remote_marker = False
+                remote_marker_error = str(exc)
+        else:
+            remote_marker_error = "archived repositories cannot accept topic updates"
         registration = store.offboard_repository(tenant=_tenant(repository), repository=repository)
-        _json(registration.model_dump(mode="json"))
+        payload = registration.model_dump(mode="json")
+        payload["remote_offboarding_marker"] = remote_marker
+        if not remote_marker:
+            payload["remote_offboarding_marker_error"] = locals().get(
+                "remote_marker_error", "remote topic marker could not be updated"
+            )
+        _json(payload)
         return 0
 
     if args.command == "status":
