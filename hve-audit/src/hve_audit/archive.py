@@ -130,6 +130,12 @@ def create_snapshot(
                 for item in pr_files
                 if isinstance(item, dict) and str(item.get("filename")) in exception_paths
             )
+            list_commits = getattr(github_client, "list_pull_request_commits", None)
+            if callable(list_commits):
+                for commit_data in list_commits(repository_name, pull_request_number):
+                    for item in commit_data.get("files", []):
+                        if isinstance(item, dict) and str(item.get("filename")) in exception_paths:
+                            changed_exception_paths.add(str(item["filename"]))
         except (GitHubError, ValueError):
             raise EvidenceSecurityError(
                 "cannot verify exception request history for the pull request"

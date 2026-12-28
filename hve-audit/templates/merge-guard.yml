@@ -124,6 +124,18 @@ jobs:
             echo "Trusted review or test job did not report a source commit." >&2
             exit 1
           fi
+          if [ -z "${{ vars.HVE_AUDIT_WORK_ITEM_TYPE }}" ]; then
+            echo "Configure HVE_AUDIT_WORK_ITEM_TYPE with a trusted centrally controlled value." >&2
+            exit 1
+          fi
+          if [ -z "${{ vars.HVE_AUDIT_HVE_VERSION }}" ]; then
+            echo "Configure HVE_AUDIT_HVE_VERSION with the trusted reviewed HVE version." >&2
+            exit 1
+          fi
+          case "${{ vars.HVE_AUDIT_PRODUCTION_IMPACT }}" in
+            true|false) ;;
+            *) echo "Configure HVE_AUDIT_PRODUCTION_IMPACT as true or false." >&2; exit 1 ;;
+          esac
           if [ -z "$PR_NUMBER" ]; then
             PR_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty')
           fi

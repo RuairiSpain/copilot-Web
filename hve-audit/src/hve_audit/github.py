@@ -407,6 +407,24 @@ class GitHubClient:
             raise ValueError("pull request number must be positive")
         return self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/files")
 
+    def list_pull_request_commits(self, repo: str, pull_number: int) -> list[dict[str, Any]]:
+        owner, name = self._slug(repo)
+        if pull_number < 1:
+            raise ValueError("pull request number must be positive")
+        commits = self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/commits")
+        with_files: list[dict[str, Any]] = []
+        for commit in commits:
+            sha = commit.get("sha") if isinstance(commit, dict) else None
+            if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", sha):
+                continue
+            _, data = self.request(
+                "GET",
+                f"/repos/{quote(owner)}/{quote(name)}/commits/{quote(sha, safe='')}",
+            )
+            if isinstance(data, dict):
+                with_files.append(data)
+        return with_files
+
     def list_repository_rulesets(self, repo: str) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)
         return self._paginate(

@@ -620,6 +620,14 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         )
         if registration is not None and not registration.enabled:
             raise PolicyError("governance is disabled because this repository is offboarded")
+        if args.upload:
+            client = GitHubClient()
+            if "hve-audit-offboarded" in {
+                topic.casefold() for topic in client.get_repository_topics(repository)
+            }:
+                raise PolicyError("governance is disabled because this repository is offboarded")
+        else:
+            client = None
         git = GitRepository(root)
         changed = git.changed_files(args.base_sha) if args.base_sha else []
         policy = _effective_policy(
