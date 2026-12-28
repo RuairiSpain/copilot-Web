@@ -29,6 +29,7 @@ module.exports = {
     DRIFT_RECOMMENDED_MODES: drift.RECOMMENDED_MODES,
     detectAnomalies: anomalies.detectAnomalies,
     reconcileAnomalies: anomalies.reconcileAnomalies,
+    migrateRepoPropertyAnomalyKey: anomalies.migrateRepoPropertyAnomalyKey,
     ANOMALY_CHECKS: anomalies.CHECKS,
     ANOMALY_SPIKE_DEFAULTS: anomalies.DEFAULT_SPIKE
 };

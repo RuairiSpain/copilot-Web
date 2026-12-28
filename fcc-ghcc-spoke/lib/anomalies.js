@@ -5,6 +5,7 @@ var budgetmap = require('./budgetmap');
 var resolveMod = require('./resolve');
 var planMod = require('./plan');
 var reconcileMod = require('./reconcile');
+var errors = require('./errors');
 
 var lower = util.lower;
 var key = util.key;
@@ -40,6 +41,27 @@ function addDays(iso, delta) {
 
 function fixed(n) {
     return (Math.round(n * 100) / 100).toFixed(2);
+}
+
+function exactIdentity(value) {
+    var text = JSON.stringify([value]);
+    var out = '';
+    var i;
+    for (i = 0; i < text.length; i++) {
+        out += ('0000' + text.charCodeAt(i).toString(16)).slice(-4);
+    }
+    return 'v2-' + out;
+}
+
+function migrateRepoPropertyAnomalyKey(legacyKey, discriminator) {
+    var separator = typeof legacyKey === 'string' ? legacyKey.lastIndexOf(':') : -1;
+    var oldSuffix = separator >= 0 ? legacyKey.slice(separator + 1) : '';
+    if (typeof legacyKey !== 'string' || legacyKey.indexOf(CHECKS.REPO_PROPERTY + ':Repo:') !== 0 ||
+            separator <= (CHECKS.REPO_PROPERTY + ':Repo:').length || !/^[0-9a-z]+$/.test(oldSuffix) ||
+            typeof discriminator !== 'string' || util.hash(discriminator) !== oldSuffix) {
+        throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'legacy repo-property key and verified value do not match');
+    }
+    return legacyKey.slice(0, separator + 1) + exactIdentity(discriminator);
 }
 
 function repoIdentity(org, repo) {
@@ -150,7 +172,8 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     }
 
     function add(check, subject, severity, message, discriminator, details, keySubject) {
-        var itemKey = check + ':' + (keySubject || subject) + ':' + util.hash(String(discriminator));
+        var itemKey = check + ':' + (keySubject || subject) + ':' +
+            (check === CHECKS.REPO_PROPERTY ? exactIdentity(String(discriminator)) : util.hash(String(discriminator)));
         if (itemKeys[itemKey]) { return; }
         itemKeys[itemKey] = true;
         items.push({
@@ -445,6 +468,12 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
 function reconcileAnomalies(detected, existing, availability) {
     var available = availability || detected.availability || {};
     var repoCoverage = normalizeRepoCoverage(available);
+    (existing || []).forEach(function (r) {
+        if (r.key.indexOf(CHECKS.REPO_PROPERTY + ':') === 0 &&
+                /^[0-9a-z]+$/.test(r.key.slice(r.key.lastIndexOf(':') + 1))) {
+            throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'legacy repo-property anomaly keys require migration before reconciliation');
+        }
+    });
     var records = (existing || []).map(function (r) {
         if (r.state === 'resolved' && /^(budget_threshold|pool_threshold):/.test(r.key)) {
             return { key: r.key, state: 'accepted' };
@@ -471,6 +500,7 @@ function reconcileAnomalies(detected, existing, availability) {
 module.exports = {
     detectAnomalies: detectAnomalies,
     reconcileAnomalies: reconcileAnomalies,
+    migrateRepoPropertyAnomalyKey: migrateRepoPropertyAnomalyKey,
     CHECKS: CHECKS,
     DEFAULT_SPIKE: DEFAULT_SPIKE
 };

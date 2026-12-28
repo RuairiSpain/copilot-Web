@@ -4,6 +4,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var lib = require('../lib');
 var f = require('./plan-fixtures');
+var util = require('../lib/util');
 
 /* GitHub as desired(), plus the budget the UNALLOCATED fallback also needs (PRD: every cost center has a budget). */
 function clean() {
@@ -150,6 +151,29 @@ test('repos with no property or an invalid value are medium severity, and a like
     assert.match(by['Repo:acme-platform/typo'].message, /did you mean "Platform"/);
     assert.equal(by['Repo:acme-platform/wild'].details.proposed, null);
     assert.match(by['Repo:acme-platform/bare'].message, /no cost_center property/);
+});
+
+test('repo-property keys distinguish colliding values and migrate only from verified history', function () {
+    var o = clean();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'app', value: 'ab' }];
+    var first = one(detect(o), 'repo_property');
+    o.repoProperties[0].value = 'bA';
+    var second = one(detect(o), 'repo_property');
+    assert.equal(util.hash('ab'), util.hash('bA'));
+    assert.notEqual(first.key, second.key);
+    var legacy = 'repo_property:Repo:acme-platform/app:' + util.hash('ab');
+    assert.throws(function () { lib.reconcileAnomalies([second], [{ key: legacy, state: 'dismissed' }]); },
+        function (e) { return e.kind === 'precondition'; });
+    assert.equal(lib.migrateRepoPropertyAnomalyKey(legacy, 'ab'), first.key);
+    assert.throws(function () { lib.migrateRepoPropertyAnomalyKey(legacy, 'different'); },
+        function (e) { return e.kind === 'precondition'; });
+    assert.throws(function () { lib.migrateRepoPropertyAnomalyKey(null, 'ab'); },
+        function (e) { return e.kind === 'precondition'; });
+    var existing = [{ key: lib.migrateRepoPropertyAnomalyKey(legacy, 'ab'), state: 'dismissed' }];
+    assert.equal(lib.reconcileAnomalies([first], existing).unchanged.length, 1);
+    assert.equal(lib.reconcileAnomalies([second], existing).create.length, 1);
+    o.repoProperties.push({ org: 'acme-platform', repo: 'app', value: 'ab' });
+    assert.equal(detect(o).filter(function (item) { return item.check === 'repo_property'; }).length, 2);
 });
 
 test('an override past its expiry that is still in GitHub is medium severity', function () {
