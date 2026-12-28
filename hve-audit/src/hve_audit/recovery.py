@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from hve_audit.archive import finish_operation, push_snapshot
 from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
-from hve_audit.models import EffectivePolicy, OperationRecord
+from hve_audit.models import (
+    EffectivePolicy,
+    EvidenceSnapshot,
+    OperationRecord,
+)
 from hve_audit.security import SanitizedFile
 from hve_audit.storage import LocalArchive, StoreError
 from hve_audit.validation import validate_snapshot
@@ -46,7 +51,7 @@ def retry_remote_archives(
     repository: str,
     partition: str,
     root: Path,
-    policy: EffectivePolicy,
+    policy_resolver: Callable[[EvidenceSnapshot], EffectivePolicy],
 ) -> dict[str, int | list[str]]:
     completed: list[str] = []
     failed: list[str] = []
@@ -61,17 +66,26 @@ def retry_remote_archives(
                 tenant=tenant,
                 repository=repository,
             )
-            stored_approvals = store.list_approvals(
-                tenant=tenant,
-                repository=repository,
-                pull_request_number=snapshot.change.pull_request_number,
+            snapshot_policy = policy_resolver(snapshot)
+            stored_approvals = (
+                store.list_approvals(
+                    tenant=tenant,
+                    repository=repository,
+                    pull_request_number=snapshot.change.pull_request_number,
+                )
+                if snapshot.change.pull_request_number is not None
+                else []
             )
             approvals_by_key = {
                 (
-                    approval.github_review_id,
-                    approval.approver.casefold(),
-                    approval.role,
-                    approval.approved_at,
+                    ("github", approval.github_review_id, approval.role.casefold())
+                    if approval.github_review_id is not None
+                    else (
+                        "local",
+                        approval.approver.casefold(),
+                        approval.role,
+                        approval.approved_at,
+                    )
                 ): approval
                 for approval in (*snapshot.approvals, *stored_approvals)
             }
@@ -108,7 +122,7 @@ def retry_remote_archives(
                 )
             report = validate_snapshot(
                 snapshot,
-                policy,
+                snapshot_policy,
                 GitRepository(root),
                 store,
                 expected_repository=repository,

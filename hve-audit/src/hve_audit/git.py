@@ -88,7 +88,17 @@ class GitRepository:
             raise GitError("base revision must be a Git object id")
         if head != "HEAD" and not _is_object_id(head):
             raise GitError("head revision must be HEAD or a Git object id")
-        result = self._run("diff", "--name-only", "-z", "--no-renames", base, head, "--")
+        merge_base = self._run(
+            "merge-base",
+            "--",
+            base,
+            head,
+        ).strip()
+        if not _is_object_id(merge_base.decode()):
+            raise GitError("git returned an invalid merge-base object id")
+        result = self._run(
+            "diff", "--name-only", "-z", "--no-renames", merge_base.decode(), head, "--"
+        )
         files = []
         for raw_path in result.split(b"\0"):
             if not raw_path:
@@ -97,6 +107,18 @@ class GitRepository:
             if not _is_tracking_path(path):
                 files.append(path)
         return sorted(set(files))
+
+    def file_content(self, revision: str, path: str) -> bytes:
+        if revision != "HEAD" and not _is_object_id(revision):
+            raise GitError("revision must be HEAD or a Git object id")
+        if (
+            not path
+            or path.startswith("/")
+            or "\x00" in path
+            or ".." in path.replace("\\", "/").split("/")
+        ):
+            raise GitError("artifact path must be relative")
+        return self._run("show", f"{revision}:{path}")
 
     def remote_repository(self) -> str:
         remote = self._run("remote", "get-url", "origin").decode().strip()

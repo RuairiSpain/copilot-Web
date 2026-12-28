@@ -53,6 +53,15 @@ results and re-run dependency review when versions change.
 - Validation cannot accept exceptions without an evidence hash or with a
   future approval timestamp/overdue required follow-up. Retention deletion
   independently excludes protected snapshots.
+- Follow-up review fixes include stable archive names for long source names,
+  merge-base changed-file comparison, quoted credential redaction,
+  authoritative review states including dismissed reviews, snapshot-specific
+  recovery policy, PR base-SHA enforcement, exact evidence filename
+  classification, snapshot-keyed reporting, and review-status reconciliation.
+- Remaining review findings: protected remote manifest state, remote
+  object/manifest concurrency, remote directory completeness, and some
+  final GitHub review-plan freshness details require a production operator
+  and external approval event integration to close fully.
 
 ## Phase status
 

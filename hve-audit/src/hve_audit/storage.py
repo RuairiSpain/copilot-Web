@@ -477,8 +477,34 @@ class LocalArchive:
                 or existing["repository"] != link.repository.casefold()
             ):
                 raise StoreError("trace-link identifier already belongs to another tenant")
-            if existing["record_json"] != link.model_dump_json():
-                raise StoreError("trace links are immutable once recorded")
+            existing_link = TraceLink.model_validate_json(existing["record_json"])
+            unchanged_identity = (
+                existing_link.tenant == link.tenant
+                and existing_link.repository == link.repository
+                and existing_link.relation == link.relation
+                and existing_link.source_id == link.source_id
+                and existing_link.target_id == link.target_id
+                and existing_link.source_sha256 == link.source_sha256
+            )
+            if not unchanged_identity:
+                raise StoreError("trace-link identity fields are immutable once recorded")
+            if existing_link.verified != link.verified:
+                updated = TraceLink.model_validate(
+                    {
+                        **link.model_dump(mode="python"),
+                        "recorded_at": existing_link.recorded_at,
+                    }
+                )
+                try:
+                    with self._connect() as connection:
+                        connection.execute(
+                            "UPDATE trace_links SET record_json=? WHERE link_id=?",
+                            (updated.model_dump_json(), link.link_id),
+                        )
+                except sqlite3.Error as exc:
+                    raise StoreError(
+                        f"cannot update trace-link state: {type(exc).__name__}"
+                    ) from exc
             return
         try:
             with self._connect() as connection:
@@ -499,9 +525,35 @@ class LocalArchive:
         except sqlite3.Error as exc:
             raise StoreError(f"cannot save trace link: {type(exc).__name__}") from exc
 
-    def save_approval(self, approval: ApprovalRecord, *, tenant: str, repository: str) -> None:
+    def save_approval(
+        self, approval: ApprovalRecord, *, tenant: str, repository: str, authoritative: bool = False
+    ) -> None:
         try:
             with self._connect() as connection:
+                if approval.github_review_id is not None:
+                    identity = (
+                        _tenant_slug(tenant),
+                        repository.casefold(),
+                        approval.pull_request_number,
+                        approval.role,
+                        approval.github_review_id,
+                    )
+                    if authoritative:
+                        connection.execute(
+                            """DELETE FROM approvals
+                               WHERE tenant=? AND repository=? AND pull_request_number=?
+                               AND lower(role)=lower(?)
+                               AND json_extract(record_json, '$.github_review_id')=?""",
+                            identity,
+                        )
+                    elif connection.execute(
+                        """SELECT 1 FROM approvals
+                           WHERE tenant=? AND repository=? AND pull_request_number=?
+                           AND lower(role)=lower(?)
+                           AND json_extract(record_json, '$.github_review_id')=?""",
+                        identity,
+                    ).fetchone():
+                        return
                 connection.execute(
                     """INSERT OR IGNORE INTO approvals
                        (tenant, repository, pull_request_number, source_commit_sha,
@@ -573,6 +625,32 @@ class LocalArchive:
                 )
         except sqlite3.Error as exc:
             raise StoreError(f"cannot save security finding: {type(exc).__name__}") from exc
+
+    def clear_unavailable_findings(
+        self,
+        *,
+        tenant: str,
+        repository: str,
+        source: str,
+    ) -> int:
+        try:
+            with self._connect() as connection:
+                cursor = connection.execute(
+                    """DELETE FROM findings
+                       WHERE tenant=? AND repository=? AND finding_id=?""",
+                    (
+                        _tenant_slug(tenant),
+                        repository.casefold(),
+                        f"unavailable:{source}",
+                    ),
+                )
+                deleted = cursor.rowcount
+                connection.commit()
+                return deleted
+        except sqlite3.Error as exc:
+            raise StoreError(
+                f"cannot reconcile security source status: {type(exc).__name__}"
+            ) from exc
 
     def register_repository(self, registration: RepositoryRegistration) -> None:
         tenant = _tenant_slug(registration.tenant)
@@ -745,13 +823,13 @@ class LocalArchive:
         for snapshot in self.list_snapshots(tenant=tenant, repository=repository):
             if snapshot.protected or (policy.retention.protect_active and snapshot.active):
                 continue
-            days = {
-                "merged": policy.retention.merged_days,
-                "unmerged": policy.retention.unmerged_days,
-                "abandoned": policy.retention.abandoned_days,
-                "failed": policy.retention.failed_days,
-                "operational": policy.retention.operational_days,
-            }[snapshot.category]
+            category_field = f"{snapshot.category}_days"
+            if category_field in policy.retention.model_fields_set:
+                days = getattr(policy.retention, category_field)
+            elif "days" in policy.retention.model_fields_set:
+                days = policy.retention.days
+            else:
+                days = getattr(policy.retention, category_field)
             if snapshot.generated_at + timedelta(days=days) <= current:
                 candidates.append(snapshot)
         return candidates
@@ -906,11 +984,8 @@ class LocalArchive:
 
 
 def artifact_kind_for_path(path: str) -> ArtifactKind:
-    name = Path(path).stem.casefold().replace("-", "_")
-    tokens = set(name.split("_"))
-    for candidate in ArtifactKind:
-        if candidate.value in name or candidate.value in tokens:
-            return candidate
+    name = Path(path).stem.casefold().replace("-", "_").replace(".", "_")
+    tokens = set(name.replace(" ", "_").split("_"))
     if "plan" in tokens:
         return ArtifactKind.PLAN
     if "research" in tokens:
@@ -925,8 +1000,13 @@ def artifact_kind_for_path(path: str) -> ArtifactKind:
         return ArtifactKind.TESTS
     if "requirement" in tokens or "requirements" in tokens:
         return ArtifactKind.WORK_ITEM
-    if "summary" in tokens or "implementation" in tokens:
+    if "summary" in tokens:
         return ArtifactKind.IMPLEMENTATION_SUMMARY
+    if "implementation" in tokens:
+        return ArtifactKind.IMPLEMENTATION_SUMMARY
+    for kind in ArtifactKind:
+        if f"_{kind.value}_" in f"_{name}_":
+            return kind
     return ArtifactKind.IMPLEMENTATION
 
 

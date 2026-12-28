@@ -10,7 +10,12 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from hve_audit.archive import finish_operation, push_snapshot, start_operation
+from hve_audit.archive import (
+    audit_repository_name,
+    finish_operation,
+    push_snapshot,
+    start_operation,
+)
 from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
@@ -27,23 +32,35 @@ from hve_audit.models import (
     PolicySettings,
     Profile,
     RepositoryRegistration,
+    RetentionSettings,
     ValidationReport,
 )
 from hve_audit.policy import PolicyEngine, PolicyError
 from hve_audit.recovery import retry_remote_archives
 from hve_audit.reporting import build_report
+from hve_audit.retention import _retention_days
 from hve_audit.security import (
     EvidenceSecurityError,
     SanitizedFile,
     collect_files,
     sanitize_text,
 )
-from hve_audit.storage import LocalArchive, StoreError
-from hve_audit.traceability import sync_pull_request_events
+from hve_audit.storage import LocalArchive, StoreError, artifact_kind_for_path
+from hve_audit.traceability import collect_approvals, sync_pull_request_events
 from hve_audit.validation import _authorized_approval, _valid_exception
 
 
 class PolicyTests(unittest.TestCase):
+    def test_retention_explicit_fields_survive_policy_overlays(self) -> None:
+        organization = PolicyDocument(
+            hve_audit=PolicySettings(retention=RetentionSettings(days=730, merged_days=500))
+        )
+        central = PolicyDocument(hve_audit=PolicySettings(profile=Profile.MINIMAL))
+        policy = PolicyEngine().resolve(organization, central=central)
+        self.assertEqual(policy.retention.model_fields_set, {"days", "merged_days"})
+        self.assertEqual(_retention_days(policy.retention, "unmerged"), 730)
+        self.assertEqual(_retention_days(policy.retention, "merged"), 500)
+
     def test_allowed_repository_profile_override_is_applied(self) -> None:
         organization = PolicyDocument(
             organization="example",
@@ -67,6 +84,37 @@ class PolicyTests(unittest.TestCase):
 
         with self.assertRaisesRegex(PolicyError, "may not override rules"):
             PolicyEngine().resolve(organization, repository=repository)
+
+
+class ArchiveNameTests(unittest.TestCase):
+    def test_fitting_names_and_source_punctuation_are_preserved(self) -> None:
+        now = datetime.now(UTC)
+        name = "a" * 90
+        self.assertEqual(
+            audit_repository_name(f"example/{name}", now, "none"), f"example/{name}-hve-audit"
+        )
+        self.assertEqual(
+            audit_repository_name("example/app-", now, "none"), "example/app--hve-audit"
+        )
+        self.assertEqual(
+            audit_repository_name("example/app.", now, "none"), "example/app.-hve-audit"
+        )
+
+    def test_long_repository_names_keep_marker_and_discriminator(self) -> None:
+        first = audit_repository_name(
+            "example/" + "a" * 90,
+            datetime.now(UTC),
+            "none",
+        )
+        second = audit_repository_name(
+            "example/" + "b" * 90,
+            datetime.now(UTC),
+            "none",
+        )
+
+        self.assertNotEqual(first, second)
+        self.assertIn("-hve-audit", first)
+        self.assertLessEqual(len(first.split("/", 1)[1]), 100)
 
 
 class ExceptionValidationTests(unittest.TestCase):
@@ -152,6 +200,19 @@ class ApprovalAuthorizationTests(unittest.TestCase):
 
 
 class EvidenceSecurityTests(unittest.TestCase):
+    def test_quoted_and_bare_credentials_with_escapes(self) -> None:
+        for raw in (
+            r'''"password": "word with spaces, and 'quotes' and \"escapes\""''',
+            r"""'password': 'word with "quotes" and \'escapes\''""",
+            '"password": abcdefghijk',
+        ):
+            with self.subTest(raw=raw):
+                sanitized, findings = sanitize_text(raw)
+                self.assertIn("[REDACTED]", sanitized)
+                self.assertNotIn("escapes", sanitized)
+                self.assertNotIn("abcdefghijk", sanitized)
+                self.assertTrue(findings)
+
     def test_known_github_token_is_redacted_before_storage(self) -> None:
         raw = "token = ghp_" + "A" * 36
 
@@ -160,6 +221,15 @@ class EvidenceSecurityTests(unittest.TestCase):
         self.assertIn("REDACTED", sanitized)
         self.assertNotIn("A" * 36, sanitized)
         self.assertEqual(findings, ("github_token",))
+
+    def test_quoted_credential_keys_are_redacted(self) -> None:
+        raw = '{"client_secret": "value-that-must-not-be-retained"}'
+
+        sanitized, findings = sanitize_text(raw)
+
+        self.assertIn("[REDACTED]", sanitized)
+        self.assertNotIn("value-that-must-not-be-retained", sanitized)
+        self.assertTrue(findings)
 
     def test_collection_rejects_intermediate_symlink(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -365,6 +435,43 @@ class RemoteArchiveTests(unittest.TestCase):
             with self.assertRaisesRegex(StoreError, "remote evidence object"):
                 push_snapshot(snapshot, store, client, partition="none")
 
+    def test_manifest_compares_metadata_but_not_collection_timestamps(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            commit = "a" * 40
+            content = b"plan"
+            file = SanitizedFile("plan.md", content, hashlib.sha256(content).hexdigest(), ())
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                ),
+                change=EvidenceChange(final_head_sha=commit),
+                files=[file],
+                metadata={"profile": "standard"},
+            )
+            previous = snapshot.model_dump(mode="json")
+            previous["generated_at"] = (snapshot.generated_at - timedelta(days=1)).isoformat()
+            previous["artifacts"][0]["generated_at"] = previous["generated_at"]
+            previous["active"] = not snapshot.active
+            client = self.PartialRemote(json.dumps(previous).encode(), object_content=content)
+            self.assertEqual(
+                push_snapshot(snapshot, store, client, partition="none")[1], "already-archived"
+            )
+            previous["metadata"]["profile"] = "critical"
+            client.manifest = json.dumps(previous).encode()
+            with self.assertRaisesRegex(StoreError, "conflicting evidence"):
+                push_snapshot(snapshot, store, client, partition="none")
+
+
+class ArtifactKindTests(unittest.TestCase):
+    def test_canonical_kinds_and_boundaries(self) -> None:
+        for kind in ("work_item", "approval", "release", "exception", "operation"):
+            with self.subTest(kind=kind):
+                self.assertEqual(artifact_kind_for_path(f"prefix-{kind}.md"), kind)
+        self.assertEqual(artifact_kind_for_path("disapproval.md"), "implementation")
+        self.assertEqual(artifact_kind_for_path("security-review.md"), "review")
+
 
 class GitHubContentTests(unittest.TestCase):
     class Response:
@@ -513,6 +620,7 @@ class TraceabilityTests(unittest.TestCase):
         def __init__(self, commit_sha: str, submitted_at: str) -> None:
             self.commit_sha = commit_sha
             self.submitted_at = submitted_at
+            self.state = "APPROVED"
 
         def list_reviews(self, repository: str, pull_number: int) -> list[dict[str, object]]:
             return [
@@ -521,7 +629,7 @@ class TraceabilityTests(unittest.TestCase):
                     "user": {"login": "reviewer"},
                     "commit_id": self.commit_sha,
                     "submitted_at": self.submitted_at,
-                    "state": "APPROVED",
+                    "state": self.state,
                 }
             ]
 
@@ -584,6 +692,111 @@ class TraceabilityTests(unittest.TestCase):
             self.assertEqual(len(approvals), 1)
             self.assertEqual(approvals[0].approver, "reviewer")
             self.assertEqual(approvals[0].artifact_sha256, git.source_tree_hash())
+            snapshot = snapshot.model_copy(update={"approvals": approvals})
+            client.state = "DISMISSED"
+            sync_pull_request_events(
+                client, store, snapshot, policy, tenant="example", git_repository=git
+            )
+            updated = store.list_approvals(tenant="example", repository="example/app")
+            self.assertEqual([item.review_state for item in updated], ["dismissed"])
+
+    def test_review_dismissal_replaces_authoritative_approval(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory))
+            approved = ApprovalRecord(
+                approver="reviewer",
+                role="pr_reviewer",
+                approved_at=datetime.now(UTC),
+                artifact_sha256="b" * 64,
+                source_commit_sha="a" * 40,
+                pull_request_number=7,
+                review_state="approved",
+                github_review_id=19,
+            )
+            dismissed = approved.model_copy(update={"review_state": "dismissed"})
+            store.save_approval(approved, tenant="example", repository="example/app")
+            store.save_approval(
+                dismissed, tenant="example", repository="example/app", authoritative=True
+            )
+            store.save_approval(approved, tenant="example", repository="example/app")
+            records = store.list_approvals(tenant="example", repository="example/app")
+            self.assertEqual([record.review_state for record in records], ["dismissed"])
+
+    def test_cross_repository_work_item_is_preserved_unverified(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = GitRepository(root)
+            now = datetime.now(UTC)
+            snapshot = EvidenceSnapshot(
+                snapshot_id="a" * 24,
+                source=EvidenceSource(
+                    repository="example/app", commit_sha="b" * 40, tree_sha="c" * 40
+                ),
+                change=EvidenceChange(
+                    final_head_sha="b" * 40, pull_request_number=7, work_item_ids=["other/repo#12"]
+                ),
+                generated_at=now,
+                metadata={"source_tree_hash": "d" * 64},
+            )
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(
+                        integrations=IntegrationSettings(
+                            github_issues=True, actions=False, releases=False
+                        )
+                    )
+                )
+            )
+            store = LocalArchive(root / "archive")
+            client = self.ReviewClient("b" * 40, now.isoformat())
+            sync_pull_request_events(
+                client, store, snapshot, policy, tenant="example", git_repository=git
+            )
+            links = [
+                link
+                for link in store.list_trace_links(tenant="example")
+                if link.relation == "work_item"
+            ]
+            self.assertEqual(
+                [(link.target_id, link.verified) for link in links], [("other/repo#12", False)]
+            )
+
+    def test_review_matches_any_sanitized_historical_plan(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            GitFreshnessTests.run_git(root, "init", "-q")
+            GitFreshnessTests.run_git(root, "config", "user.email", "test@example.invalid")
+            GitFreshnessTests.run_git(root, "config", "user.name", "HVE Audit Test")
+            tracking = root / ".copilot-tracking"
+            tracking.mkdir()
+            (tracking / "z-plan.md").write_text('password: "example value, keep private"\n')
+            GitFreshnessTests.run_git(root, "add", ".copilot-tracking")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "reviewed plan")
+            git = GitRepository(root)
+            reviewed = git.commit_sha()
+            (tracking / "a-plan.md").write_text("new plan\n")
+            GitFreshnessTests.run_git(root, "add", ".copilot-tracking")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "add plan")
+            files = collect_files(root, [".copilot-tracking/*.md"])
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(approval_roles={"technical_lead": {"reviewer"}})
+                )
+            )
+            client = self.ReviewClient(reviewed, datetime.now(UTC).isoformat())
+            approvals = collect_approvals(
+                client,
+                git,
+                repository_name="example/app",
+                pull_request_number=7,
+                final_head_sha=git.commit_sha(),
+                source_tree_hash=git.source_tree_hash(),
+                files=[(item.path, item.sha256) for item in files],
+                policy=policy,
+            )
+            lead = next(item for item in approvals if item.role == "technical_lead")
+            plan = next(item for item in files if item.path.endswith("z-plan.md"))
+            self.assertEqual(lead.artifact_sha256, plan.sha256)
 
 
 class RecoveryTests(unittest.TestCase):
@@ -608,10 +821,16 @@ class RecoveryTests(unittest.TestCase):
             GitFreshnessTests.run_git(root, "init", "-q")
             GitFreshnessTests.run_git(root, "config", "user.email", "test@example.invalid")
             GitFreshnessTests.run_git(root, "config", "user.name", "HVE Audit Test")
+            (root / "app.py").write_text("value = 1\n", encoding="utf-8")
+            GitFreshnessTests.run_git(root, "add", "app.py")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "base")
+            base = GitRepository(root).commit_sha()
+            (root / "infra").mkdir()
+            (root / "infra" / "ordinary.bicep").write_text("resource example\n", encoding="utf-8")
             summary_path = root / ".copilot-tracking" / "summary.md"
             summary_path.parent.mkdir()
             summary_path.write_text("Implementation summary\n", encoding="utf-8")
-            GitFreshnessTests.run_git(root, "add", ".copilot-tracking/summary.md")
+            GitFreshnessTests.run_git(root, "add", ".copilot-tracking/summary.md", "infra")
             GitFreshnessTests.run_git(root, "commit", "-qm", "source")
             git = GitRepository(root)
             commit = git.commit_sha()
@@ -621,6 +840,13 @@ class RecoveryTests(unittest.TestCase):
                 path=".copilot-tracking/summary.md",
                 content=content,
                 sha256=hashlib.sha256(content).hexdigest(),
+                redactions=(),
+            )
+            test_content = b"tests passed\n"
+            tests = SanitizedFile(
+                path=".copilot-tracking/tests.md",
+                content=test_content,
+                sha256=hashlib.sha256(test_content).hexdigest(),
                 redactions=(),
             )
             store = LocalArchive(Path(directory) / "archive")
@@ -635,8 +861,11 @@ class RecoveryTests(unittest.TestCase):
                     final_head_sha=commit,
                     pull_request_number=9,
                     work_item_ids=["#9"],
+                    base_sha=base,
+                    changed_files=["infra/ordinary.bicep"],
+                    test_execution_sha=commit,
                 ),
-                files=[artifact],
+                files=[artifact, tests],
                 metadata={"source_tree_hash": source_tree_hash, "profile": "minimal"},
             )
             operation = start_operation(
@@ -653,6 +882,30 @@ class RecoveryTests(unittest.TestCase):
                 error_code="upload_failed",
                 error_message="temporary upload failure",
             )
+            critical_snapshot = store.archive(
+                tenant="example",
+                source=snapshot.source,
+                change=snapshot.change.model_copy(
+                    update={
+                        "changed_files": ["src/critical.py"],
+                        "labels": ["regulated"],
+                        "work_item_type": "change",
+                    }
+                ),
+                files=[artifact, tests],
+                metadata=snapshot.metadata,
+            )
+            critical_operation = start_operation(
+                store, tenant="example", repository="example/app", operation="archive"
+            )
+            finish_operation(
+                store,
+                critical_operation,
+                state="failed",
+                snapshot_id=critical_snapshot.snapshot_id,
+                error_code="upload_failed",
+                error_message="temporary upload failure",
+            )
             store.save_approval(
                 ApprovalRecord(
                     approver="reviewer",
@@ -666,16 +919,36 @@ class RecoveryTests(unittest.TestCase):
                 tenant="example",
                 repository="example/app",
             )
-            policy = PolicyEngine().resolve(
-                PolicyDocument(
-                    hve_audit=PolicySettings(
-                        profile=Profile.MINIMAL,
-                        require_human_pr_approval=False,
-                        approval_roles={"pr_reviewer": {"reviewer"}},
-                    )
+            document = PolicyDocument(
+                hve_audit=PolicySettings(
+                    profile=Profile.MINIMAL,
+                    approval_roles={"pr_reviewer": {"reviewer"}},
+                    rules=[
+                        PathRule(
+                            paths=["src/**"],
+                            labels=["regulated"],
+                            work_item_types=["change"],
+                            profile=Profile.CRITICAL,
+                        )
+                    ],
                 )
             )
             client = self.Remote()
+            resolved_profiles = {}
+
+            def resolve_snapshot(item: EvidenceSnapshot):
+                resolved = PolicyEngine().resolve(
+                    document,
+                    changed_paths=item.change.changed_files,
+                    labels=item.change.labels,
+                    work_item_type=item.change.work_item_type,
+                    production_impact=item.change.production_impact,
+                )
+                resolved_profiles[item.snapshot_id] = (
+                    resolved.profile,
+                    resolved.require_human_pr_approval,
+                )
+                return resolved
 
             result = retry_remote_archives(
                 store,
@@ -684,16 +957,23 @@ class RecoveryTests(unittest.TestCase):
                 repository="example/app",
                 partition="none",
                 root=root,
-                policy=policy,
+                policy_resolver=resolve_snapshot,
             )
 
+            self.assertEqual(resolved_profiles[snapshot.snapshot_id], (Profile.MINIMAL, False))
+            self.assertEqual(
+                resolved_profiles[critical_snapshot.snapshot_id], (Profile.CRITICAL, True)
+            )
             self.assertEqual(result["completed_operations"], [operation.operation_id])
+            self.assertEqual(result["blocked_operations"], [critical_operation.operation_id])
             manifest_path = next(path for path in client.uploaded if path.startswith("snapshots/"))
             archived = EvidenceSnapshot.model_validate_json(client.uploaded[manifest_path])
             self.assertNotEqual(archived.snapshot_id, snapshot.snapshot_id)
             self.assertEqual(len(archived.approvals), 1)
             completed = store.incomplete_operations(tenant="example", repository="example/app")
-            self.assertEqual(completed, [])
+            self.assertEqual(
+                [item.operation_id for item in completed], [critical_operation.operation_id]
+            )
 
 
 if __name__ == "__main__":

@@ -44,8 +44,16 @@ _REDACTIONS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "credential_assignment",
         re.compile(
-            r"(?i)((?:api[_-]?key|client[_-]?secret|password|passwd|secret|access[_-]?token)"
-            r"\s*[:=]\s*)(['\"]?)([^'\"\s,;]{8,})\2"
+            r"(?i)((?:[\"']?(?:api[_-]?key|client[_-]?secret|password|passwd|secret|access[_-]?token)[\"']?)"
+            r"\s*[:=]\s*)(?P<quote>['\"])(?:\\.|(?!(?P=quote))[^\\\r\n])*(?P=quote)"
+        ),
+        r"\1\g<quote>[REDACTED]\g<quote>",
+    ),
+    (
+        "credential_assignment_unquoted",
+        re.compile(
+            r"(?i)((?:[\"']?(?:api[_-]?key|client[_-]?secret|password|passwd|secret|access[_-]?token)[\"']?)"
+            r"\s*[:=]\s*)([^'\"\s,;]{8,})"
         ),
         r"\1[REDACTED]",
     ),

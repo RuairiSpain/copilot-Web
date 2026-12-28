@@ -41,7 +41,7 @@ from hve_audit.retention import (
     plan_remote_partition_prune,
 )
 from hve_audit.storage import LocalArchive, StoreError
-from hve_audit.traceability import sync_pull_request_events
+from hve_audit.traceability import sync_pull_request_events, sync_security_findings
 from hve_audit.validation import validate_snapshot
 
 
@@ -172,8 +172,10 @@ def build_parser() -> argparse.ArgumentParser:
     exception_list.add_argument("--tenant")
 
     report = commands.add_parser("report", help="generate an aggregate governance report")
+    _add_policy_files(report)
     report.add_argument("view", choices=sorted(VIEWS))
     report.add_argument("--tenant")
+    report.add_argument("--root", type=Path, default=Path("."))
 
     investigation = commands.add_parser("investigate", help="search archived evidence locally")
     investigation.add_argument("query")
@@ -281,6 +283,9 @@ def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
             skipped.append(repository)
             continue
         existing = registrations.get(repository.casefold())
+        if existing is not None and not existing.enabled:
+            skipped.append(repository)
+            continue
         audit_repository = existing.audit_repository if existing else None
         try:
             if args.provision:
@@ -328,13 +333,9 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         if args.policy_command == "get":
             print(json.dumps(policy.model_dump(mode="json"), sort_keys=True, indent=2))
             return 0
-        updated = PolicyDocument.model_validate(
-            {
-                **policy.model_dump(mode="python"),
-                "hve_audit": {
-                    **policy.hve_audit.model_dump(mode="python"),
-                    "profile": args.profile,
-                },
+        updated = policy.model_copy(
+            update={
+                "hve_audit": policy.hve_audit.model_copy(update={"profile": Profile(args.profile)})
             }
         )
         write_policy(args.file, updated, force=True)
@@ -456,6 +457,12 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             snapshot_id = snapshot.snapshot_id
             remote = None
             if client is not None and validation["valid"]:
+                finish_operation(
+                    store,
+                    operation,
+                    state="running",
+                    snapshot_id=snapshot.snapshot_id,
+                )
                 remote = push_snapshot(snapshot, store, client, partition=args.partition)
             final_operation = finish_operation(
                 store,
@@ -498,7 +505,14 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             snapshot = snapshots[-1]
         else:
             raise StoreError("no local evidence snapshots found for this repository")
-        policy = _effective_policy(args, root=root, changed_paths=snapshot.change.changed_files)
+        policy = _effective_policy(
+            args,
+            root=root,
+            changed_paths=snapshot.change.changed_files,
+            labels=snapshot.change.labels,
+            work_item_type=snapshot.change.work_item_type,
+            production_impact=snapshot.change.production_impact,
+        )
         report = validate_snapshot(
             snapshot,
             policy,
@@ -546,7 +560,6 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             registration = store.get_registration(tenant=tenant, repository=repository)
             if not registration.audit_repository:
                 raise StoreError("repository has no provisioned audit repository")
-            policy = _effective_policy(args, root=root)
             result["remote_retries"] = retry_remote_archives(
                 store,
                 GitHubClient(),
@@ -554,10 +567,22 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 repository=repository,
                 partition=args.partition,
                 root=root,
-                policy=policy,
+                policy_resolver=lambda snapshot: _effective_policy(
+                    args,
+                    root=root,
+                    changed_paths=snapshot.change.changed_files,
+                    labels=snapshot.change.labels,
+                    work_item_type=snapshot.change.work_item_type,
+                    production_impact=snapshot.change.production_impact,
+                ),
             )
         _json(result)
-        return 1 if result.get("missing_or_corrupt_artifacts") else 0
+        remote_retries = result.get("remote_retries")
+        recovery_failed = isinstance(remote_retries, dict) and (
+            bool(remote_retries.get("failed_operations"))
+            or bool(remote_retries.get("blocked_operations"))
+        )
+        return 1 if result.get("missing_or_corrupt_artifacts") or recovery_failed else 0
 
     if args.command == "retention":
         if args.retention_command == "protect":
@@ -582,6 +607,7 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 client,
                 args.audit_repository,
                 policy,
+                source_repository=source_repository,
             )
             result = {
                 "audit_repository": plan.repository,
@@ -641,8 +667,45 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
     if args.command == "report":
         tenant = args.tenant
         if tenant is None:
-            tenant = _tenant(GitRepository(Path(".")).remote_repository())
-        _json(build_report(store, tenant=tenant, view=args.view))
+            tenant = _tenant(GitRepository(args.root).remote_repository())
+        finops_data = None
+        policy = _effective_policy(args, root=args.root.resolve(strict=True))
+        if args.view == "finops" and policy.integrations.copilot_usage:
+            try:
+                finops_data = GitHubClient().get_copilot_metrics(tenant)
+            except GitHubError:
+                finops_data = None
+        elif args.view == "security":
+            enabled = (
+                policy.integrations.code_scanning
+                or policy.integrations.secret_scanning
+                or policy.integrations.dependabot
+            )
+            registrations = [
+                item for item in store.list_registrations(tenant=tenant) if item.enabled
+            ]
+            if enabled and registrations:
+                try:
+                    client = GitHubClient()
+                except GitHubError as exc:
+                    print(f"Security refresh unavailable (HTTP {exc.status})", file=sys.stderr)
+                else:
+                    for registration in registrations:
+                        try:
+                            sync_security_findings(
+                                client,
+                                store,
+                                registration.repository,
+                                tenant=tenant,
+                                policy=policy,
+                            )
+                        except GitHubError as exc:
+                            print(
+                                f"Security refresh unavailable for {registration.repository} "
+                                f"(HTTP {exc.status})",
+                                file=sys.stderr,
+                            )
+        _json(build_report(store, tenant=tenant, view=args.view, finops_data=finops_data))
         return 0
 
     if args.command == "investigate":

@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
-from hve_audit.models import SecurityFinding
+from hve_audit.models import SecurityFinding, ValidationReport
 from hve_audit.storage import LocalArchive
 
 VIEWS = {
@@ -46,24 +46,21 @@ def build_report(
         prior = latest_snapshot.get(snapshot.source.repository.casefold())
         if prior is None or snapshot.generated_at > prior.generated_at:
             latest_snapshot[snapshot.source.repository.casefold()] = snapshot
-    latest_report = {}
+    latest_report: dict[str, ValidationReport] = {}
     for report in reports:
-        prior = latest_report.get(report.repository.casefold())
+        key = f"{report.repository.casefold()}:{report.snapshot_id}"
+        prior = latest_report.get(key)
         if prior is None or report.checked_at > prior.checked_at:
-            latest_report[report.repository.casefold()] = report
+            latest_report[key] = report
 
     repositories = []
     exceptions = []
     for registration in registrations:
         repository = registration.repository.casefold()
         latest = latest_snapshot.get(repository)
-        validation = latest_report.get(repository)
-        if (
-            latest is not None
-            and validation is not None
-            and validation.snapshot_id != latest.snapshot_id
-        ):
-            validation = None
+        validation = (
+            latest_report.get(f"{repository}:{latest.snapshot_id}") if latest is not None else None
+        )
         repo_exceptions = store.list_exceptions(tenant=tenant, repository=repository)
         exceptions.extend(repo_exceptions)
         repositories.append(
@@ -92,9 +89,7 @@ def build_report(
             repository=registration.repository,
         )
     ]
-    open_findings = [
-        finding for finding in findings if finding.state == "open" and finding.severity != "unknown"
-    ]
+    open_findings = [finding for finding in findings if finding.state == "open"]
     now = datetime.now(UTC)
     total_repositories = len(registrations)
     evidenced = sum(1 for item in repositories if item["has_evidence"])
