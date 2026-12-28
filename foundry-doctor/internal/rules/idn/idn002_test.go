@@ -394,3 +394,30 @@ func TestIDN002ChildScopeCannotGrantManagementRole(t *testing.T) {
 		t.Fatalf("Cosmos DB Operator must stay missing: %+v", out)
 	}
 }
+
+func TestIDN002ChildScopeRoleStatus(t *testing.T) {
+	childScope := "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', 'db', 'd1')]"
+	for _, tc := range []struct {
+		name string
+		role string
+	}{
+		{"matching", gCosmosOp},
+		{"custom", "99999999-9999-9999-9999-999999999999"},
+		{"unresolved", "[variables('role')]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			def := tc.role
+			if tc.name != "unresolved" {
+				def = "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '" + def + "')]"
+			}
+			assignment := sdk.ARMResource{Type: typeRoleAssign, Scope: childScope, Properties: props{
+				"principalId": sysPrincipal, "roleDefinitionId": def,
+			}}
+			status, _ := roleStatus(&sdk.Input{ARM: model002(nil)}, []sdk.ARMResource{assignment},
+				proj("proj", sysID()), target(typeCosmos, "db"), roleCosmosOperator)
+			if status != roleMissing {
+				t.Fatalf("child-scope assignment status = %v, want missing", status)
+			}
+		})
+	}
+}

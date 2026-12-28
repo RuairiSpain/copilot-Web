@@ -208,15 +208,10 @@ func roleStatus(in *sdk.Input, assignments []sdk.ARMResource, owner, target sdk.
 			continue
 		}
 		cv := scopeCovers(as.Scope, target)
-		if cv == coverOther {
+		if cv == coverOther || (cv == coverNarrow && isManagementRole(role)) {
 			continue
 		}
 		if ok && guid != role.guid {
-			if cv == coverNarrow && isManagementRole(role) {
-				// A management role (Search Service Contributor, Cosmos DB Operator) is held on the
-				// store itself; an assignment on a child scope (a database, a container) cannot grant it.
-				continue
-			}
 			// A different role of the same principal at a covering scope. A role from the
 			// catalogue's own table is judged by its own check. Any other role (a custom
 			// role, or a built-in role outside the table) may include the required actions,
