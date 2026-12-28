@@ -33,7 +33,7 @@ If it lists design gaps, ask the user to resolve them (and update the design) be
 
 ## 2. Implement
 
-Launch packets that have no dependency on each other **in parallel**, in one step: one `egm-implementer` per packet, plus one `egm-test-writer` for the test packet. Each prompt gives: the design path, its packet (goal, owned files, criteria), and the verification commands. Packets that depend on earlier ones start after those finish.
+Launch packets that have no dependency on each other **in parallel**, in one step: one `egm-implementer` per non-test packet, and one `egm-test-writer` for the test packet only. Never give the test packet to an implementer, and never give a non-test packet to the test writer, so no two agents edit the same file. Each prompt gives: the design path, its packet (goal, owned files, criteria), and the verification commands. Packets that depend on earlier ones start after those finish.
 
 How to launch: Claude Code uses the `Agent` tool with `subagent_type` set to the agent name. GitHub Copilot uses the agent/subagent tool with the custom agent name. If a required subagent cannot run, stop and report it as not run.
 
