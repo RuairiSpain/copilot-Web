@@ -38,6 +38,13 @@ test('today is required, because the engine never reads a clock', function () {
     assert.throws(function () { lib.detectAnomalies(f.desired(), clean(), {}, {}); }, /detectAnomalies: today is required/);
 });
 
+test('today must be a real canonical calendar date', function () {
+    ['2026-2-01', '2026-02-29', '2026-04-31', '2026-13-01', '2026-01-00', '2026-01-01T00:00:00Z', 20261031].forEach(function (today) {
+        assert.throws(function () { detect(clean(), {}, { today: today }); }, /valid YYYY-MM-DD/);
+    });
+    assert.doesNotThrow(function () { detect(clean(), {}, { today: '2024-02-29' }); });
+});
+
 test('a cost center with no budget is high severity', function () {
     var o = clean();
     o.budgets = o.budgets.filter(function (b) { return b.budget_entity_name !== 'Platform'; });
@@ -159,6 +166,18 @@ test('an override past its expiry that is still in GitHub is medium severity', f
     d.budgets[1].expiry = '2026-10-28';
     o.budgets.pop();
     assert.deepEqual(detect(o, null, null, d), []);
+});
+
+test('duplicate expired overrides yield only one detected and created anomaly', function () {
+    var d = f.desired();
+    var o = clean();
+    var override = { scope: 'override', user: 'ada', amount: 100, preventUsage: true, expiry: '2026-10-28' };
+    d.budgets.push(Object.assign({ state: 'approved' }, override));
+    d.budgets.push(Object.assign({ state: 'retired' }, override));
+    o.budgets.push({ id: 'b-8', budget_scope: 'user', user: 'ada', budget_amount: 100, prevent_further_usage: true });
+    var items = detect(o, {}, {}, d).filter(function (item) { return item.check === 'expired_override_active'; });
+    assert.equal(items.length, 1);
+    assert.equal(lib.reconcileAnomalies(items, []).create.length, 1);
 });
 
 test('threshold alerts report only the highest level crossed, and nothing below 75%', function () {
