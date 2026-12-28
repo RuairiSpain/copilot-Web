@@ -433,10 +433,11 @@ def _customer_forecasts(
 
 def _reconcile(
     customers: pd.DataFrame, hierarchy: pd.DataFrame, origin: pd.Timestamp
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Reconcile month by month, because customers join and leave during the horizon."""
     parents = hierarchy.set_index("node_id")["parent_node_id"]
     results = []
+    components = []
     for month, frame in customers.groupby("month_start"):
         active = set(frame["node_id"])
         layer = active
@@ -448,34 +449,71 @@ def _reconcile(
         available = (wide["ChargeableHours"] / wide["Utilisation"]).clip(
             lower=MINIMUM_AVAILABLE_HOURS
         )
-        results.append(
-            reconcile_customer_forecasts(
-                frame[[*KEYS, "forecast"]].assign(forecast_origin=origin),
-                pd.DataFrame(
-                    {
-                        "node_id": available.index,
-                        "month_start": month,
-                        "forecast_origin": origin,
-                        "available_hours": available.to_numpy(),
-                    }
-                ),
-                hierarchy[hierarchy["node_id"].isin(active)],
-                utilisation_policy="derive",
-                negative_revenue_policy="zero_weight",
-                undefined_debtor_days_policy="null",
-            )
+        reconciled = reconcile_customer_forecasts(
+            frame[[*KEYS, "forecast"]].assign(forecast_origin=origin),
+            pd.DataFrame(
+                {
+                    "node_id": available.index,
+                    "month_start": month,
+                    "forecast_origin": origin,
+                    "available_hours": available.to_numpy(),
+                }
+            ),
+            hierarchy[hierarchy["node_id"].isin(active)],
+            utilisation_policy="derive",
+            negative_revenue_policy="zero_weight",
+            undefined_debtor_days_policy="null",
         )
-    return pd.concat(results, ignore_index=True)
+        results.append(reconciled)
+
+        positive = frame.pivot(index="node_id", columns="kpi", values="forecast")
+        positive["_weight"] = positive["Revenue"].clip(lower=0)
+        positive["_debt"] = positive["DebtorDays"].fillna(0) * positive["_weight"]
+        current = positive[["_weight", "_debt"]].reset_index()
+        for depth in ("L4", "L3", "L2", "L1"):
+            current = current.copy()
+            if depth != "L4":
+                current["node_id"] = current["node_id"].map(parents)
+                current = current.groupby("node_id", as_index=False)[["_weight", "_debt"]].sum()
+            eligible = hierarchy[hierarchy["level"].eq(depth)]["node_id"]
+            current = current[current["node_id"].isin(eligible)]
+            if current.empty:
+                continue
+            components.extend(
+                [
+                    current.assign(
+                        month_start=month, kpi="PositiveRevenueWeight", value=current["_weight"]
+                    ).drop(columns=["_weight", "_debt"]),
+                    current.assign(
+                        month_start=month, kpi="DebtorNumerator", value=current["_debt"]
+                    ).drop(columns=["_weight", "_debt"]),
+                ]
+            )
+    reconciled = pd.concat(results, ignore_index=True)
+    component_frame = (
+        pd.concat(components, ignore_index=True)
+        if components
+        else pd.DataFrame(columns=["node_id", "kpi", "month_start", "value"])
+    )
+    return reconciled, component_frame
 
 
 def financial_year_projection(
-    history: pd.DataFrame, monthly: pd.DataFrame, future: pd.DataFrame
+    history: pd.DataFrame,
+    monthly: pd.DataFrame,
+    future: pd.DataFrame,
+    debt_components: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Project each financial year the forecast completes, for every node and KPI."""
     columns = [*KEYS, "value", "part"]
     actual = history.rename(columns={"actual_value": "value"}).assign(part="ytd")[columns]
     ahead = monthly.rename(columns={"forecast_value": "value"}).assign(part="remaining")[columns]
     data = pd.concat([actual, ahead], ignore_index=True)
+    if debt_components is not None and not debt_components.empty:
+        components = debt_components.rename(columns={"value": "value"}).assign(part="remaining")[
+            columns
+        ]
+        data = pd.concat([data, components], ignore_index=True)
 
     def year(dates: pd.Series) -> pd.Series:
         return dates.dt.year + dates.dt.month.ge(6)
@@ -669,9 +707,8 @@ def finalise(
         _read_predictions(predictions),
         {kpi: forecasting.kpis[kpi].training_level for kpi in KPIS},
     )
-    monthly = _reconcile(customers, hierarchy, forecast_origin).rename(
-        columns={"forecast": "forecast_value"}
-    )
+    monthly, debt_components = _reconcile(customers, hierarchy, forecast_origin)
+    monthly = monthly.rename(columns={"forecast": "forecast_value"})
     monthly = monthly.merge(
         future[[*KEYS, "actual_value", "budget_value"]], on=KEYS, how="left", validate="one_to_one"
     )
@@ -722,7 +759,7 @@ def finalise(
     monthly[[*MONTHLY_FORECAST_COLUMNS, "forecast_source"]].to_parquet(
         output / "monthly_kpi_forecast.parquet", index=False, coerce_timestamps="us"
     )
-    projection = financial_year_projection(history, monthly, future).assign(
+    projection = financial_year_projection(history, monthly, future, debt_components).assign(
         forecast_origin=forecast_origin, model_version=model_version
     )
     projection[FY_PROJECTION_COLUMNS].to_parquet(

@@ -296,6 +296,42 @@ def _compare(data, root, cutoff="2024-05-01"):
     return root / "report"
 
 
+def test_reconcile_keeps_debt_components_internal():
+    month = pd.Timestamp("2027-01-01")
+    hierarchy = pd.DataFrame(
+        [
+            {"node_id": "firm", "parent_node_id": "", "level": "L1"},
+            {"node_id": "line", "parent_node_id": "firm", "level": "L2"},
+            {"node_id": "pc", "parent_node_id": "line", "level": "L3"},
+            {"node_id": "c1", "parent_node_id": "pc", "level": "L4"},
+            {"node_id": "c2", "parent_node_id": "pc", "level": "L4"},
+        ]
+    )
+    rows = []
+    for customer, revenue, debt in (("c1", -50.0, 100.0), ("c2", 100.0, 10.0)):
+        for kpi, value in (
+            ("Revenue", revenue),
+            ("DebtorDays", debt),
+            ("ChargeableHours", 40.0),
+            ("Utilisation", 0.5),
+            ("GrossMargin", 20.0),
+            ("Billings", revenue),
+        ):
+            rows.append({"node_id": customer, "kpi": kpi, "month_start": month, "forecast": value})
+    reconciled, components = steps._reconcile(
+        pd.DataFrame(rows), hierarchy, pd.Timestamp.now("UTC")
+    )
+    assert len(reconciled) == 30
+    firm_weight = components[
+        (components["node_id"] == "firm") & (components["kpi"] == "PositiveRevenueWeight")
+    ]["value"]
+    firm_debt = components[
+        (components["node_id"] == "firm") & (components["kpi"] == "DebtorNumerator")
+    ]["value"]
+    assert firm_weight.item() == 100.0
+    assert firm_debt.item() == 1000.0
+
+
 def test_the_comparison_finds_the_best_strategy_without_test_data(data, tmp_path):
     output = _compare(data, tmp_path)
     result = json.loads((output / "recommendation.json").read_text())
