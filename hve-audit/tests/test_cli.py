@@ -201,6 +201,7 @@ class CliTests(unittest.TestCase):
                     "archived": False,
                     "fork": False,
                 }
+                client.return_value.get_repository_topics.return_value = []
                 result = main(
                     [
                         "--store",

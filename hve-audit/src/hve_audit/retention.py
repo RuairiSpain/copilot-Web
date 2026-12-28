@@ -27,6 +27,7 @@ class RetentionPlan:
     policy: EffectivePolicy | None = None
     source_repository: str | None = None
     manifest_hashes: tuple[tuple[str, str], ...] = ()
+    empty_partition: bool = False
 
 
 def _retention_days(settings: object, category: str) -> int:
@@ -110,7 +111,24 @@ def plan_remote_partition_prune(
     _, name = client._slug(audit_repository)
     partition_start, partition_end = _partition_range(name)
     current = now or datetime.now(UTC)
-    entries = client.list_content_entries(audit_repository, "snapshots")
+    repository_info = client.verify_private_audit_repository(audit_repository)
+    description = str(repository_info.get("description", ""))
+    if source_repository and description != f"Private HVE Audit evidence for {source_repository}":
+        raise StoreError(
+            "audit repository description does not match the requested source repository"
+        )
+    try:
+        entries = client.list_content_entries(audit_repository, "snapshots")
+    except GitHubError as exc:
+        if exc.status != 404:
+            raise
+        default_branch = repository_info.get("default_branch")
+        if not isinstance(default_branch, str) or not default_branch:
+            raise StoreError(
+                "remote audit repository is uninitialized; refusing to treat it as empty"
+            ) from exc
+        client.list_content_entries(audit_repository, "", ref=default_branch)
+        entries = []
     if len(entries) >= 1000:
         raise StoreError("remote snapshot directory listing may be truncated; refusing retention")
     manifests: list[EvidenceSnapshot] = []
@@ -139,7 +157,17 @@ def plan_remote_partition_prune(
         manifests.append(snapshot)
         manifest_hashes.append((path, hashlib.sha256(content).hexdigest()))
     if not manifests:
-        raise StoreError("remote repository contains no verifiable evidence snapshots")
+        return RetentionPlan(
+            repository=audit_repository,
+            tenant=None,
+            snapshot_ids=(),
+            protected_snapshot_ids=(),
+            expired_at=partition_end,
+            policy=policy,
+            source_repository=source_repository,
+            manifest_hashes=(),
+            empty_partition=True,
+        )
     if any(not partition_start <= snapshot.generated_at < partition_end for snapshot in manifests):
         raise StoreError("snapshot timestamps do not match the repository partition")
     source_repos = {snapshot.source.repository for snapshot in manifests}
@@ -172,8 +200,12 @@ def plan_remote_partition_prune(
             if pull_request.get("number") != pull_number:
                 raise StoreError("pull request identity is inconsistent; refusing retention")
             state = pull_request.get("state")
-            merged = pull_request.get("merged") is True
-            if state not in {"open", "closed"} or (merged and state != "closed"):
+            merged = pull_request.get("merged")
+            if (
+                state not in {"open", "closed"}
+                or not isinstance(merged, bool)
+                or (state == "open" and merged)
+            ):
                 raise StoreError("pull request status is incomplete; refusing retention")
             pull_request_states[(source_repo.casefold(), pull_number)] = (state, merged)
 
@@ -190,7 +222,7 @@ def plan_remote_partition_prune(
             if state == "open":
                 protected.append(snapshot.snapshot_id)
                 continue
-            if merged:
+            if merged and snapshot.category == "unmerged":
                 retention_category = "merged"
         retention_days = _retention_days(policy.retention, retention_category)
         if snapshot.generated_at + timedelta(days=retention_days) <= current:

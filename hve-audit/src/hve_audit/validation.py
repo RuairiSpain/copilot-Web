@@ -142,6 +142,7 @@ def validate_snapshot(
     expected_repository: str,
     exception: ExceptionRecord | None = None,
     approvals: list[ApprovalRecord] | None = None,
+    source_revision: str | None = None,
     now: datetime | None = None,
 ) -> ValidationReport:
     checked_at = now or datetime.now(UTC)
@@ -159,8 +160,12 @@ def validate_snapshot(
         )
 
     try:
-        final_head = repository.commit_sha()
-        tree_hash = repository.source_tree_hash()
+        if source_revision is None:
+            final_head = repository.commit_sha()
+            tree_hash = repository.source_tree_hash()
+        else:
+            final_head = repository.commit_sha(source_revision)
+            tree_hash = repository.source_tree_hash(source_revision)
     except GitError as exc:
         add("git_metadata_unavailable", str(exc))
         final_head = snapshot.change.final_head_sha
@@ -189,7 +194,11 @@ def validate_snapshot(
     actual_changed: set[str] | None = None
     if snapshot.change.base_sha:
         try:
-            actual_changed = set(repository.changed_files(snapshot.change.base_sha))
+            actual_changed = set(
+                repository.changed_files(snapshot.change.base_sha)
+                if source_revision is None
+                else repository.changed_files(snapshot.change.base_sha, source_revision)
+            )
         except GitError as exc:
             add("changed_files_unavailable", str(exc))
     else:

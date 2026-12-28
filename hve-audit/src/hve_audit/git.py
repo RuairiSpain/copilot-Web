@@ -83,7 +83,9 @@ class GitRepository:
             digest.update(b"\0")
         return digest.hexdigest()
 
-    def changed_files(self, base: str, head: str = "HEAD") -> list[str]:
+    def changed_files(
+        self, base: str, head: str = "HEAD", *, include_tracking: bool = False
+    ) -> list[str]:
         if not _is_object_id(base):
             raise GitError("base revision must be a Git object id")
         if head != "HEAD" and not _is_object_id(head):
@@ -104,7 +106,7 @@ class GitRepository:
             if not raw_path:
                 continue
             path = raw_path.decode("utf-8", errors="surrogateescape").replace("\\", "/")
-            if not _is_tracking_path(path):
+            if include_tracking or not _is_tracking_path(path):
                 files.append(path)
         return sorted(set(files))
 
@@ -119,6 +121,29 @@ class GitRepository:
         ):
             raise GitError("artifact path must be relative")
         return self._run("show", f"{revision}:{path}")
+
+    def fetch_pull_request_head(self, pull_request_number: int, expected_sha: str) -> str:
+        if pull_request_number < 1 or not _is_object_id(expected_sha):
+            raise GitError("pull-request recovery reference is invalid")
+        try:
+            return self.commit_sha(expected_sha)
+        except GitError:
+            pass
+        ref = f"refs/remotes/hve-audit/recovery/{pull_request_number}"
+        try:
+            self._run(
+                "fetch",
+                "--no-tags",
+                "--no-write-fetch-head",
+                "origin",
+                f"+refs/pull/{pull_request_number}/head:{ref}",
+            )
+        except GitError as exc:
+            raise GitError("cannot fetch the current pull-request head for recovery") from exc
+        fetched_sha = self.commit_sha(ref)
+        if fetched_sha != expected_sha:
+            raise GitError("pull-request head changed since the pending snapshot was captured")
+        return fetched_sha
 
     def remote_repository(self) -> str:
         remote = self._run("remote", "get-url", "origin").decode().strip()

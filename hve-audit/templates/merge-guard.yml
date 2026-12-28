@@ -1,67 +1,130 @@
 name: HVE Audit Merge Guard
 
 on:
-  workflow_call:
-    inputs:
-      governance_repository:
-        description: Owner/name of the private governance repository
-        required: true
-        type: string
-      governance_ref:
-        description: Immutable commit SHA containing the approved HVE Audit workflow and policy
-        required: true
-        type: string
-      reviewed_commit_sha:
-        description: Source SHA reviewed by the HVE review step, if applicable
-        required: false
-        type: string
-      test_execution_sha:
-        description: Source SHA actually used by the completed test job, if applicable
-        required: false
-        type: string
-    secrets:
-      HVE_AUDIT_POLICY_TOKEN:
-        required: true
-      HVE_AUDIT_GITHUB_TOKEN:
-        required: true
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+  pull_request_review:
+    types: [submitted, dismissed]
 
 permissions:
   contents: read
   pull-requests: read
 
+concurrency:
+  group: hve-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
+  tests:
+    name: Run source tests
+    runs-on: ubuntu-latest
+    outputs:
+      tested_sha: ${{ steps.record.outputs.sha }}
+    steps:
+      - name: Check out pull-request head without a persisted token
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          path: source
+      - name: Check out the exact required workflow repository revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ORGANIZATION/GOVERNANCE
+          ref: ${{ github.workflow_sha }}
+          token: ${{ secrets.HVE_AUDIT_POLICY_TOKEN }}
+          persist-credentials: false
+          path: governance
+      - name: Run repository test suite
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ ! -x governance/scripts/run-tests ]; then
+            echo "The pinned governance revision must provide executable scripts/run-tests." >&2
+            exit 1
+          fi
+          governance/scripts/run-tests --root source --repository "$REPOSITORY" --head-sha "$HEAD_SHA"
+      - name: Record tested head from the event payload
+        id: record
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+  hve-review:
+    name: Run trusted HVE review
+    runs-on: ubuntu-latest
+    outputs:
+      reviewed_sha: ${{ steps.record.outputs.sha }}
+    steps:
+      - name: Check out pull-request head without a persisted token
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          path: source
+      - name: Check out the exact required workflow repository revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ORGANIZATION/GOVERNANCE
+          ref: ${{ github.workflow_sha }}
+          token: ${{ secrets.HVE_AUDIT_POLICY_TOKEN }}
+          persist-credentials: false
+          path: governance
+      - name: Run centrally maintained HVE review command
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ ! -x governance/scripts/hve-review ]; then
+            echo "The pinned governance revision must provide executable scripts/hve-review." >&2
+            exit 1
+          fi
+          governance/scripts/hve-review --root source --head-sha "$HEAD_SHA"
+      - name: Record reviewed head from the event payload
+        id: record
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   evidence:
     name: Validate evidence
+    needs: [tests, hve-review]
     runs-on: ubuntu-latest
     steps:
-      - name: Check out pull-request head
+      - name: Check out pull-request head without a persisted token
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
           path: source
-      - name: Check out pinned governance policy
+      - name: Check out the exact required workflow repository revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          repository: ${{ inputs.governance_repository }}
-          ref: ${{ inputs.governance_ref }}
+          repository: ORGANIZATION/GOVERNANCE
+          ref: ${{ github.workflow_sha }}
           token: ${{ secrets.HVE_AUDIT_POLICY_TOKEN }}
+          persist-credentials: false
           path: governance
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - name: Install HVE Audit
+      - name: Install HVE Audit from the pinned governance revision
         run: python -m pip install ./governance/hve-audit
       - name: Validate evidence against the current pull request
         env:
           GH_TOKEN: ${{ secrets.HVE_AUDIT_GITHUB_TOKEN }}
-          REVIEWED_COMMIT_SHA: ${{ inputs.reviewed_commit_sha }}
-          TEST_EXECUTION_SHA: ${{ inputs.test_execution_sha }}
+          REVIEWED_COMMIT_SHA: ${{ needs.hve-review.outputs.reviewed_sha }}
+          TEST_EXECUTION_SHA: ${{ needs.tests.outputs.tested_sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [ -z "$REVIEWED_COMMIT_SHA" ] || [ -z "$TEST_EXECUTION_SHA" ]; then
+            echo "Trusted review or test job did not report a source commit." >&2
+            exit 1
+          fi
           args=(
             merge-guard
             --root source
@@ -69,13 +132,9 @@ jobs:
             --pull-request "$PR_NUMBER"
             --base-sha "$BASE_SHA"
             --head-sha "$HEAD_SHA"
+            --reviewed-commit-sha "$REVIEWED_COMMIT_SHA"
+            --test-execution-sha "$TEST_EXECUTION_SHA"
             --organization-policy governance/hve-audit/policies/default.yaml
             --upload
           )
-          if [ -n "$REVIEWED_COMMIT_SHA" ]; then
-            args+=(--reviewed-commit-sha "$REVIEWED_COMMIT_SHA")
-          fi
-          if [ -n "$TEST_EXECUTION_SHA" ]; then
-            args+=(--test-execution-sha "$TEST_EXECUTION_SHA")
-          fi
           hve-audit "${args[@]}"

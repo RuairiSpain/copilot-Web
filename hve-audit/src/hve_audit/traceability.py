@@ -41,10 +41,15 @@ def collect_exception_approval(
     final_head_sha: str,
     policy: EffectivePolicy,
     request_content: bytes | None,
+    changed_request_paths: set[str],
+    base_sha: str | None,
+    allow_merged: bool = False,
     now: datetime | None = None,
 ) -> tuple[str | None, ExceptionRecord | None, SanitizedFile | None]:
     """Bind a committed request to an authorized review of the final application tree."""
     checked_at = now or datetime.now(UTC)
+    if not changed_request_paths:
+        return None, None, None
     if request_content is not None:
         _parse_exception_request(request_content)
     allowed = {login.casefold() for login in policy.exception_approvers}
@@ -56,10 +61,13 @@ def collect_exception_approval(
         )
 
     pull_request = client.get_pull_request(repository, pull_request_number)
-    if (
-        pull_request.get("state") != "open"
-        or (pull_request.get("head") or {}).get("sha") != final_head_sha
-    ):
+    is_open = pull_request.get("state") == "open" and pull_request.get("merged") is False
+    is_merged = (
+        allow_merged
+        and pull_request.get("state") == "closed"
+        and pull_request.get("merged") is True
+    )
+    if not (is_open or is_merged) or (pull_request.get("head") or {}).get("sha") != final_head_sha:
         return (
             hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
             None,
@@ -67,8 +75,12 @@ def collect_exception_approval(
         )
 
     final_tree_hash = git_repository.source_tree_hash()
+    review_history = client.list_reviews(repository, pull_request_number)
     latest_by_reviewer: dict[str, tuple[datetime, int, dict[str, Any]]] = {}
-    for review in client.list_reviews(repository, pull_request_number):
+    for review in review_history:
+        state = str(review.get("state", "")).casefold()
+        if state == "commented":
+            continue
         user = review.get("user") or {}
         login = user.get("login")
         submitted_at = review.get("submitted_at")
@@ -80,36 +92,76 @@ def collect_exception_approval(
             identifier = int(review_id)
         except (TypeError, ValueError):
             continue
-        if submitted.utcoffset() is None:
+        if submitted.utcoffset() is None or submitted > checked_at:
             continue
         key = login.casefold()
         revision = (submitted, identifier, review)
         if key not in latest_by_reviewer or revision[:2] > latest_by_reviewer[key][:2]:
             latest_by_reviewer[key] = revision
 
-    eligible: list[tuple[datetime, int, str, str, str]] = []
-    for login, (submitted, identifier, review) in latest_by_reviewer.items():
-        commit_sha = review.get("commit_id")
-        if (
-            login in allowed
-            and str(review.get("state", "")).casefold() == "approved"
-            and isinstance(commit_sha, str)
-            and submitted <= checked_at
-        ):
+    eligible: list[tuple[datetime, int, str, str, str, str, bytes]] = []
+    latest_state = {
+        login: str(review.get("state", "")).casefold()
+        for login, (_, _, review) in latest_by_reviewer.items()
+    }
+    for login in latest_by_reviewer:
+        if login not in allowed or latest_state[login] in {"dismissed", "changes_requested"}:
+            continue
+        decisive_reviews = []
+        for review in review_history:
+            user = review.get("user") or {}
+            if str(user.get("login", "")).casefold() != login:
+                continue
+            if str(review.get("state", "")).casefold() != "approved":
+                continue
+            submitted_at = review.get("submitted_at")
+            try:
+                review_time = datetime.fromisoformat(str(submitted_at).replace("Z", "+00:00"))
+                identifier = int(review.get("id"))
+            except (TypeError, ValueError):
+                continue
+            commit_sha = review.get("commit_id")
+            if review_time.utcoffset() is None or review_time > checked_at:
+                continue
+            if not isinstance(commit_sha, str):
+                continue
             try:
                 reviewed_tree_hash = git_repository.source_tree_hash(commit_sha)
             except GitError:
                 continue
-            if reviewed_tree_hash == final_tree_hash:
-                eligible.append(
+            if reviewed_tree_hash != final_tree_hash:
+                continue
+            for path in sorted(changed_request_paths):
+                try:
+                    content = git_repository.file_content(commit_sha, path)
+                except GitError:
+                    continue
+                if request_content is not None and content != request_content:
+                    continue
+                try:
+                    request = _parse_exception_request(content)
+                except ValueError:
+                    continue
+                if request is None:
+                    continue
+                if (
+                    request.repository.casefold() != repository.casefold()
+                    or request.pull_request_number != pull_request_number
+                ):
+                    continue
+                decisive_reviews.append(
                     (
-                        submitted,
+                        review_time,
                         identifier,
-                        str(review["user"]["login"]),
+                        str(user["login"]),
                         commit_sha,
                         reviewed_tree_hash,
+                        path,
+                        content,
                     )
                 )
+        if decisive_reviews:
+            eligible.extend(decisive_reviews)
     if not eligible:
         return (
             hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
@@ -117,32 +169,21 @@ def collect_exception_approval(
             None,
         )
 
-    approved_at, review_id, approver, approved_commit, approved_tree = max(eligible)
-    request_path: str | None = None
-    approved_content: bytes | None = None
-    for path in (
-        ".copilot-tracking/exception-request.json",
-        ".hve-tracking/exception-request.json",
-    ):
-        try:
-            content = git_repository.file_content(approved_commit, path)
-        except GitError:
-            continue
-        request_path = path
-        approved_content = content
-        break
-    if request_path is None or approved_content is None:
-        return (
-            hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
-            None,
-            None,
-        )
-    if request_content is not None and approved_content != request_content:
-        return hashlib.sha256(request_content).hexdigest(), None, None
+    (
+        approved_at,
+        review_id,
+        approver,
+        approved_commit,
+        approved_tree,
+        request_path,
+        approved_content,
+    ) = max(eligible)
     request = _parse_exception_request(approved_content)
     if request is None:
         raise ValueError("reviewed exception request is empty")
-    _validate_exception_request(request, policy, checked_at)
+    _validate_exception_request(request, policy, approved_at)
+    if base_sha is None:
+        raise ValueError("exception approval requires the pull-request base SHA")
     text = approved_content.decode("utf-8")
     sanitized, findings = sanitize_text(text)
     if findings or sanitized != text:

@@ -16,6 +16,7 @@ from hve_audit.models import (
 )
 from hve_audit.security import SanitizedFile
 from hve_audit.storage import LocalArchive, StoreError
+from hve_audit.traceability import collect_approvals, collect_exception_approval
 from hve_audit.validation import validate_snapshot
 
 
@@ -91,68 +92,98 @@ def retry_remote_archives(
                 tenant=tenant,
                 repository=repository,
             )
-            snapshot_policy = policy_resolver(snapshot)
-            stored_approvals = (
-                store.list_approvals(
-                    tenant=tenant,
-                    repository=repository,
-                    pull_request_number=snapshot.change.pull_request_number,
+            git_repository = GitRepository(root)
+            source_revision = snapshot.source.commit_sha
+            if snapshot.change.pull_request_number is not None:
+                pull_request = client.get_pull_request(
+                    repository, snapshot.change.pull_request_number
                 )
-                if snapshot.change.pull_request_number is not None
-                else []
-            )
-            approvals_by_key = {
-                (
-                    ("github", approval.github_review_id, approval.role.casefold())
-                    if approval.github_review_id is not None
-                    else (
-                        "local",
-                        approval.approver.casefold(),
-                        approval.role,
-                        approval.approved_at,
+                if (
+                    pull_request.get("state") not in {"open", "closed"}
+                    or (pull_request.get("head") or {}).get("sha") != source_revision
+                    or not isinstance(pull_request.get("merged"), bool)
+                ):
+                    raise StoreError(
+                        "pull request is unavailable or no longer matches the pending snapshot"
                     )
-                ): approval
-                for approval in (*snapshot.approvals, *stored_approvals)
-            }
-            approvals = sorted(
-                approvals_by_key.values(),
-                key=lambda approval: (
-                    approval.approved_at,
-                    approval.approver.casefold(),
-                    approval.role,
-                    approval.github_review_id or 0,
-                ),
-            )
-            if approvals != snapshot.approvals:
-                files = [
-                    SanitizedFile(
-                        path=artifact.path,
-                        content=store.get_object(artifact.sha256),
-                        sha256=artifact.sha256,
-                        redactions=(),
+                git_repository.fetch_pull_request_head(
+                    snapshot.change.pull_request_number,
+                    source_revision,
+                )
+            snapshot_policy = policy_resolver(snapshot)
+            if snapshot.change.pull_request_number is not None:
+                approvals = collect_approvals(
+                    client,
+                    git_repository,
+                    repository_name=repository,
+                    pull_request_number=snapshot.change.pull_request_number,
+                    final_head_sha=source_revision,
+                    source_tree_hash=snapshot.metadata.get("source_tree_hash", ""),
+                    files=[(item.path, item.sha256) for item in snapshot.artifacts],
+                    policy=snapshot_policy,
+                )
+            else:
+                approvals = snapshot.approvals
+            exception = snapshot.exception
+            files = [
+                SanitizedFile(
+                    path=artifact.path,
+                    content=store.get_object(artifact.sha256),
+                    sha256=artifact.sha256,
+                    redactions=(),
+                )
+                for artifact in snapshot.artifacts
+            ]
+            exception_path = snapshot.metadata.get("exception_request_path")
+            exception_hash = snapshot.metadata.get("exception_request_sha256")
+            if (
+                exception_hash
+                and exception_path
+                and snapshot.change.pull_request_number is not None
+                and snapshot.change.base_sha is not None
+            ):
+                request_file = next((item for item in files if item.path == exception_path), None)
+                if request_file is not None:
+                    request_hash, exception, reviewed_request = collect_exception_approval(
+                        client,
+                        git_repository=git_repository,
+                        repository=repository,
+                        pull_request_number=snapshot.change.pull_request_number,
+                        final_head_sha=source_revision,
+                        policy=snapshot_policy,
+                        request_content=request_file.content,
+                        changed_request_paths={exception_path},
+                        base_sha=snapshot.change.base_sha,
+                        allow_merged=True,
                     )
-                    for artifact in snapshot.artifacts
-                ]
-                snapshot = store.archive(
+                    if request_hash != exception_hash:
+                        exception = None
+                    if reviewed_request is not None:
+                        files = [item for item in files if item.path != exception_path]
+                        files.append(reviewed_request)
+            if approvals != snapshot.approvals or exception != snapshot.exception or files:
+                updated = store.archive(
                     tenant=tenant,
                     source=snapshot.source,
                     change=snapshot.change,
                     files=files,
                     hve_version=snapshot.hve_version,
                     approvals=approvals,
-                    exception=snapshot.exception,
+                    exception=exception,
                     category=snapshot.category,
                     active=snapshot.active,
                     protected=snapshot.protected,
                     metadata=snapshot.metadata,
                 )
+                snapshot = updated
             report = validate_snapshot(
                 snapshot,
                 snapshot_policy,
-                GitRepository(root),
+                git_repository,
                 store,
                 expected_repository=repository,
                 approvals=approvals or None,
+                source_revision=source_revision,
             )
             store.save_validation_report(report, tenant=tenant)
             if not report.valid:

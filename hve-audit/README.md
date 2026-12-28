@@ -11,24 +11,38 @@ The package implements policy/schema validation, local evidence collection and
 content-addressed storage, Git freshness checks, GitHub repository provisioning
 and archival, traceability collection, local and scheduled remote retention,
 recovery, historical restoration, aggregate reports, and a static HTML
-dashboard. Reusable merge-guard and recovery/retention workflow templates are
-provided. A read-only investigator prompt uses deterministic local search and
-does not infer root cause.
+dashboard. Centrally controlled merge-guard and recovery/retention workflow
+templates are provided. A read-only investigator prompt uses deterministic
+local search and does not infer root cause.
 
 Production enforcement requires centrally controlled GitHub permissions, a
-pinned reusable workflow, a required workflow ruleset, and an installed
-GitHub App or equivalent credentials. Local hooks are not security controls.
+pinned required workflow, a required workflow ruleset, and an installed GitHub
+App or equivalent credentials. Local hooks are not security controls.
 
 ## Protected merge enforcement
 
-Copy `templates/merge-guard.yml` into the governance repository as
-`.github/workflows/hve-audit-merge-guard.yml`, and adapt
-`templates/merge-guard-caller.yml` in each application repository to run its
-real tests and pass the actual tested commit. Pin both the reusable workflow
-call and its policy checkout to the same full governance commit SHA. The merge
-guard validates the live PR head/base, authorized GitHub reviews, required
-evidence, freshness, and archives the validated snapshot before the check
-succeeds.
+Copy `templates/merge-guard.yml` into the centrally controlled governance
+repository as `.github/workflows/hve-audit-merge-guard.yml`, replacing
+`ORGANIZATION/GOVERNANCE` with that repository's literal slug; do not install a
+PR-editable caller workflow. The required workflow is event-driven, reruns on
+review submission/dismissal, cancels stale concurrent runs, and checks out its
+own exact required-workflow SHA. It never trusts caller-supplied policy
+repository, ref, test SHA, or review SHA. Configure a read-only
+`HVE_AUDIT_POLICY_TOKEN` secret with access to the governance repository; it is
+used only by checkout steps and is not persisted. The source-test and HVE-review
+commands do not receive archive credentials. Only the final evidence/archive
+job receives `HVE_AUDIT_GITHUB_TOKEN`, and it does not execute
+source-controlled code.
+
+The pinned governance revision must provide executable
+`scripts/run-tests` and `scripts/hve-review` commands. They receive the
+checked-out source path, repository, and event head SHA; they must fail unless
+the configured repository test suite or HVE review actually completed for
+that SHA. Keep their implementation and per-repository test configuration in
+the protected governance repository. Missing commands fail the required check.
+Fork-originated PRs do not receive repository secrets under `pull_request`;
+they remain blocked unless a separately reviewed trusted App/relay deployment
+is used. Do not switch to `pull_request_target`.
 
 An administrator can provision and verify the active ruleset:
 
@@ -47,32 +61,43 @@ hve-audit doctor --github \
 ```
 
 Provisioning is idempotent but refuses to overwrite a same-named ruleset with
-different settings. It requires repository administration permission and
-creates both a strict required-status rule and a required-workflow rule pinned
-to the central workflow commit. GitHub plan availability and organization
-ruleset policy must be verified by the administrator. A separate write-capable
+different settings. Required-workflow rules are provisioned at organization
+scope, scoped to the named repository and branch, and require strict status
+checks plus a human approval that becomes stale on new pushes. The approval
+count defaults to one and can be set from zero through six with
+`--required-approvals`; use zero only when the selected governance policy does
+not require human PR approval. Configure the same value for `ruleset provision`
+and `doctor --github`. Provisioning requires
+organization ruleset administration permission and a plan that supports
+required workflows. A separate write-capable
 `HVE_AUDIT_GITHUB_TOKEN` is required for audit-repository creation and archive
 publication; it must not be replaced with a source-repository-only token.
-For repositories that accept pull requests from forks, the default
-`pull_request` workflow does not receive repository secrets. Those PRs cannot
-use this secret-backed archive path; deploy a separately reviewed trusted App
-or relay design, or keep fork PRs outside the required merge path. Do not switch
-to `pull_request_target` without a security review of every action and data path.
 
 ## Exceptions, onboarding, and scheduled operations
 
 An exception request must be committed as exactly one of
 `.copilot-tracking/exception-request.json` or
-`.hve-tracking/exception-request.json`. Its JSON fields are `exception_type`,
-`reason`, `expires_at`, `follow_up_required`, and `follow_up_due`. The request
+`.hve-tracking/exception-request.json`. Artifact path globs do not control
+discovery of these canonical files. Its JSON fields include `repository`,
+`pull_request_number`, `exception_type`, `reason`, `expires_at`,
+`follow_up_required`, and `follow_up_due`. The request
 is sanitized and content-hash bound to an authorized GitHub approval of the
 request's commit and the same application source tree at the final PR head.
 This permits a tracking-only cleanup commit to remove the request before merge
 without retaining HVE tracking files in application `main`. Configure
 `exception_approvers` and `exception_max_days` in
 administrator-owned policy; repository policy cannot change approver identity.
-Editing the request changes the reviewed head and hash, so the waiver fails
-closed. A request alone never waives missing evidence.
+Editing the request changes the reviewed hash, and a request inherited
+unchanged from the PR base cannot waive evidence. Comment-only reviews do not
+replace approvals; dismissals and changes-requested events revoke them. A
+request alone never waives missing evidence.
+
+Offboarding writes the durable `hve-audit-offboarded` topic to the source
+repository before updating local registration state. Onboarding, merge
+validation, and organization discovery check this marker, so ephemeral runner
+SQLite state is not the authority for offboarding. Removing the topic is an
+administrator-controlled re-onboarding action. The token must have permission
+to read and update repository topics.
 
 `templates/organization-onboarding.yml` accepts `repository_dispatch` events
 of type `repository_created` as well as daily discovery. GitHub Actions cannot
@@ -86,9 +111,11 @@ Install `templates/retention-sweep.yml` in the governance repository to run
 remote retention. Scheduled runs apply policy; manual runs preview unless
 `apply` is selected. The token needs permission to list repositories, read
 audit manifests, verify source PR status, and delete eligible private
-time-partition repositories. The command fails closed on inaccessible or
-inconsistent manifests and revalidates the partition immediately before
-deletion.
+time-partition repositories. The command fails closed on inaccessible or inconsistent manifests and
+revalidates the partition immediately before deletion. A verified private
+partition with no `snapshots/` directory is reported as an empty skip, not as a
+retention failure. Closed pull requests require an explicit boolean merge
+status; non-`unmerged` categories retain their own configured duration.
 The sweep currently evaluates all partitions with the supplied organization
 policy; it does not reconstruct per-repository policy overrides from archived
 snapshots. Use a policy that is at least as protective as every governed
@@ -99,8 +126,10 @@ self-hosted runner and must use the same durable `HVE_AUDIT_HOME` as the local
 operations it reconciles. GitHub-hosted runners are ephemeral and cannot
 recover another job's local SQLite state. Remote archive publication uses a
 single Git commit and can be retried by rerunning the failed merge-guard
-workflow, which is idempotent. Do not interpret the self-hosted template as a
-hosted control plane.
+workflow, which is idempotent. Recovery fetches and verifies each pending PR's
+recorded head, refreshes authoritative review states, and validates against
+that snapshot commit rather than a fixed `main` checkout. Do not interpret the
+self-hosted template as a hosted control plane.
 
 ## Install
 

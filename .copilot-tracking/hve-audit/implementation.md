@@ -30,8 +30,10 @@
 | Exception review events do not record PR-body content, so a mutable description is not an approval artifact. | Requests must be sanitized committed JSON at an exact tracking path; the archived hash must match an authorized review commit whose application tree equals the final PR tree. This permits tracking-only cleanup while rejecting code/request changes. |
 | GitHub does not provide atomic compare-and-delete for repositories, and remote retention can only remove whole time partitions. | Scheduled sweep re-reads manifests and current PR state immediately before delete, but a final platform-level race remains. The scheduler requires an administrator-controlled delete-capable token. |
 | Scheduled recovery cannot see local SQLite state from an ephemeral GitHub-hosted runner. | Archive publication is a single Git commit and can be retried by rerunning the merge-guard job. The reconciliation template requires a persistent self-hosted runner and the same `HVE_AUDIT_HOME`; it is not a hosted multi-tenant service. |
-| Secret-backed merge-guard jobs do not receive repository secrets for fork-originated `pull_request` events. | Keep the reusable workflow on `pull_request`; do not switch to `pull_request_target` casually. Fork PRs need a separately reviewed trusted App/relay archive path or must remain outside this secret-backed required merge path. |
+| Secret-backed merge-guard jobs do not receive repository secrets for fork-originated `pull_request` events. | Keep the centrally required workflow on `pull_request`; do not switch to `pull_request_target`. Fork PRs need a separately reviewed trusted App/relay archive path or must remain outside this secret-backed required merge path. |
 | Scheduled remote retention does not reconstruct each source repository's policy overrides. | Apply an organization policy at least as protective as all scanned repositories; implement source-specific policy resolution before relying on different repository retention durations. |
+| Hosted workflow SQLite state cannot preserve offboarding across ephemeral runs. | Write the durable `hve-audit-offboarded` repository topic before local state; onboarding, discovery, and merge enforcement query GitHub topics. Removing this topic is an administrator-controlled re-onboarding operation. |
+| Generic HVE Audit cannot know each application's test command or invoke an organization-specific HVE Core review without a trusted integration. | The centrally pinned required workflow calls protected `scripts/run-tests` and `scripts/hve-review` commands. Missing scripts fail closed; organizations must provide and protect these commands in their governance repository before enabling enforcement. Neither command receives archive credentials. |
 | Local SQLite metadata has no schema migration/version table. | Documented backup/upgrade limitation; add a migration framework before promising upgrades across incompatible schema revisions. |
 | HVE Audit is not a centrally hosted multi-tenant control plane; tenant isolation is enforced in local records, but independent local stores and GitHub permissions determine the practical trust boundary. | Keep tenant identifiers in all local data access paths; cross-organization authorization, policy inheritance, and central operations require a separately reviewed GitHub App/control-plane design. |
 | Static dashboards and investigator prompts do not provide hosting or access control. | Dashboard generation consumes the caller's local store; publish only to an appropriately restricted destination. The investigator prompt cannot enforce repository or tenant permissions. |
@@ -83,6 +85,23 @@ results and re-run dependency review when versions change.
 - Onboarding dispatch now leaves offboarded repositories disabled, and recurring
   discovery preserves the original onboarding timestamp. Workflow actions are
   pinned to immutable upstream commits rather than mutable major-version tags.
+- PR #100 review follow-up: canonical exception request files are read outside
+  artifact globs and must be changed in the PR, bound to repository/PR identity,
+  and approved from a tree-matching review commit. Comment-only reviews are
+  ignored; dismissals/change requests revoke approval, while later cleanup
+  approvals do not erase a still-valid request approval.
+- PR #100 review follow-up: merge guard now reads repository policy from the
+  PR base, checks durable offboarding state, and uses an event-driven centrally
+  pinned required workflow with protected test/review jobs, review-event
+  reruns, and stale-run cancellation. Source jobs receive no archive
+  credentials; a non-persisted read-only policy token is used only to check
+  out protected governance code. Organization-level rulesets enforce the
+  workflow and strict status checks.
+- PR #100 review follow-up: retention verifies repository identity before
+  treating a missing snapshots directory as an empty partition, requires
+  explicit merge status, and preserves failed/operational retention categories.
+  Recovery fetches and verifies each pending PR's recorded head and refreshes
+  approvals before validating that exact commit.
 
 ## Phase status
 
@@ -90,7 +109,7 @@ results and re-run dependency review when versions change.
   lockfile, CLI, tests, and CI checks implemented.
 - Phase 1: sanitization, content-addressed snapshots, private GitHub repository
   provisioning/archive service, organization discovery, repository-created
-  dispatch workflow, freshness validation, reusable merge guard, and pinned
+  dispatch workflow, freshness validation, centrally required merge guard, and pinned
   required-workflow ruleset provisioning implemented. App webhook relay and
   organization-side ruleset activation remain deployment work.
 - Phase 2: profile resolution, policy inheritance/override controls,

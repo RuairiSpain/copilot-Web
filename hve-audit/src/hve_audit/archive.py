@@ -13,7 +13,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
-from hve_audit.git import GitRepository
+from hve_audit.git import GitError, GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
     ApprovalRecord,
@@ -24,7 +24,12 @@ from hve_audit.models import (
     ExceptionRecord,
     OperationRecord,
 )
-from hve_audit.security import EvidenceSecurityError, collect_files, sanitize_text
+from hve_audit.security import (
+    EvidenceSecurityError,
+    SanitizedFile,
+    collect_files,
+    sanitize_text,
+)
 from hve_audit.storage import LocalArchive, StoreError
 from hve_audit.traceability import collect_approvals, collect_exception_approval
 from hve_audit.validation import validate_snapshot
@@ -99,12 +104,48 @@ def create_snapshot(
                 raise EvidenceSecurityError("approval metadata contains sensitive data")
 
     repository = GitRepository(root)
+    exception_request_path: str | None = None
     commit_sha = repository.commit_sha()
     tree_sha = repository.tree_sha()
     source_tree_hash = repository.source_tree_hash()
     changed = repository.changed_files(base_sha) if base_sha else []
     files = collect_files(root, policy.artifact_paths)
     if github_client is not None and pull_request_number is not None:
+        exception_paths = {
+            ".copilot-tracking/exception-request.json",
+            ".hve-tracking/exception-request.json",
+        }
+        changed_exception_paths = (
+            set(repository.changed_files(base_sha, include_tracking=True)) & exception_paths
+            if base_sha
+            else set()
+        )
+        request_files = []
+        for path in sorted(exception_paths):
+            try:
+                content = repository.file_content(commit_sha, path)
+            except GitError:
+                continue
+            try:
+                text = content.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise EvidenceSecurityError("exception request must be UTF-8 JSON") from exc
+            safe_content, redactions = sanitize_text(text)
+            if redactions or safe_content.encode("utf-8") != content:
+                raise EvidenceSecurityError("exception request contains sensitive data")
+            request_files.append(
+                SanitizedFile(
+                    path=path,
+                    content=content,
+                    sha256=hashlib.sha256(content).hexdigest(),
+                    redactions=(),
+                )
+            )
+        if len(request_files) > 1 or len(changed_exception_paths) > 1:
+            raise EvidenceSecurityError("only one HVE Audit exception request may be used")
+        if changed_exception_paths:
+            exception_request_path = next(iter(changed_exception_paths))
+        files = [item for item in files if item.path not in exception_paths] + request_files
         approvals = collect_approvals(
             github_client,
             repository,
@@ -115,17 +156,7 @@ def create_snapshot(
             files=[(item.path, item.sha256) for item in files],
             policy=policy,
         )
-        exception_files = [
-            item
-            for item in files
-            if item.path
-            in {
-                ".copilot-tracking/exception-request.json",
-                ".hve-tracking/exception-request.json",
-            }
-        ]
-        if len(exception_files) > 1:
-            raise EvidenceSecurityError("only one HVE Audit exception request may be archived")
+        exception_files = [item for item in request_files if item.path in exception_paths]
         if exception_files and exception_files[0].redactions:
             raise EvidenceSecurityError("exception request contains sensitive data")
         (
@@ -140,6 +171,8 @@ def create_snapshot(
             final_head_sha=commit_sha,
             policy=policy,
             request_content=exception_files[0].content if exception_files else None,
+            changed_request_paths=changed_exception_paths,
+            base_sha=base_sha,
         )
         if collected_exception is not None and reviewed_exception_file is not None:
             files = [item for item in files if item.path != reviewed_exception_file.path]
@@ -187,6 +220,11 @@ def create_snapshot(
             **(
                 {"exception_request_sha256": exception_request_sha256}
                 if exception_request_sha256
+                else {}
+            ),
+            **(
+                {"exception_request_path": exception_request_path}
+                if exception_request_sha256 and exception_request_path
                 else {}
             ),
         },

@@ -251,6 +251,8 @@ class ExceptionRecord(StrictModel):
 
 
 class ExceptionRequest(StrictModel):
+    repository: str
+    pull_request_number: int = Field(ge=1)
     exception_type: ExceptionType
     reason: str = Field(min_length=8, max_length=2000)
     expires_at: datetime
