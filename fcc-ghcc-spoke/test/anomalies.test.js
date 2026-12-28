@@ -299,3 +299,14 @@ test('a repo ServiceNow has a record for is reported once, as drift, not also as
     var drift = lib.detectDrift(f.desired(), o, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.type === 'repo_property_drift'; });
     assert.deepEqual(drift.map(function (i) { return i.subject; }), ['Repo:acme-platform/api']);
 });
+
+test('a known repo whose missing or invalid property matches ServiceNow is still an anomaly, because drift is silent', function () {
+    var o = clean();
+    var d = f.desired();
+    d.repos = [{ org: 'acme-platform', repo: 'api', costCenterValue: '' }, { org: 'acme-platform', repo: 'web', costCenterValue: 'Platfrom' }];
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: '' }, { org: 'acme-platform', repo: 'web', value: 'Platfrom' }];
+    var items = detect(o, {}, undefined, d).filter(function (i) { return i.check === 'repo_property'; });
+    assert.deepEqual(items.map(function (i) { return i.subject; }).sort(), ['Repo:acme-platform/api', 'Repo:acme-platform/web']);
+    var drift = lib.detectDrift(d, o, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.type === 'repo_property_drift'; });
+    assert.deepEqual(drift, []);
+});

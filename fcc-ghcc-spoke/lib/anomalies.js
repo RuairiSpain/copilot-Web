@@ -188,12 +188,17 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
 
     /* Repos with no property or an invalid value, with a likely intended value when one is close. */
     (function () {
-        var knownRepos = util.dict();
-        (desired.repos || []).forEach(function (r) { knownRepos[lower(r.org) + '/' + lower(r.repo)] = true; });
+        var desiredValue = util.dict();
+        (desired.repos || []).forEach(function (r) { desiredValue[lower(r.org) + '/' + lower(r.repo)] = lower(r.costCenterValue); });
         (observed.repoProperties || []).forEach(function (r) {
-            var best, subject;
-            /* A repo ServiceNow has a record for is drift's job (repo_property_drift), so it is not raised twice. */
-            if (knownRepos[lower(r.org) + '/' + lower(r.repo)]) { return; }
+            var best, subject, wanted;
+            /*
+             * When ServiceNow has a record for the repo and GitHub differs from it, drift reports that
+             * (repo_property_drift), so it is not raised twice. When they agree, drift is silent, so a
+             * missing or invalid value that both sides share is still an anomaly.
+             */
+            wanted = desiredValue[lower(r.org) + '/' + lower(r.repo)];
+            if (wanted !== undefined && wanted !== lower(r.value)) { return; }
             if (r.value && knownValues[lower(r.value)]) { return; }
             subject = 'Repo:' + r.org + '/' + r.repo;
             best = util.nearestName(r.value, knownValues);
