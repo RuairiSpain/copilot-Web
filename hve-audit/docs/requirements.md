@@ -37,12 +37,15 @@ weaken inherited requirements.
 
 ## Evidence integrity and lifecycle
 
-Each snapshot should record the source repository, reviewed commit SHA, final PR
-head SHA, source-tree hash, plan/artifact hashes, timestamps, changed-file
-reconciliation, and test execution SHA. Validation must compare evidence with
-the actual proposed code and require a new review after application-code
-changes. Tracking-file cleanup commits are excluded from application-code
-comparison.
+Each snapshot should record the source repository, final PR head SHA,
+source-tree hash, plan/artifact hashes, timestamps, and changed-file
+reconciliation. Reviewed-commit and test-execution SHAs are required whenever
+the resolved policy requires review or test evidence; minimal-profile changes
+may omit them when those evidence types are not required. Pull-request
+snapshots require a base SHA so the final diff can be reconciled. Validation
+must compare evidence with the actual proposed code and require a new review
+after application-code changes. Tracking-file cleanup commits are excluded
+from application-code comparison.
 
 Archive only sanitized evidence, avoid duplicate content for unchanged
 artifacts, and make retries/reconciliation idempotent. Retention is

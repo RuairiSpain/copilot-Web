@@ -227,6 +227,7 @@ def validate_snapshot(
         )
     ]
     present = {artifact.kind for artifact in snapshot.artifacts}
+    present.discard(ArtifactKind.APPROVAL)
     if valid_approval_records:
         present.add(ArtifactKind.APPROVAL)
     for artifact in snapshot.artifacts:

@@ -105,7 +105,13 @@ The CLI also supports `offboard`, `status`, `restore`, `reconcile`,
 `traceability sync`, `investigate`, and `doctor`. Pruning is preview-only unless
 `--apply` is specified. Remote pruning also requires
 `--confirm-repository owner/name` and only deletes wholly expired, verified
-private time partitions. Restored artifacts are written beneath a
+private time partitions, revalidating manifest protection and open pull-request
+state immediately before deletion. Local retention protects PR-linked
+snapshots unless `--verify-pr-status` fetches current GitHub PR state. To make
+protection effective for remote pruning, use
+`retention protect SNAPSHOT_ID --audit-repository owner/name`; the command
+persists the mutable protection flag in the remote manifest and local index.
+Restored artifacts are written beneath a
 `historical-context/<snapshot-id>/` directory and include a warning marker.
 
 ## Evidence safety and limitations

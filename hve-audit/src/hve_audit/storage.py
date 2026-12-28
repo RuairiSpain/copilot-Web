@@ -221,7 +221,6 @@ class LocalArchive:
         snapshot_id = hashlib.sha256(_json_text(inputs).encode()).hexdigest()[:24]
         artifacts: list[EvidenceArtifact] = []
         for item in files:
-            self._write_object(item.sha256, item.content)
             artifacts.append(
                 EvidenceArtifact(
                     kind=artifact_kind_for_path(item.path),
@@ -247,6 +246,8 @@ class LocalArchive:
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
+                for item in files:
+                    self._write_object(item.sha256, item.content)
                 connection.execute(
                     """INSERT OR IGNORE INTO snapshots
                        (snapshot_id, tenant, repository, created_at, category, active,
@@ -879,6 +880,7 @@ class LocalArchive:
         *,
         tenant: str,
         repository: str,
+        protect_active: bool = True,
     ) -> int:
         ids = sorted(set(snapshot_ids))
         if not ids:
@@ -887,9 +889,10 @@ class LocalArchive:
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
+                active_filter = " AND active=0" if protect_active else ""
                 cursor = connection.execute(
                     f"""DELETE FROM snapshots WHERE tenant=? AND repository=?
-                         AND protected=0 AND snapshot_id IN ({placeholders})""",  # noqa: S608 - placeholders are generated per ID count.
+                         AND protected=0{active_filter} AND snapshot_id IN ({placeholders})""",  # noqa: S608 - placeholders are generated per ID count.
                     [_tenant_slug(tenant), repository.casefold(), *ids],
                 )
                 deleted = cursor.rowcount
@@ -904,24 +907,29 @@ class LocalArchive:
         cutoff = (now or _utcnow()) - grace_period
         try:
             with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
                 live = {
                     row["sha256"]
                     for row in connection.execute("SELECT DISTINCT sha256 FROM snapshot_objects")
                 }
-            removed = 0
-            for path in self.objects.glob("*/*"):
-                if path.is_symlink():
-                    path.unlink()
-                    removed += 1
-                    continue
-                if (
-                    path.is_file()
-                    and path.name not in live
-                    and datetime.fromtimestamp(path.stat().st_mtime, UTC) <= cutoff
-                ):
-                    path.unlink()
-                    removed += 1
-            return removed
+                removed = 0
+                for prefix in self.objects.iterdir():
+                    if prefix.is_symlink():
+                        prefix.unlink()
+                        removed += 1
+                        continue
+                    if not prefix.is_dir():
+                        continue
+                    for path in prefix.iterdir():
+                        if path.is_symlink() or (
+                            path.is_file()
+                            and path.name not in live
+                            and datetime.fromtimestamp(path.stat().st_mtime, UTC) <= cutoff
+                        ):
+                            path.unlink()
+                            removed += 1
+                connection.commit()
+                return removed
         except (OSError, sqlite3.Error) as exc:
             raise StoreError(f"object reconciliation failed: {type(exc).__name__}") from exc
 
@@ -984,28 +992,30 @@ class LocalArchive:
 
 
 def artifact_kind_for_path(path: str) -> ArtifactKind:
-    name = Path(path).stem.casefold().replace("-", "_").replace(".", "_")
-    tokens = set(name.replace(" ", "_").split("_"))
-    if "plan" in tokens:
-        return ArtifactKind.PLAN
-    if "research" in tokens:
-        return ArtifactKind.RESEARCH
-    if "architecture" in tokens or "adr" in tokens:
-        return ArtifactKind.ARCHITECTURE
-    if "review" in tokens:
-        return ArtifactKind.REVIEW
-    if "security" in tokens:
-        return ArtifactKind.SECURITY
-    if "test" in tokens or "tests" in tokens:
-        return ArtifactKind.TESTS
-    if "requirement" in tokens or "requirements" in tokens:
-        return ArtifactKind.WORK_ITEM
-    if "summary" in tokens:
-        return ArtifactKind.IMPLEMENTATION_SUMMARY
-    if "implementation" in tokens:
-        return ArtifactKind.IMPLEMENTATION_SUMMARY
-    for kind in ArtifactKind:
-        if f"_{kind.value}_" in f"_{name}_":
+    name = Path(path).stem.casefold()
+    bounded_name = f"_{re.sub(r'[^a-z0-9]+', '_', name).strip('_')}_"
+    canonical = (
+        ("work_item", ArtifactKind.WORK_ITEM),
+        ("requirement", ArtifactKind.WORK_ITEM),
+        ("requirements", ArtifactKind.WORK_ITEM),
+        ("plan", ArtifactKind.PLAN),
+        ("research", ArtifactKind.RESEARCH),
+        ("architecture", ArtifactKind.ARCHITECTURE),
+        ("adr", ArtifactKind.ARCHITECTURE),
+        ("review", ArtifactKind.REVIEW),
+        ("security", ArtifactKind.SECURITY),
+        ("tests", ArtifactKind.TESTS),
+        ("test", ArtifactKind.TESTS),
+        ("approval", ArtifactKind.APPROVAL),
+        ("release", ArtifactKind.RELEASE),
+        ("exception", ArtifactKind.EXCEPTION),
+        ("operation", ArtifactKind.OPERATION),
+        ("implementation_summary", ArtifactKind.IMPLEMENTATION_SUMMARY),
+        ("summary", ArtifactKind.IMPLEMENTATION_SUMMARY),
+        ("implementation", ArtifactKind.IMPLEMENTATION_SUMMARY),
+    )
+    for token, kind in canonical:
+        if f"_{token}_" in bounded_name:
             return kind
     return ArtifactKind.IMPLEMENTATION
 

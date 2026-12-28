@@ -39,6 +39,7 @@ from hve_audit.retention import (
     apply_remote_partition_prune,
     plan_local_prune,
     plan_remote_partition_prune,
+    set_remote_snapshot_protection,
 )
 from hve_audit.storage import LocalArchive, StoreError
 from hve_audit.traceability import sync_pull_request_events, sync_security_findings
@@ -152,6 +153,11 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--root", type=Path, default=Path("."))
         command.add_argument("--repository")
         command.add_argument("--apply", action="store_true")
+        command.add_argument(
+            "--verify-pr-status",
+            action="store_true",
+            help="query GitHub before pruning pull-request evidence",
+        )
     for action in ("remote-preview", "remote-prune"):
         command = retention_commands.add_parser(action)
         _add_policy_files(command)
@@ -164,6 +170,10 @@ def build_parser() -> argparse.ArgumentParser:
     protect.add_argument("snapshot_id")
     protect.add_argument("--repository")
     protect.add_argument("--protected", action=argparse.BooleanOptionalAction, default=True)
+    protect.add_argument(
+        "--audit-repository",
+        help="also persist protection state in the remote audit manifest",
+    )
 
     exceptions = commands.add_parser("exception", help="inspect recorded governance exceptions")
     exception_commands = exceptions.add_subparsers(dest="exception_command", required=True)
@@ -290,10 +300,10 @@ def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
         try:
             if args.provision:
                 candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
+                audit_repository = (existing.audit_repository if existing else None) or candidate
                 client.ensure_private_repository(
-                    candidate, f"Private HVE Audit evidence for {repository}"
+                    audit_repository, f"Private HVE Audit evidence for {repository}"
                 )
-                audit_repository = audit_repository or candidate
             registration = RepositoryRegistration(
                 tenant=organization,
                 repository=repository,
@@ -365,10 +375,10 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         if args.provision:
             client = GitHubClient()
             candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
+            audit_repo = (existing.audit_repository if existing else None) or candidate
             client.ensure_private_repository(
-                candidate, f"Private HVE Audit evidence for {repository}"
+                audit_repo, f"Private HVE Audit evidence for {repository}"
             )
-            audit_repo = existing.audit_repository if existing else candidate
         registration = RepositoryRegistration(
             tenant=tenant,
             repository=repository,
@@ -416,6 +426,16 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         root = args.root.resolve(strict=True)
         repository = _repository(root)
         tenant = _tenant(repository)
+        registration = next(
+            (
+                item
+                for item in store.list_registrations(tenant=tenant)
+                if item.repository.casefold() == repository.casefold()
+            ),
+            None,
+        )
+        if registration is not None and not registration.enabled:
+            raise PolicyError("governance is disabled because this repository is offboarded")
         git = GitRepository(root)
         changed = git.changed_files(args.base_sha) if args.base_sha else []
         policy = _effective_policy(
@@ -457,13 +477,33 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             snapshot_id = snapshot.snapshot_id
             remote = None
             if client is not None and validation["valid"]:
+                audit_repository = (
+                    registration.audit_repository
+                    if registration is not None and registration.audit_repository
+                    else audit_repository_name(repository, snapshot.generated_at, args.partition)
+                )
+                client.ensure_private_repository(
+                    audit_repository,
+                    f"Private HVE Audit evidence for {repository}",
+                )
+                if registration is not None and not registration.audit_repository:
+                    registration = registration.model_copy(
+                        update={"audit_repository": audit_repository}
+                    )
+                    store.register_repository(registration)
                 finish_operation(
                     store,
                     operation,
                     state="running",
                     snapshot_id=snapshot.snapshot_id,
                 )
-                remote = push_snapshot(snapshot, store, client, partition=args.partition)
+                remote = push_snapshot(
+                    snapshot,
+                    store,
+                    client,
+                    partition=args.partition,
+                    audit_repository=audit_repository,
+                )
             final_operation = finish_operation(
                 store,
                 operation,
@@ -589,13 +629,36 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             root = Path(".").resolve(strict=True)
             repository = _repository(root, args.repository)
             tenant = _tenant(repository)
-            _json(
-                store.set_snapshot_protection(
+            remote_snapshot = None
+            if args.audit_repository and args.protected:
+                remote_snapshot = set_remote_snapshot_protection(
+                    GitHubClient(),
+                    args.audit_repository,
                     args.snapshot_id,
-                    tenant=tenant,
-                    repository=repository,
-                    protected=args.protected,
-                ).model_dump(mode="json")
+                    protected=True,
+                    source_repository=repository,
+                )
+            local_snapshot = store.set_snapshot_protection(
+                args.snapshot_id,
+                tenant=tenant,
+                repository=repository,
+                protected=args.protected,
+            )
+            if args.audit_repository and not args.protected:
+                remote_snapshot = set_remote_snapshot_protection(
+                    GitHubClient(),
+                    args.audit_repository,
+                    args.snapshot_id,
+                    protected=False,
+                    source_repository=repository,
+                )
+            _json(
+                {
+                    "local": local_snapshot.model_dump(mode="json"),
+                    "remote": remote_snapshot.model_dump(mode="json")
+                    if remote_snapshot is not None
+                    else None,
+                }
             )
             return 0
         root = args.root.resolve(strict=True)
@@ -632,11 +695,19 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         repository = _repository(root, args.repository)
         tenant = _tenant(repository)
         policy = _effective_policy(args, root=root)
+        open_pull_request_numbers: set[int] | None = None
+        if args.verify_pr_status:
+            open_pull_request_numbers = {
+                int(item["number"])
+                for item in GitHubClient().list_open_pull_requests(repository)
+                if item.get("number") is not None
+            }
         plan = plan_local_prune(
             store,
             policy,
             tenant=tenant,
             repository=repository,
+            open_pull_request_numbers=open_pull_request_numbers,
         )
         result = {
             "repository": plan.repository,
@@ -646,6 +717,24 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             "applied": False,
         }
         if args.retention_command == "prune" and args.apply:
+            if args.verify_pr_status:
+                open_pull_request_numbers = {
+                    int(item["number"])
+                    for item in GitHubClient().list_open_pull_requests(repository)
+                    if item.get("number") is not None
+                }
+                current_plan = plan_local_prune(
+                    store,
+                    policy,
+                    tenant=tenant,
+                    repository=repository,
+                    open_pull_request_numbers=open_pull_request_numbers,
+                )
+                if current_plan.snapshot_ids != plan.snapshot_ids:
+                    raise StoreError(
+                        "local retention candidates changed; create a new preview before pruning"
+                    )
+                plan = current_plan
             result.update(apply_local_prune(store, plan, apply=True))
         _json(result)
         return 0

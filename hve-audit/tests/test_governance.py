@@ -20,6 +20,7 @@ from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
     ApprovalRecord,
+    ArtifactKind,
     EvidenceArtifact,
     EvidenceChange,
     EvidenceSnapshot,
@@ -38,7 +39,13 @@ from hve_audit.models import (
 from hve_audit.policy import PolicyEngine, PolicyError
 from hve_audit.recovery import retry_remote_archives
 from hve_audit.reporting import build_report
-from hve_audit.retention import _retention_days
+from hve_audit.retention import (
+    _retention_days,
+    apply_remote_partition_prune,
+    plan_local_prune,
+    plan_remote_partition_prune,
+    set_remote_snapshot_protection,
+)
 from hve_audit.security import (
     EvidenceSecurityError,
     SanitizedFile,
@@ -47,7 +54,7 @@ from hve_audit.security import (
 )
 from hve_audit.storage import LocalArchive, StoreError, artifact_kind_for_path
 from hve_audit.traceability import collect_approvals, sync_pull_request_events
-from hve_audit.validation import _authorized_approval, _valid_exception
+from hve_audit.validation import _authorized_approval, _valid_exception, validate_snapshot
 
 
 class PolicyTests(unittest.TestCase):
@@ -343,6 +350,147 @@ class LocalArchiveTests(unittest.TestCase):
             )
             self.assertTrue(protected.protected)
 
+    def test_local_retention_protects_pr_evidence_without_verified_status(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            commit = "a" * 40
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app",
+                    commit_sha=commit,
+                    tree_sha="b" * 40,
+                ),
+                change=EvidenceChange(final_head_sha=commit, pull_request_number=12),
+                files=[],
+                category="unmerged",
+            )
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(retention=RetentionSettings(unmerged_days=1))
+                )
+            )
+            now = snapshot.generated_at + timedelta(days=2)
+
+            unverified = plan_local_prune(
+                store,
+                policy,
+                tenant="example",
+                repository="example/app",
+                now=now,
+            )
+            verified_closed = plan_local_prune(
+                store,
+                policy,
+                tenant="example",
+                repository="example/app",
+                now=now,
+                open_pull_request_numbers=set(),
+            )
+
+            self.assertEqual(unverified.snapshot_ids, ())
+            self.assertEqual(unverified.protected_snapshot_ids, (snapshot.snapshot_id,))
+            self.assertEqual(verified_closed.snapshot_ids, (snapshot.snapshot_id,))
+
+    def test_garbage_collection_preserves_indexed_objects_and_respects_active_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            content = b"implementation"
+            digest = hashlib.sha256(content).hexdigest()
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app",
+                    commit_sha="a" * 40,
+                    tree_sha="b" * 40,
+                ),
+                change=EvidenceChange(final_head_sha="a" * 40),
+                files=[SanitizedFile("implementation-summary.md", content, digest, ())],
+                active=True,
+            )
+
+            self.assertEqual(
+                store.garbage_collect(
+                    grace_period=timedelta(0),
+                    now=snapshot.generated_at + timedelta(days=2),
+                ),
+                0,
+            )
+            self.assertEqual(store.get_object(digest), content)
+            self.assertEqual(
+                store.delete_snapshots(
+                    [snapshot.snapshot_id],
+                    tenant="example",
+                    repository="example/app",
+                ),
+                0,
+            )
+            self.assertEqual(
+                store.delete_snapshots(
+                    [snapshot.snapshot_id],
+                    tenant="example",
+                    repository="example/app",
+                    protect_active=False,
+                ),
+                1,
+            )
+
+    def test_approval_named_artifact_cannot_satisfy_human_approval(self) -> None:
+        class Repository:
+            def commit_sha(self) -> str:
+                return "a" * 40
+
+            def source_tree_hash(self, commit: str | None = None) -> str:
+                return "c" * 64
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app",
+                    commit_sha="a" * 40,
+                    tree_sha="b" * 40,
+                ),
+                change=EvidenceChange(final_head_sha="a" * 40, work_item_ids=["123"]),
+                files=[
+                    SanitizedFile(
+                        "implementation-summary.md",
+                        b"implemented",
+                        hashlib.sha256(b"implemented").hexdigest(),
+                        (),
+                    ),
+                    SanitizedFile(
+                        "approval.md",
+                        b"approved by someone",
+                        hashlib.sha256(b"approved by someone").hexdigest(),
+                        (),
+                    ),
+                ],
+                metadata={"source_tree_hash": "c" * 64},
+            )
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(
+                        required_artifacts={"approval"},
+                    )
+                )
+            )
+
+            report = validate_snapshot(
+                snapshot,
+                policy,
+                Repository(),  # type: ignore[arg-type]
+                store,
+                expected_repository="example/app",
+            )
+
+            self.assertIn(
+                "evidence_missing",
+                {finding.code for finding in report.findings},
+            )
+            self.assertEqual(artifact_kind_for_path("approval.md"), ArtifactKind.APPROVAL)
+
 
 class RemoteArchiveTests(unittest.TestCase):
     class PartialRemote:
@@ -351,10 +499,15 @@ class RemoteArchiveTests(unittest.TestCase):
             self.object_content = object_content
             self.uploaded: dict[str, bytes] = {}
 
+        def verify_private_audit_repository(self, repository: str) -> None:
+            self.repository = repository
+
         def ensure_private_repository(self, repository: str, description: str) -> None:
             self.repository = repository
 
         def get_content(self, repository: str, path: str) -> bytes:
+            if path in self.uploaded:
+                return self.uploaded[path]
             if path.startswith("snapshots/"):
                 return self.manifest
             if self.object_content is not None:
@@ -462,6 +615,90 @@ class RemoteArchiveTests(unittest.TestCase):
             client.manifest = json.dumps(previous).encode()
             with self.assertRaisesRegex(StoreError, "conflicting evidence"):
                 push_snapshot(snapshot, store, client, partition="none")
+
+    def test_remote_protection_is_persisted_in_the_manifest(self) -> None:
+        now = datetime.now(UTC)
+        snapshot = EvidenceSnapshot(
+            snapshot_id="a" * 24,
+            source=EvidenceSource(
+                repository="example/app",
+                commit_sha="b" * 40,
+                tree_sha="c" * 40,
+            ),
+            change=EvidenceChange(final_head_sha="b" * 40),
+            generated_at=now,
+        )
+        path = f"snapshots/{snapshot.snapshot_id}.json"
+        client = self.PartialRemote(json.dumps(snapshot.model_dump(mode="json")).encode())
+
+        updated = set_remote_snapshot_protection(
+            client,
+            "example/app-hve-audit-2026-01",
+            snapshot.snapshot_id,
+            protected=True,
+        )
+
+        self.assertTrue(updated.protected)
+        self.assertTrue(EvidenceSnapshot.model_validate_json(client.uploaded[path]).protected)
+
+    def test_remote_prune_rechecks_protection_before_deleting_partition(self) -> None:
+        class RetentionRemote:
+            def __init__(self, manifest: bytes) -> None:
+                self.manifest = manifest
+                self.deleted = False
+
+            @staticmethod
+            def _slug(repository: str) -> tuple[str, str]:
+                return GitHubClient._slug(repository)
+
+            def list_content_entries(self, repository: str, path: str) -> list[dict[str, str]]:
+                return [{"type": "file", "path": f"snapshots/{snapshot_id}.json"}]
+
+            def get_content(self, repository: str, path: str) -> bytes:
+                return self.manifest
+
+            def list_open_pull_requests(self, repository: str) -> list[dict[str, int]]:
+                return []
+
+            def delete_private_repository(
+                self, repository: str, *, confirm_repository: str
+            ) -> None:
+                self.deleted = True
+
+        snapshot_id = "a" * 24
+        snapshot = EvidenceSnapshot(
+            snapshot_id=snapshot_id,
+            source=EvidenceSource(
+                repository="example/app",
+                commit_sha="b" * 40,
+                tree_sha="c" * 40,
+            ),
+            change=EvidenceChange(final_head_sha="b" * 40),
+            generated_at=datetime(2020, 1, 2, tzinfo=UTC),
+        )
+        remote = RetentionRemote(json.dumps(snapshot.model_dump(mode="json")).encode())
+        policy = PolicyEngine().resolve(
+            PolicyDocument(hve_audit=PolicySettings(retention=RetentionSettings(days=1)))
+        )
+        plan = plan_remote_partition_prune(
+            remote,  # type: ignore[arg-type]
+            "example/app-hve-audit-2020-01",
+            policy,
+            source_repository="example/app",
+            now=datetime(2021, 1, 1, tzinfo=UTC),
+        )
+        updated = snapshot.model_copy(update={"protected": True})
+        remote.manifest = json.dumps(updated.model_dump(mode="json")).encode()
+
+        result = apply_remote_partition_prune(
+            remote,  # type: ignore[arg-type]
+            plan,
+            apply=True,
+            confirm_repository="example/app-hve-audit-2020-01",
+        )
+
+        self.assertFalse(result["deleted"])
+        self.assertFalse(remote.deleted)
 
 
 class ArtifactKindTests(unittest.TestCase):
@@ -803,9 +1040,10 @@ class RecoveryTests(unittest.TestCase):
     class Remote:
         def __init__(self) -> None:
             self.uploaded: dict[str, bytes] = {}
+            self.repositories: list[str] = []
 
         def ensure_private_repository(self, repository: str, description: str) -> None:
-            return None
+            self.repositories.append(repository)
 
         def get_content(self, repository: str, path: str) -> bytes:
             raise GitHubError(404, "not_found", "not found")
@@ -813,6 +1051,55 @@ class RecoveryTests(unittest.TestCase):
         def commit_files(self, repository: str, files: dict[str, bytes], message: str) -> str:
             self.uploaded = files
             return "commit-sha"
+
+    def test_remote_recovery_respects_offboarding(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            commit = "a" * 40
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app",
+                    commit_sha=commit,
+                    tree_sha="b" * 40,
+                ),
+                change=EvidenceChange(final_head_sha=commit),
+                files=[],
+            )
+            operation = start_operation(
+                store, tenant="example", repository="example/app", operation="archive"
+            )
+            finish_operation(
+                store,
+                operation,
+                state="failed",
+                snapshot_id=snapshot.snapshot_id,
+                error_code="upload_failed",
+                error_message="temporary failure",
+            )
+            store.register_repository(
+                RepositoryRegistration(
+                    tenant="example",
+                    repository="example/app",
+                    enabled=False,
+                    onboarded_at=datetime.now(UTC) - timedelta(days=1),
+                    offboarded_at=datetime.now(UTC),
+                )
+            )
+            client = self.Remote()
+
+            result = retry_remote_archives(
+                store,
+                client,  # type: ignore[arg-type]
+                tenant="example",
+                repository="example/app",
+                partition="none",
+                root=Path(directory),
+                policy_resolver=lambda _snapshot: PolicyEngine().resolve(PolicyDocument()),
+            )
+
+            self.assertEqual(result["blocked_operations"], [operation.operation_id])
+            self.assertEqual(client.repositories, [])
 
     def test_retry_archives_snapshot_with_newly_synced_approvals(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -850,6 +1137,14 @@ class RecoveryTests(unittest.TestCase):
                 redactions=(),
             )
             store = LocalArchive(Path(directory) / "archive")
+            store.register_repository(
+                RepositoryRegistration(
+                    tenant="example",
+                    repository="example/app",
+                    audit_repository="example/central-audit",
+                    onboarded_at=datetime.now(UTC),
+                )
+            )
             snapshot = store.archive(
                 tenant="example",
                 source=EvidenceSource(
@@ -966,6 +1261,10 @@ class RecoveryTests(unittest.TestCase):
             )
             self.assertEqual(result["completed_operations"], [operation.operation_id])
             self.assertEqual(result["blocked_operations"], [critical_operation.operation_id])
+            self.assertEqual(
+                client.repositories,
+                ["example/central-audit"],
+            )
             manifest_path = next(path for path in client.uploaded if path.startswith("snapshots/"))
             archived = EvidenceSnapshot.model_validate_json(client.uploaded[manifest_path])
             self.assertNotEqual(archived.snapshot_id, snapshot.snapshot_id)
