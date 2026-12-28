@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -83,6 +84,33 @@ func checkCacheFile(path string) error {
 		return fmt.Errorf("price cache is larger than %d bytes", maxPriceCacheBytes)
 	}
 	return nil
+}
+
+// ProjectCachedEstimator is CachedEstimator for the price cache of the project in dir
+// (<dir>/.foundry-doctor/cache/prices.json, the file the cost command writes). The cache belongs to the scanned
+// project, so no component below dir may be a symbolic link: a link would let the project point the read outside
+// its own tree.
+func ProjectCachedEstimator(dir string) Estimator {
+	if dir == "" {
+		dir = "."
+	}
+	rel := []string{".foundry-doctor", "cache", "prices.json"}
+	path := filepath.Join(append([]string{dir}, rel...)...)
+	inner := CachedEstimator(path)
+	return func(ctx context.Context, plan sdk.ARMModel, profile string) (Estimate, error) {
+		cur := dir
+		for _, part := range rel {
+			cur = filepath.Join(cur, part)
+			fi, err := os.Lstat(cur)
+			if err != nil {
+				break // a missing component means no cache; the engine reports an empty cache
+			}
+			if fi.Mode()&fs.ModeSymlink != 0 {
+				return Estimate{}, fmt.Errorf("price cache path component %q is a symbolic link; it is refused", part)
+			}
+		}
+		return inner(ctx, plan, profile)
+	}
 }
 
 // CachedEstimator prices the plan with internal/cost in offline mode from the

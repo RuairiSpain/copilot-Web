@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -380,7 +381,7 @@ func fsErrNotExist(q Query) error {
 // A cache written with an older schema is ignored (its keys did not include
 // the price type and API version).
 func LoadCache(path string) (Cache, error) {
-	data, err := os.ReadFile(path)
+	data, err := readCacheFile(path)
 	if err != nil {
 		return Cache{}, err
 	}
@@ -392,6 +393,43 @@ func LoadCache(path string) (Cache, error) {
 		return Cache{Version: cacheVersion}, nil
 	}
 	return c, nil
+}
+
+// MaxCacheBytes bounds one price cache read. The cache normally lives in the scanned project, so it is untrusted.
+const MaxCacheBytes = 16 << 20
+
+// readCacheFile reads path once through a single handle: a symbolic link, a directory or a special file is refused,
+// the check is made on the opened handle (a file swapped in after a separate check cannot bypass it), and the byte
+// limit is enforced while reading, not from a size seen earlier. A missing file returns os.ErrNotExist.
+func readCacheFile(path string) ([]byte, error) {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("price cache %s is not a regular file (symbolic links and special files are refused)", filepath.Base(path))
+	}
+	// O_NONBLOCK keeps a file replaced by a named pipe from blocking the open.
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	after, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !after.Mode().IsRegular() || !os.SameFile(before, after) {
+		return nil, fmt.Errorf("price cache %s changed while it was being opened", filepath.Base(path))
+	}
+	data, err := io.ReadAll(io.LimitReader(f, MaxCacheBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxCacheBytes {
+		return nil, fmt.Errorf("price cache %s is larger than %d bytes", filepath.Base(path), MaxCacheBytes)
+	}
+	return data, nil
 }
 
 // SaveCache writes c atomically enough for CLI use.

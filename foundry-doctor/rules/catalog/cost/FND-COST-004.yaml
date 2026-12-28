@@ -179,8 +179,10 @@ notes: >-
   Version 5 (2026-12-28, behaviour change): doctor now reads the price cache of the scanned project,
   <--dir>/.foundry-doctor/cache/prices.json, the file the cost command writes, instead of a cache relative to the process working
   directory. A run from another directory therefore prices the plan (an estimate finding) where version 4 skipped with
-  price-cache-missing-and-offline. The cache is untrusted project content: only a regular file of at most 16 MiB is read; a
-  symbolic link, a directory, a special file or a larger file makes the rule skip with input-unavailable. Fingerprints include the
+  price-cache-missing-and-offline. The cache is untrusted project content: it is read once through one opened handle (the
+  regular-file check is made on that handle and the 16 MiB limit is enforced while reading, in prices.LoadCache), and no path
+  component below the project directory (.foundry-doctor, cache, prices.json) may be a symbolic link. A symbolic link, a
+  directory, a special file or a larger file makes the rule skip with input-unavailable. Fingerprints include the
   rule version, so version 5 changes every fingerprint of this rule.
   Version 4 (behaviour change): the rule only listed what made the estimate incomplete; it now also reports the estimate
   itself, so a plan with fixed-capacity components gains an info finding (key estimate). Fingerprints include the rule version,

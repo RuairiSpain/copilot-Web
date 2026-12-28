@@ -58,7 +58,7 @@ func builtinRules(in RunInput) (rs []sdk.Rule, cleanup func()) {
 		p.Layout = layout
 	}
 	rs = append(rs, cfg.RegisterWith(p)...)
-	rs = append(rs, costrules.RegisterWith(costrules.Providers{Estimate: costrules.CachedEstimator(priceCachePath(in.Source.Dir))})...)
+	rs = append(rs, costrules.RegisterWith(costrules.Providers{Estimate: costrules.ProjectCachedEstimator(in.Source.Dir)})...)
 	rs = append(rs, env.RegisterWith(env.WithParameterFiles(store, in.Source.Dir, defaultInfraPath(in.Source.InfraPath)))...)
 	rs = append(rs, sec.Register()...)
 	rs = append(rs, idn.Register()...)

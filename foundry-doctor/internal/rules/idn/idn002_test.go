@@ -372,3 +372,25 @@ func TestIDN002ReaderOwnerContributorClassification(t *testing.T) {
 		})
 	}
 }
+
+// A management role is held on the store itself: an unfamiliar role assigned on a child scope (a Cosmos SQL
+// database) cannot grant Cosmos DB Operator, so it must not hide the missing operator role.
+func TestIDN002ChildScopeCannotGrantManagementRole(t *testing.T) {
+	childScope := "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', 'db', 'd1')]"
+	custom := sdk.ARMResource{Type: typeRoleAssign, Name: "child", Scope: childScope, Properties: props{
+		"principalId":      sysPrincipal,
+		"roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '99999999-9999-9999-9999-999999999999')]",
+	}}
+	rs := []sdk.ARMResource{
+		{Type: typeAccounts, Name: "acct", Kind: "AIServices", Properties: props{}},
+		proj("proj", sysID()), conn("proj", cosmosHost), target(typeCosmos, "db"), custom,
+	}
+	out := run(t, "FND-IDN-002", &sdk.Input{ARM: model002(rs)})
+	found := false
+	for _, f := range out.Findings {
+		found = found || strings.Contains(f.Evidence, "Cosmos DB Operator")
+	}
+	if !found {
+		t.Fatalf("Cosmos DB Operator must stay missing: %+v", out)
+	}
+}
