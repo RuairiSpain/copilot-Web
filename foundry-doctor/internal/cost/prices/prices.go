@@ -9,6 +9,7 @@
 package prices
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -380,18 +382,122 @@ func fsErrNotExist(q Query) error {
 // A cache written with an older schema is ignored (its keys did not include
 // the price type and API version).
 func LoadCache(path string) (Cache, error) {
-	data, err := os.ReadFile(path)
+	data, err := readCacheFile(path)
 	if err != nil {
 		return Cache{}, err
 	}
-	var c Cache
-	if err := json.Unmarshal(data, &c); err != nil {
+	c, err := decodeCache(data)
+	if err != nil {
 		return Cache{}, err
 	}
 	if c.Version != cacheVersion {
 		return Cache{Version: cacheVersion}, nil
 	}
 	return c, nil
+}
+
+// ErrCacheTooLarge reports a cache over MaxCacheBytes or MaxCacheRecords. Resolve leaves such a file in place
+// instead of replacing it with a cache of one record, which would erase every other price it holds.
+var ErrCacheTooLarge = errors.New("price cache is too large")
+
+// MaxCacheRecords bounds the records decoded from one price cache. A file within MaxCacheBytes can hold millions of
+// empty records, whose decoded form needs gigabytes, so the count is checked while decoding, before the slice grows.
+// A cache written by SaveCache stays under MaxCacheBytes long before it reaches this count.
+const MaxCacheRecords = 50000
+
+// decodeCache decodes a cache document, stopping with an error at the first record past MaxCacheRecords.
+func decodeCache(data []byte) (Cache, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return Cache{}, errors.New("price cache is not a JSON object")
+	}
+	var c Cache
+	for dec.More() {
+		keyTok, err := dec.Token()
+		if err != nil {
+			return Cache{}, err
+		}
+		key, _ := keyTok.(string)
+		switch key {
+		case "version":
+			if err := dec.Decode(&c.Version); err != nil {
+				return Cache{}, err
+			}
+		case "records":
+			tok, err := dec.Token()
+			if err != nil {
+				return Cache{}, err
+			}
+			if tok == nil {
+				continue // "records": null
+			}
+			if tok != json.Delim('[') {
+				return Cache{}, errors.New("price cache records is not an array")
+			}
+			for dec.More() {
+				if len(c.Records) >= MaxCacheRecords {
+					return Cache{}, fmt.Errorf("%w: it holds more than %d records", ErrCacheTooLarge, MaxCacheRecords)
+				}
+				var r Record
+				if err := dec.Decode(&r); err != nil {
+					return Cache{}, err
+				}
+				c.Records = append(c.Records, r)
+			}
+			if _, err := dec.Token(); err != nil { // the closing ]
+				return Cache{}, err
+			}
+		default:
+			var skip json.RawMessage
+			if err := dec.Decode(&skip); err != nil {
+				return Cache{}, err
+			}
+		}
+	}
+	if _, err := dec.Token(); err != nil { // the closing }
+		return Cache{}, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return Cache{}, errors.New("price cache has data after the JSON object")
+	}
+	return c, nil
+}
+
+// MaxCacheBytes bounds one price cache read. The cache normally lives in the scanned project, so it is untrusted.
+const MaxCacheBytes = 16 << 20
+
+// readCacheFile reads path once through a single handle: a symbolic link, a directory or a special file is refused,
+// the check is made on the opened handle (a file swapped in after a separate check cannot bypass it), and the byte
+// limit is enforced while reading, not from a size seen earlier. A missing file returns os.ErrNotExist.
+func readCacheFile(path string) ([]byte, error) {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("price cache %s is not a regular file (symbolic links and special files are refused)", filepath.Base(path))
+	}
+	// O_NONBLOCK keeps a file replaced by a named pipe from blocking the open.
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	after, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !after.Mode().IsRegular() || !os.SameFile(before, after) {
+		return nil, fmt.Errorf("price cache %s changed while it was being opened", filepath.Base(path))
+	}
+	data, err := io.ReadAll(io.LimitReader(f, MaxCacheBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxCacheBytes {
+		return nil, fmt.Errorf("%w: %s is larger than %d bytes", ErrCacheTooLarge, filepath.Base(path), MaxCacheBytes)
+	}
+	return data, nil
 }
 
 // SaveCache writes c atomically enough for CLI use.
@@ -403,6 +509,10 @@ func SaveCache(path string, c Cache) error {
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
+	}
+	if len(data) > MaxCacheBytes || len(c.Records) > MaxCacheRecords {
+		// LoadCache would refuse this file, so writing it would lose every price the next run could read.
+		return fmt.Errorf("%w: it would exceed %d bytes or %d records and was not written", ErrCacheTooLarge, MaxCacheBytes, MaxCacheRecords)
 	}
 	// Write a temporary file and rename it, so two runs sharing a cache never
 	// leave a half-written file behind.
@@ -516,7 +626,11 @@ func Resolve(ctx context.Context, c Client, cachePath string, offline bool, q Qu
 	if !offline {
 		rec, liveErr = c.Lookup(ctx, q)
 		if liveErr == nil {
-			if cachePath != "" {
+			if cachePath != "" && errors.Is(cacheErr, ErrCacheTooLarge) {
+				// The existing cache is over the size limit and could not be read. Writing a cache of only this
+				// record would erase its other prices, so it is left as it is.
+				rec.Notice = "price cache not written: the existing cache is unreadable (" + cacheErr.Error() + ")"
+			} else if cachePath != "" {
 				cache.Upsert(rec)
 				if saveErr := SaveCache(cachePath, cache); saveErr != nil {
 					rec.Notice = "price cache not written: " + saveErr.Error()

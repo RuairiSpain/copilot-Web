@@ -2197,7 +2197,7 @@
       {
         "controlId": "FND-IDN-002",
         "ruleId": "FND-IDN-002",
-        "ruleVersion": 2,
+        "ruleVersion": 3,
         "title": "Project identity has required data roles",
         "pillar": "security",
         "state": "SKIPPED",

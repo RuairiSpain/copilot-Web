@@ -135,6 +135,19 @@ func TestIDN002(t *testing.T) {
 			rs:       join([]sdk.ARMResource{acct, proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch")}, searchRoles("11111111-1111-1111-1111-111111111111")),
 			findings: []string{"Search Index Data Contributor", "Search Service Contributor"}},
 
+		// a role outside the catalogue table at a covering scope may be a custom role or a superset,
+		// so the required roles are uncertain, not missing
+		{name: "custom role on the store makes the missing roles uncertain",
+			rs:       join([]sdk.ARMResource{acct, proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch"), roleOn(typeSearch, "srch", "99999999-9999-9999-9999-999999999999", sysPrincipal)}),
+			skipHead: "unresolved-expression"},
+		{name: "custom role at resource group scope makes the missing roles uncertain",
+			rs: []sdk.ARMResource{acct, proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch"),
+				{Type: typeRoleAssign, Name: "r1", Scope: "[resourceGroup().id]", Properties: props{"principalId": sysPrincipal, "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '99999999-9999-9999-9999-999999999999')]"}}},
+			skipHead: "unresolved-expression"},
+		{name: "custom role of another principal does not hide the missing roles",
+			rs:       join([]sdk.ARMResource{acct, proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch"), roleOn(typeSearch, "srch", "99999999-9999-9999-9999-999999999999", otherPrincipal)}),
+			findings: []string{"Search Index Data Contributor", "Search Service Contributor"}},
+
 		// negative: roles present
 		{name: "system-assigned identity holds both search roles",
 			rs: join([]sdk.ARMResource{acct, proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch")}, searchRoles(sysPrincipal))},
@@ -320,4 +333,91 @@ func TestIDN002CompiledBicep(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Reader grants no data or management write actions. Owner and Contributor carry no data actions, so they
+// never hide a missing data role; for a management role they may satisfy it, which is uncertain (the
+// classification internal/runtime/rbac applies).
+func TestIDN002ReaderOwnerContributorClassification(t *testing.T) {
+	const (
+		reader      = "acdd72a7-3385-48ef-bd42-f606fba81ae7"
+		owner       = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635"
+		contributor = "b24988ac-6180-42a0-ab88-20f7382dd24c"
+	)
+	base := []sdk.ARMResource{
+		{Type: typeAccounts, Name: "acct", Kind: "AIServices", Properties: props{}},
+		proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch"),
+	}
+	rgScope := func(role string) sdk.ARMResource {
+		return sdk.ARMResource{Type: typeRoleAssign, Name: "rg-" + role[:4], Scope: "[resourceGroup().id]", Properties: props{
+			"principalId":      sysPrincipal,
+			"roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '" + role + "')]",
+		}}
+	}
+	t.Run("reader does not hide either missing role", func(t *testing.T) {
+		out := run(t, "FND-IDN-002", &sdk.Input{ARM: model002(append(append([]sdk.ARMResource{}, base...), rgScope(reader)))})
+		if len(out.Findings) != 2 || out.Skipped != nil || len(out.Skips) != 0 {
+			t.Fatalf("want two findings and no uncertainty, got %+v", out)
+		}
+	})
+	for name, role := range map[string]string{"owner": owner, "contributor": contributor} {
+		t.Run(name+" hides the management role only", func(t *testing.T) {
+			out := run(t, "FND-IDN-002", &sdk.Input{ARM: model002(append(append([]sdk.ARMResource{}, base...), rgScope(role)))})
+			if len(out.Findings) != 1 || !strings.Contains(out.Findings[0].Evidence, "Search Index Data Contributor") {
+				t.Fatalf("the data role must stay missing: %+v", out)
+			}
+			if len(out.Skips) == 0 {
+				t.Fatalf("Search Service Contributor must be uncertain: %+v", out)
+			}
+		})
+	}
+}
+
+// A management role is held on the store itself: an unfamiliar role assigned on a child scope (a Cosmos SQL
+// database) cannot grant Cosmos DB Operator, so it must not hide the missing operator role.
+func TestIDN002ChildScopeCannotGrantManagementRole(t *testing.T) {
+	childScope := "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', 'db', 'd1')]"
+	custom := sdk.ARMResource{Type: typeRoleAssign, Name: "child", Scope: childScope, Properties: props{
+		"principalId":      sysPrincipal,
+		"roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '99999999-9999-9999-9999-999999999999')]",
+	}}
+	rs := []sdk.ARMResource{
+		{Type: typeAccounts, Name: "acct", Kind: "AIServices", Properties: props{}},
+		proj("proj", sysID()), conn("proj", cosmosHost), target(typeCosmos, "db"), custom,
+	}
+	out := run(t, "FND-IDN-002", &sdk.Input{ARM: model002(rs)})
+	found := false
+	for _, f := range out.Findings {
+		found = found || strings.Contains(f.Evidence, "Cosmos DB Operator")
+	}
+	if !found {
+		t.Fatalf("Cosmos DB Operator must stay missing: %+v", out)
+	}
+}
+
+func TestIDN002ChildScopeRoleStatus(t *testing.T) {
+	childScope := "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', 'db', 'd1')]"
+	for _, tc := range []struct {
+		name string
+		role string
+	}{
+		{"matching", gCosmosOp},
+		{"custom", "99999999-9999-9999-9999-999999999999"},
+		{"unresolved", "[variables('role')]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			def := tc.role
+			if tc.name != "unresolved" {
+				def = "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '" + def + "')]"
+			}
+			assignment := sdk.ARMResource{Type: typeRoleAssign, Scope: childScope, Properties: props{
+				"principalId": sysPrincipal, "roleDefinitionId": def,
+			}}
+			status, _ := roleStatus(&sdk.Input{ARM: model002(nil)}, []sdk.ARMResource{assignment},
+				proj("proj", sysID()), target(typeCosmos, "db"), roleCosmosOperator)
+			if status != roleMissing {
+				t.Fatalf("child-scope assignment status = %v, want missing", status)
+			}
+		})
+	}
 }

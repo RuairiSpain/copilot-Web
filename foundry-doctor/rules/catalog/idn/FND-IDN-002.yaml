@@ -1,5 +1,5 @@
 id: FND-IDN-002
-version: 2
+version: 3
 group: IDN
 title: "Project identity has required data roles"
 description: >-
@@ -41,7 +41,7 @@ evidence:
     custom role definitions; apply Actions, NotActions, DataActions and NotDataActions; and account
     for applicable deny assignments and assignment conditions. Expand group assignments only when
     membership is readable. The documented built-in role GUIDs below are candidate role definitions,
-    not proof of access: Search Index Data
+    not proof of access (the static leg reads compiled role assignments only and reports a role it cannot classify as uncertain, not as a missing grant): Search Index Data
     Contributor 8ebe5a00-799e-43f5-93ac-243d3dce84a7; Search Service Contributor
     7ca78c08-252a-4471-8644-bb5ff32d4ba0; Storage Blob Data Contributor
     ba92f5b4-2d11-453d-a403-e96b0029c9fe; Storage Blob Data Owner
@@ -166,6 +166,8 @@ tests:
   - role granted to another project does not count
   - role on a different store does not count
   - literal principal GUID cannot be a system-assigned identity
+  - custom role of another principal does not hide the missing roles
+  - reader does not hide either missing role
   negative:
   - system-assigned identity holds both search roles
   - user-assigned identity holds both search roles
@@ -190,6 +192,8 @@ tests:
   - cosmos operator present but SQL data role is unverified
   - connection target is a parameter so the store link is uncertain
   - project identity type is an expression
+  - custom role at a covering scope hides neither role as missing
+  - owner or contributor assignment may satisfy a management role
 notes: >-
   Unverified: the Cosmos DB Built-in Data Contributor SQL role definition GUID (the Azure RBAC
   built-in roles reference does not list Cosmos data-plane roles and no local Cosmos doc was
@@ -207,9 +211,17 @@ notes: >-
   2026-07-15-preview spec (preview API; recheck before implementation). Defender and Advisor are
   unresearched for this rule; empty arrays do not mean searched-no-match. The native decision remains
   provisional until those catalogues are searched.
-  Version 2 (2026-10-19): the static (compiled ARM) leg is implemented in internal/rules/idn/idn002.go and registered with the IDN
+  Version 2 (2026-10-19): the static (compiled ARM) leg was implemented in internal/rules/idn/idn002.go and registered with the IDN
   rules; before this the check was not registered and reported not-implemented. The live leg (effective permissions, custom
   roles, deny assignments, group membership, SQL role definitions) stays with preflight and runtime. Unverified and therefore
   not checked statically: the Cosmos DB Built-in Data Contributor SQL role GUID, the Foundry Agent Consumer role, any Key
-  Vault role for the project identity, and the hosted-agent roles. Equivalent custom roles and role supersets (for example
-  Owner-type roles) are not recognised and a role other than the listed GUID is not accepted.
+  Vault role for the project identity, and the hosted-agent roles. In version 2 equivalent custom roles and role supersets (for
+  example Owner-type roles) were not recognised and a role other than the listed GUID was not accepted.
+  Version 3 (2026-12-28, behaviour change): another role of the same principal at a covering scope is now classified. Reader
+  never substitutes. Owner and Contributor carry no data actions, so they never hide a missing data role; for a management role
+  (Search Service Contributor, Cosmos DB Operator) they may satisfy it, which is uncertain (the classification of
+  internal/runtime/rbac). Any other role, custom or an unlisted built-in, makes the required roles uncertain, because the
+  template cannot show its actions. An assignment on a child scope of the store (a database or container) cannot grant a
+  management role, so it never hides a missing management role; it keeps data access uncertain. Before, such assignments were
+  ignored and the required roles were reported missing. Fingerprints include the rule version, so version 3 changes every
+  fingerprint of this rule.
