@@ -21,11 +21,12 @@ from hve_audit.models import (
     EvidenceChange,
     EvidenceSnapshot,
     EvidenceSource,
+    ExceptionRecord,
     OperationRecord,
 )
 from hve_audit.security import EvidenceSecurityError, collect_files, sanitize_text
 from hve_audit.storage import LocalArchive, StoreError
-from hve_audit.traceability import collect_approvals
+from hve_audit.traceability import collect_approvals, collect_exception_approval
 from hve_audit.validation import validate_snapshot
 
 
@@ -72,6 +73,7 @@ def create_snapshot(
     production_impact: bool = False,
     hve_version: str | None = None,
     approvals: list[ApprovalRecord] | None = None,
+    exception: ExceptionRecord | None = None,
     github_client: GitHubClient | None = None,
     category: str = "unmerged",
     active: bool = False,
@@ -113,6 +115,39 @@ def create_snapshot(
             files=[(item.path, item.sha256) for item in files],
             policy=policy,
         )
+        exception_files = [
+            item
+            for item in files
+            if item.path
+            in {
+                ".copilot-tracking/exception-request.json",
+                ".hve-tracking/exception-request.json",
+            }
+        ]
+        if len(exception_files) > 1:
+            raise EvidenceSecurityError("only one HVE Audit exception request may be archived")
+        if exception_files and exception_files[0].redactions:
+            raise EvidenceSecurityError("exception request contains sensitive data")
+        (
+            exception_request_sha256,
+            collected_exception,
+            reviewed_exception_file,
+        ) = collect_exception_approval(
+            github_client,
+            git_repository=repository,
+            repository=repository_name,
+            pull_request_number=pull_request_number,
+            final_head_sha=commit_sha,
+            policy=policy,
+            request_content=exception_files[0].content if exception_files else None,
+        )
+        if collected_exception is not None and reviewed_exception_file is not None:
+            files = [item for item in files if item.path != reviewed_exception_file.path]
+            files.append(reviewed_exception_file)
+        if exception is None:
+            exception = collected_exception
+    else:
+        exception_request_sha256 = exception.artifact_sha256 if exception else None
     review_tree_hash = (
         repository.source_tree_hash(reviewed_commit_sha) if reviewed_commit_sha else ""
     )
@@ -149,7 +184,13 @@ def create_snapshot(
             "source_tree_hash": source_tree_hash,
             "reviewed_tree_hash": review_tree_hash,
             "test_tree_hash": test_tree_hash,
+            **(
+                {"exception_request_sha256": exception_request_sha256}
+                if exception_request_sha256
+                else {}
+            ),
         },
+        exception=exception,
     )
     approval_records = (
         store.list_approvals(
@@ -166,9 +207,12 @@ def create_snapshot(
         repository,
         store,
         expected_repository=repository_name,
+        exception=exception,
         approvals=approval_records or None,
     )
     store.save_validation_report(report, tenant=tenant)
+    if exception is not None:
+        store.save_exception(exception, tenant=tenant)
     return snapshot, report.model_dump(mode="json")
 
 

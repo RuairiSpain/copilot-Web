@@ -140,6 +140,7 @@ def retry_remote_archives(
                     files=files,
                     hve_version=snapshot.hve_version,
                     approvals=approvals,
+                    exception=snapshot.exception,
                     category=snapshot.category,
                     active=snapshot.active,
                     protected=snapshot.protected,

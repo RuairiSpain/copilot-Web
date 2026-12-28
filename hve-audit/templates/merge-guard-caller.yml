@@ -1,0 +1,37 @@
+name: Application validation and HVE Audit
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    outputs:
+      tested_sha: ${{ steps.record.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Run the repository test suite
+        run: ./scripts/test.sh
+      - name: Record tested source commit
+        id: record
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+  evidence:
+    needs: tests
+    uses: ORGANIZATION/GOVERNANCE/.github/workflows/hve-audit-merge-guard.yml@PINNED_COMMIT_SHA
+    with:
+      governance_repository: ORGANIZATION/GOVERNANCE
+      governance_ref: PINNED_COMMIT_SHA
+      test_execution_sha: ${{ needs.tests.outputs.tested_sha }}
+    secrets:
+      HVE_AUDIT_POLICY_TOKEN: ${{ secrets.HVE_AUDIT_POLICY_TOKEN }}
+      HVE_AUDIT_GITHUB_TOKEN: ${{ secrets.HVE_AUDIT_GITHUB_TOKEN }}

@@ -74,6 +74,7 @@ _REPO_OVERRIDE_PATHS = {
     "required_artifacts",
     "approved_hve_versions",
     "exception_approvers",
+    "exception_max_days",
     "approval_roles",
     "require_human_pr_approval",
 }
@@ -317,6 +318,7 @@ class PolicyEngine:
             artifact_paths=settings.artifact_paths,
             approved_hve_versions=settings.approved_hve_versions,
             exception_approvers=settings.exception_approvers,
+            exception_max_days=settings.exception_max_days,
             approval_roles=settings.approval_roles,
             require_human_pr_approval=pr_approval,
             source_chain=chain,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -14,15 +14,203 @@ from hve_audit.models import (
     ApprovalRecord,
     EffectivePolicy,
     EvidenceSnapshot,
+    ExceptionRecord,
+    ExceptionRequest,
     SecurityFinding,
     TraceLink,
 )
-from hve_audit.security import MAX_FILE_BYTES, EvidenceSecurityError, sanitize_text
+from hve_audit.security import (
+    MAX_FILE_BYTES,
+    EvidenceSecurityError,
+    SanitizedFile,
+    sanitize_text,
+)
 from hve_audit.storage import LocalArchive, artifact_kind_for_path
 
 
 def _stable_id(*parts: str) -> str:
     return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:24]
+
+
+def collect_exception_approval(
+    client: GitHubClient,
+    *,
+    git_repository: GitRepository,
+    repository: str,
+    pull_request_number: int,
+    final_head_sha: str,
+    policy: EffectivePolicy,
+    request_content: bytes | None,
+    now: datetime | None = None,
+) -> tuple[str | None, ExceptionRecord | None, SanitizedFile | None]:
+    """Bind a committed request to an authorized review of the final application tree."""
+    checked_at = now or datetime.now(UTC)
+    if request_content is not None:
+        _parse_exception_request(request_content)
+    allowed = {login.casefold() for login in policy.exception_approvers}
+    if not allowed:
+        return (
+            hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
+            None,
+            None,
+        )
+
+    pull_request = client.get_pull_request(repository, pull_request_number)
+    if (
+        pull_request.get("state") != "open"
+        or (pull_request.get("head") or {}).get("sha") != final_head_sha
+    ):
+        return (
+            hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
+            None,
+            None,
+        )
+
+    final_tree_hash = git_repository.source_tree_hash()
+    latest_by_reviewer: dict[str, tuple[datetime, int, dict[str, Any]]] = {}
+    for review in client.list_reviews(repository, pull_request_number):
+        user = review.get("user") or {}
+        login = user.get("login")
+        submitted_at = review.get("submitted_at")
+        review_id = review.get("id")
+        if not isinstance(login, str) or not isinstance(submitted_at, str):
+            continue
+        try:
+            submitted = datetime.fromisoformat(submitted_at.replace("Z", "+00:00"))
+            identifier = int(review_id)
+        except (TypeError, ValueError):
+            continue
+        if submitted.utcoffset() is None:
+            continue
+        key = login.casefold()
+        revision = (submitted, identifier, review)
+        if key not in latest_by_reviewer or revision[:2] > latest_by_reviewer[key][:2]:
+            latest_by_reviewer[key] = revision
+
+    eligible: list[tuple[datetime, int, str, str, str]] = []
+    for login, (submitted, identifier, review) in latest_by_reviewer.items():
+        commit_sha = review.get("commit_id")
+        if (
+            login in allowed
+            and str(review.get("state", "")).casefold() == "approved"
+            and isinstance(commit_sha, str)
+            and submitted <= checked_at
+        ):
+            try:
+                reviewed_tree_hash = git_repository.source_tree_hash(commit_sha)
+            except GitError:
+                continue
+            if reviewed_tree_hash == final_tree_hash:
+                eligible.append(
+                    (
+                        submitted,
+                        identifier,
+                        str(review["user"]["login"]),
+                        commit_sha,
+                        reviewed_tree_hash,
+                    )
+                )
+    if not eligible:
+        return (
+            hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
+            None,
+            None,
+        )
+
+    approved_at, review_id, approver, approved_commit, approved_tree = max(eligible)
+    request_path: str | None = None
+    approved_content: bytes | None = None
+    for path in (
+        ".copilot-tracking/exception-request.json",
+        ".hve-tracking/exception-request.json",
+    ):
+        try:
+            content = git_repository.file_content(approved_commit, path)
+        except GitError:
+            continue
+        request_path = path
+        approved_content = content
+        break
+    if request_path is None or approved_content is None:
+        return (
+            hashlib.sha256(request_content).hexdigest() if request_content is not None else None,
+            None,
+            None,
+        )
+    if request_content is not None and approved_content != request_content:
+        return hashlib.sha256(request_content).hexdigest(), None, None
+    request = _parse_exception_request(approved_content)
+    if request is None:
+        raise ValueError("reviewed exception request is empty")
+    _validate_exception_request(request, policy, checked_at)
+    text = approved_content.decode("utf-8")
+    sanitized, findings = sanitize_text(text)
+    if findings or sanitized != text:
+        raise ValueError("reviewed exception request contains sensitive data")
+    artifact_content = sanitized.encode("utf-8")
+    request_hash = hashlib.sha256(artifact_content).hexdigest()
+    exception_id = _stable_id(
+        repository.casefold(),
+        str(pull_request_number),
+        approved_commit,
+        request_hash,
+        str(review_id),
+    )
+    return (
+        request_hash,
+        ExceptionRecord(
+            exception_id=exception_id,
+            repository=repository,
+            pull_request_number=pull_request_number,
+            exception_type=request.exception_type,
+            reason=request.reason,
+            approved_by=approver,
+            approved_at=approved_at,
+            expires_at=request.expires_at,
+            follow_up_required=request.follow_up_required,
+            follow_up_due=request.follow_up_due,
+            artifact_sha256=request_hash,
+            approved_commit_sha=approved_commit,
+            approved_tree_hash=approved_tree,
+            github_review_id=review_id,
+        ),
+        SanitizedFile(
+            path=request_path,
+            content=artifact_content,
+            sha256=request_hash,
+            redactions=(),
+        ),
+    )
+
+
+def _parse_exception_request(content: bytes | None) -> ExceptionRequest | None:
+    if content is None:
+        return None
+    if len(content) > 10_000 or b"\x00" in content:
+        raise ValueError("HVE Audit exception request is invalid or exceeds 10 KB")
+    try:
+        request = ExceptionRequest.model_validate_json(content)
+    except ValueError as exc:
+        raise ValueError("HVE Audit exception request is invalid") from exc
+    safe_reason, findings = sanitize_text(request.reason)
+    if findings or safe_reason != request.reason:
+        raise ValueError("HVE Audit exception reason contains sensitive data")
+    return request
+
+
+def _validate_exception_request(
+    request: ExceptionRequest,
+    policy: EffectivePolicy,
+    now: datetime,
+) -> None:
+    if request.expires_at <= now or request.expires_at > now + timedelta(
+        days=policy.exception_max_days
+    ):
+        raise ValueError("exception expiry must be in the future and within policy limits")
+    if request.follow_up_due is not None and (
+        request.follow_up_due <= now or request.follow_up_due > request.expires_at
+    ):
+        raise ValueError("exception follow-up must be due before the exception expires")
 
 
 def _review_roles(login: str, policy: EffectivePolicy) -> set[str]:

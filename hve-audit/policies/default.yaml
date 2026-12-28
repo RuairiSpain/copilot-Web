@@ -5,6 +5,8 @@ hve_audit:
   profile: standard
   criticality: medium
   require_human_pr_approval: true
+  exception_approvers: []
+  exception_max_days: 30
   approval_roles:
     pr_reviewer: []
   retention:

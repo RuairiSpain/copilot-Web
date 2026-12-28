@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from hve_audit.git import GitError, GitRepository
 from hve_audit.models import (
@@ -87,23 +87,36 @@ def _valid_exception(
 ) -> bool:
     if exception is None:
         return False
-    bound_artifact_hashes = {artifact.sha256 for artifact in snapshot.artifacts} | {
-        snapshot.metadata.get("source_tree_hash", "")
-    }
     return (
         exception.repository.casefold() == snapshot.source.repository.casefold()
         and exception.pull_request_number == snapshot.change.pull_request_number
         and exception.approved_at <= now
         and exception.expires_at > now
+        and exception.expires_at
+        <= exception.approved_at + timedelta(days=policy.exception_max_days)
         and exception.approved_by.casefold()
         in {person.casefold() for person in policy.exception_approvers}
-        and exception.artifact_sha256 in bound_artifact_hashes
+        and exception.artifact_sha256 is not None
+        and exception.artifact_sha256 == snapshot.metadata.get("exception_request_sha256")
+        and any(
+            artifact.path
+            in {
+                ".copilot-tracking/exception-request.json",
+                ".hve-tracking/exception-request.json",
+            }
+            and artifact.sha256 == exception.artifact_sha256
+            for artifact in snapshot.artifacts
+        )
+        and exception.approved_commit_sha is not None
+        and exception.approved_tree_hash == snapshot.metadata.get("source_tree_hash")
+        and exception.github_review_id is not None
         and (
             not exception.follow_up_required
             or (
                 exception.follow_up_due is not None
                 and exception.follow_up_due > exception.approved_at
                 and exception.follow_up_due > now
+                and exception.follow_up_due <= exception.expires_at
             )
         )
     )
@@ -132,6 +145,7 @@ def validate_snapshot(
     now: datetime | None = None,
 ) -> ValidationReport:
     checked_at = now or datetime.now(UTC)
+    exception = exception or snapshot.exception
     findings: list[ValidationFinding] = []
 
     def add(code: str, message: str, severity: str = "error", artifact: str | None = None) -> None:
@@ -246,6 +260,11 @@ def validate_snapshot(
     missing = required - present
 
     valid_exception = _valid_exception(exception, snapshot, policy, checked_at)
+    if snapshot.metadata.get("exception_request_sha256") and exception is None:
+        add(
+            "exception_approval_missing",
+            "exception request has no authorized approval for the final pull-request head",
+        )
     if exception is not None and not valid_exception:
         add(
             "exception_invalid",

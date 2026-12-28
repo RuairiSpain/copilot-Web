@@ -188,6 +188,7 @@ class LocalArchive:
         files: list[SanitizedFile],
         hve_version: str | None = None,
         approvals: list[ApprovalRecord] | None = None,
+        exception: ExceptionRecord | None = None,
         category: str = "unmerged",
         active: bool = False,
         protected: bool = False,
@@ -216,6 +217,7 @@ class LocalArchive:
             "hve_version": hve_version,
             "metadata": safe_metadata,
             "approvals": [item.model_dump(mode="json") for item in (approvals or [])],
+            "exception": exception.model_dump(mode="json") if exception else None,
             "artifacts": sorted((item.path, item.sha256) for item in files),
         }
         snapshot_id = hashlib.sha256(_json_text(inputs).encode()).hexdigest()[:24]
@@ -241,6 +243,7 @@ class LocalArchive:
             protected=protected,
             category=category,  # type: ignore[arg-type]
             metadata=safe_metadata,
+            exception=exception,
         )
         manifest = _json_text(snapshot.model_dump(mode="json"))
         try:
@@ -278,6 +281,7 @@ class LocalArchive:
                     stored_snapshot.source != source
                     or stored_snapshot.change != change
                     or stored_snapshot.approvals != (approvals or [])
+                    or stored_snapshot.exception != exception
                     or stored_artifacts != current_artifacts
                     or stored_snapshot.metadata != safe_metadata
                 ):

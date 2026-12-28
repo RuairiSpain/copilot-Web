@@ -6,14 +6,16 @@ optional and must not be required for core governance.
 
 ## Current implementation status
 
-The package now contains working local policy, collection, archive, validation,
-recovery, retention, traceability, restoration, and JSON reporting components.
-This is a library/CLI implementation, not a production-ready hosted governance
-control plane. Instant GitHub App/webhook onboarding, protected reusable merge
-checks, authenticated exception approvals, scheduled remote retention,
-multi-organization administration, a web dashboard, and a generative
-investigation agent remain unimplemented. See the project README and
-`.copilot-tracking/hve-audit/implementation.md` for operational limitations.
+The package contains local policy, collection, archival, freshness validation,
+authenticated exception approvals, ruleset provisioning, scheduled retention,
+recovery, traceability, restoration, JSON reporting, and a static HTML
+dashboard. Protected reusable workflow and scheduled operation templates are
+included. This is not a hosted governance control plane: GitHub App/webhook
+installation and relay hosting, production ruleset deployment, static-site
+publishing/access control, and persistent-runner setup remain customer
+operations. GitHub Projects, audit-log export, Azure DevOps, and central
+multi-organization administration remain unimplemented. See the README and
+`.copilot-tracking/hve-audit/implementation.md` for deployment boundaries.
 
 ## Phase 0 — Project foundation and contracts
 
@@ -29,10 +31,11 @@ investigation agent remain unimplemented. See the project README and
 ## Phase 1 — Foundation
 
 - Provision and secure a separate audit repository for each application.
-- Onboard existing and newly created repositories.
+- Onboard existing repositories and accept repository-created dispatch events.
 - Sanitize and incrementally archive HVE artifacts without duplicating
   unchanged content.
-- Enforce required evidence and source identity at merge.
+- Enforce required evidence and source identity through a centrally pinned,
+  ruleset-required reusable workflow.
 - Acceptance: mocked GitHub API integration tests cover idempotent provisioning,
   incremental snapshots, failure handling, least privilege, and merge blocking
   for missing or stale evidence.
@@ -45,6 +48,8 @@ investigation agent remain unimplemented. See the project README and
   reviewed commit/tree identity and tracking-cleanup exclusion.
 - Add retention preview, pruning, protection, and explicitly approved
   exceptions.
+- Bind exceptions to sanitized committed request artifacts and authorized
+  GitHub approvals of the exact final PR head.
 - Acceptance: tests cover policy precedence, freshness, retention safety,
   exception authorization/expiry, and attempted sensitive-data transfer.
 
@@ -60,8 +65,9 @@ investigation agent remain unimplemented. See the project README and
 - Add administration commands for onboarding/offboarding, status, validation,
   archive, restore, reconcile, doctor, policy, retention, exceptions, and
   reports.
-- Retry and reconcile incomplete archival operations; detect policy and
-  permission drift.
+- Retry and reconcile incomplete local archival operations; check required
+  workflow/ruleset drift. Remote retention runs from a scheduled organization
+  workflow.
 - Acceptance: CLI contract, failure-injection, idempotency, and recovery tests
   show visible errors and no evidence loss.
 
@@ -69,8 +75,8 @@ investigation agent remain unimplemented. See the project README and
 
 - Restore historical HVE context and optionally preserve evidence from
   abandoned or rejected development.
-- Add organization-wide governance dashboards and a read-only audit
-  investigation agent.
+- Generate static organization-scoped dashboards and provide a read-only
+  investigation prompt over authorized local evidence.
 - Acceptance: access-control, provenance, redaction, and retention tests;
   metrics do not score individual developers; investigation output distinguishes
   evidence from inference.

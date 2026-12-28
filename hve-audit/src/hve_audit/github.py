@@ -182,6 +182,18 @@ class GitHubClient:
             )
         return data
 
+    def get_repository(self, repo: str) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
+        if (
+            not isinstance(data, dict)
+            or str(data.get("full_name", "")).casefold() != repo.casefold()
+        ):
+            raise GitHubError(
+                502, "invalid_repository_response", "repository identity could not be verified"
+            )
+        return data
+
     def verify_private_audit_repository(self, repo: str) -> dict[str, Any]:
         owner, name = self._slug(repo)
         _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
@@ -341,11 +353,53 @@ class GitHubClient:
             )
         return data
 
+    def get_pull_request(self, repo: str, pull_number: int) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        if pull_number < 1:
+            raise ValueError("pull request number must be positive")
+        _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}")
+        if not isinstance(data, dict):
+            raise GitHubError(
+                502, "invalid_pull_request_response", "pull request response is invalid"
+            )
+        return data
+
     def list_reviews(self, repo: str, pull_number: int) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)
         if pull_number < 1:
             raise ValueError("pull request number must be positive")
         return self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/reviews")
+
+    def list_repository_rulesets(self, repo: str) -> list[dict[str, Any]]:
+        owner, name = self._slug(repo)
+        return self._paginate(
+            f"/repos/{quote(owner)}/{quote(name)}/rulesets",
+            {"includes_parents": "true"},
+        )
+
+    def get_repository_ruleset(self, repo: str, ruleset_id: int) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        if ruleset_id < 1:
+            raise ValueError("ruleset id must be positive")
+        _, data = self.request(
+            "GET",
+            f"/repos/{quote(owner)}/{quote(name)}/rulesets/{ruleset_id}",
+        )
+        if not isinstance(data, dict):
+            raise GitHubError(502, "invalid_ruleset_response", "ruleset response is invalid")
+        return data
+
+    def create_repository_ruleset(self, repo: str, payload: dict[str, Any]) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        _, data = self.request(
+            "POST",
+            f"/repos/{quote(owner)}/{quote(name)}/rulesets",
+            payload,
+            retries=0,
+        )
+        if not isinstance(data, dict):
+            raise GitHubError(502, "invalid_ruleset_response", "ruleset response is invalid")
+        return data
 
     def list_releases(self, repo: str) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)

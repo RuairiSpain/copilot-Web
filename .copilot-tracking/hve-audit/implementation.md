@@ -22,15 +22,19 @@
 | Pattern-based secret scanning cannot guarantee detection of all credentials, PII, or customer-specific sensitive data. | Use path exclusions plus known credential patterns and entropy checks; fail closed on suspicious content and document that source exposure may already have occurred. |
 | Removing evidence files from a Git branch does not erase their historical Git objects. | Make retention preview explicit about history behavior; use time-partitioned audit repositories for enforceable deletion and require explicit confirmation before deleting an expired repository. |
 | GitHub product APIs and Copilot usage metrics depend on organization licensing and permissions. | Integrations are optional; disabled/unavailable data is represented as unavailable, never as zero or fabricated. |
-| A generative investigation agent would introduce data-egress and false-causality risks. | Implement a read-only, deterministic historical search/report interface first; do not send archive contents to an LLM. |
+| A model-assisted investigation can expose sensitive evidence or overstate correlation. | The agent prompt is read-only and requires citations, but it is not an access-control boundary. Use only with authorized local evidence and an organization-approved model/data flow; deterministic CLI search remains available without an LLM. |
 | GitHub review events prove a review event, not that an approver reviewed a particular content hash unless the hash is bound into the recorded approval. | Bind approval records to the artifact hash and source commit; label unsupported historical approvals as unverified. |
 | HVE Core's RPI skill is not active in this session. | Follow the repository lifecycle manually; do not claim RPI/review skills ran. |
 | The dedicated dependency-advisory and secret-scanning tools were not exposed in this environment. | Queried GitHub's public Advisory Database API for selected package versions; perform local credential-pattern checks and report that these are not a substitute for the unavailable scanners. |
-| Organization onboarding is scheduled polling, not an instantaneous repository-created event; no GitHub App installer or protected reusable merge guard is shipped. | Provide a workflow template for daily discovery, use an externally controlled org token, and do not claim server-side merge enforcement. |
-| Exception records have an approval-shaped schema but there is no verified request/approval event flow. | Do not add a CLI command that lets an operator self-assert an approver. Exception creation remains unavailable until a GitHub-authenticated approval event can be bound to the change and exception content. |
-| Remote retention can delete only entire expired time partitions; scheduled retention is not active. | CLI preview/prune require exact repository confirmation; do not imply scheduled retention is active. |
+| Repository-created events need a trusted webhook relay; GitHub Actions cannot subscribe directly to organization webhooks. | The onboarding workflow accepts a verified `repository_dispatch`; App installation, signature verification, relay hosting, and dispatch credentials remain external. Daily polling remains a fallback. |
+| Exception review events do not record PR-body content, so a mutable description is not an approval artifact. | Requests must be sanitized committed JSON at an exact tracking path; the archived hash must match an authorized review commit whose application tree equals the final PR tree. This permits tracking-only cleanup while rejecting code/request changes. |
+| GitHub does not provide atomic compare-and-delete for repositories, and remote retention can only remove whole time partitions. | Scheduled sweep re-reads manifests and current PR state immediately before delete, but a final platform-level race remains. The scheduler requires an administrator-controlled delete-capable token. |
+| Scheduled recovery cannot see local SQLite state from an ephemeral GitHub-hosted runner. | Archive publication is a single Git commit and can be retried by rerunning the merge-guard job. The reconciliation template requires a persistent self-hosted runner and the same `HVE_AUDIT_HOME`; it is not a hosted multi-tenant service. |
+| Secret-backed merge-guard jobs do not receive repository secrets for fork-originated `pull_request` events. | Keep the reusable workflow on `pull_request`; do not switch to `pull_request_target` casually. Fork PRs need a separately reviewed trusted App/relay archive path or must remain outside this secret-backed required merge path. |
+| Scheduled remote retention does not reconstruct each source repository's policy overrides. | Apply an organization policy at least as protective as all scanned repositories; implement source-specific policy resolution before relying on different repository retention durations. |
 | Local SQLite metadata has no schema migration/version table. | Documented backup/upgrade limitation; add a migration framework before promising upgrades across incompatible schema revisions. |
-| HVE Audit is not yet a centrally hosted multi-tenant control plane; tenant isolation is enforced in local records, but independent local stores and GitHub permissions determine the practical trust boundary. | Keep tenant identifiers in all local data access paths; organization-wide deployment and cross-organization authorization require a separately reviewed GitHub App/control-plane design. |
+| HVE Audit is not a centrally hosted multi-tenant control plane; tenant isolation is enforced in local records, but independent local stores and GitHub permissions determine the practical trust boundary. | Keep tenant identifiers in all local data access paths; cross-organization authorization, policy inheritance, and central operations require a separately reviewed GitHub App/control-plane design. |
+| Static dashboards and investigator prompts do not provide hosting or access control. | Dashboard generation consumes the caller's local store; publish only to an appropriately restricted destination. The investigator prompt cannot enforce repository or tenant permissions. |
 | The test suite verifies core safety contracts but does not yet include live GitHub end-to-end coverage or a full adversarial/fault-injection matrix. | Keep GitHub calls mocked in unit tests; add integration tests in a disposable private organization before production rollout. |
 
 ## Dependency review record
@@ -76,30 +80,39 @@ results and re-run dependency review when versions change.
   local object publication with garbage collection, and record explicit
   profile-conditional reviewed/test SHA requirements. CI also parses the
   project TOML configuration.
+- Onboarding dispatch now leaves offboarded repositories disabled, and recurring
+  discovery preserves the original onboarding timestamp. Workflow actions are
+  pinned to immutable upstream commits rather than mutable major-version tags.
 
 ## Phase status
 
 - Phase 0: package, Pydantic contracts, generated schemas, policy loader,
   lockfile, CLI, tests, and CI checks implemented.
 - Phase 1: sanitization, content-addressed snapshots, private GitHub repository
-  provisioning/archive service, organization repository discovery, scheduled
-  onboarding template, and freshness validation implemented. Instant
-  repository-created-event onboarding and protected server-side merge checks
-  remain deployment/control-plane work.
+  provisioning/archive service, organization discovery, repository-created
+  dispatch workflow, freshness validation, reusable merge guard, and pinned
+  required-workflow ruleset provisioning implemented. App webhook relay and
+  organization-side ruleset activation remain deployment work.
 - Phase 2: profile resolution, policy inheritance/override controls,
-  local/remote retention services, protection, and validation are implemented.
-  Exception approval workflow and scheduled remote retention remain
-  incomplete.
+  local/remote retention, protection, authenticated exception review, and
+  validation are implemented. Exceptions are hash-bound to the reviewed
+  request artifact and final application tree. Scheduled remote sweep is
+  templated; GitHub's final repository-deletion race remains a platform
+  limitation.
 - Phase 3: GitHub review, issue, Actions, release, and security-finding
   traceability services are implemented where authorized APIs provide data.
-  GitHub Projects, CODEOWNERS/rulesets, audit-log export, and Azure DevOps are
-  not implemented.
-- Phase 4: operator CLI, local retry/reconciliation, historical restore, and
-  diagnostics are implemented. Permission-drift detection and remote
-  reconciliation scheduling remain incomplete.
-- Phase 5: aggregate JSON reporting and deterministic local historical search
-  are implemented. A hosted dashboard and generative investigation agent are
-  intentionally not represented as delivered.
+  GitHub rulesets are provisioned/checked; Projects, CODEOWNERS, audit-log
+  export, and Azure DevOps are not implemented.
+- Phase 4: operator CLI, local retry/reconciliation, historical restore,
+  required-workflow drift checks, scheduled remote retention, and a persistent
+  runner recovery template are implemented. Recovery is not available for
+  local operations lost with ephemeral runners; complete GitHub permission
+  drift reporting remains incomplete.
+- Phase 5: aggregate JSON/HTML reporting, deterministic local historical search,
+  and a read-only investigator prompt are implemented. Hosted Pages deployment,
+  data authorization, and generative query execution remain deployment/hosting
+  work, not product guarantees.
 - Phase 6: aggregate Copilot usage summarization is available when authorized
   metric records are supplied; cost data is not available from that API.
-  Multi-organization administration remains a deployment-level design.
+  Cross-organization policy administration remains unimplemented; a local
+  store can scope records by tenant but does not establish cross-org trust.

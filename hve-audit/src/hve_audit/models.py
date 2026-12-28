@@ -99,6 +99,7 @@ class PolicySettings(StrictModel):
     integrations: IntegrationSettings = Field(default_factory=IntegrationSettings)
     approved_hve_versions: list[str] = Field(default_factory=list)
     exception_approvers: set[str] = Field(default_factory=set)
+    exception_max_days: int = Field(default=30, ge=1, le=365)
     approval_roles: dict[str, set[str]] = Field(default_factory=dict)
     require_human_pr_approval: bool | None = None
     required_artifacts: set[ArtifactKind] = Field(default_factory=set)
@@ -138,6 +139,7 @@ class EffectivePolicy(StrictModel):
     artifact_paths: list[str]
     approved_hve_versions: list[str]
     exception_approvers: set[str]
+    exception_max_days: int
     approval_roles: dict[str, set[str]]
     require_human_pr_approval: bool
     source_chain: list[str]
@@ -215,27 +217,6 @@ class ApprovalRecord(StrictModel):
     github_review_id: int | None = None
 
 
-class EvidenceSnapshot(StrictModel):
-    schema_version: Literal[1] = 1
-    snapshot_id: str = Field(pattern=r"^[a-f0-9]{24}$")
-    source: EvidenceSource
-    change: EvidenceChange
-    generated_at: datetime
-    hve_version: str | None = None
-    artifacts: list[EvidenceArtifact] = Field(default_factory=list)
-    approvals: list[ApprovalRecord] = Field(default_factory=list)
-    active: bool = False
-    protected: bool = False
-    category: Literal["merged", "unmerged", "abandoned", "failed", "operational"] = "unmerged"
-    metadata: dict[str, str] = Field(default_factory=dict)
-
-    @model_validator(mode="after")
-    def source_and_change_heads_must_match(self) -> EvidenceSnapshot:
-        if self.source.commit_sha != self.change.final_head_sha:
-            raise ValueError("snapshot source commit must match the final PR head")
-        return self
-
-
 class ExceptionType(StrEnum):
     EMERGENCY_HOTFIX = "emergency_hotfix"
     AUTOMATED_UPDATE = "automated_update"
@@ -258,11 +239,52 @@ class ExceptionRecord(StrictModel):
     follow_up_required: bool = True
     follow_up_due: datetime | None = None
     artifact_sha256: Sha256 | None = None
+    approved_commit_sha: GitObjectId | None = None
+    approved_tree_hash: Sha256 | None = None
+    github_review_id: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def expiry_must_follow_approval(self) -> ExceptionRecord:
         if self.expires_at <= self.approved_at:
             raise ValueError("exception expiry must be after approval")
+        return self
+
+
+class ExceptionRequest(StrictModel):
+    exception_type: ExceptionType
+    reason: str = Field(min_length=8, max_length=2000)
+    expires_at: datetime
+    follow_up_required: bool = True
+    follow_up_due: datetime | None = None
+
+    @model_validator(mode="after")
+    def follow_up_must_be_scheduled(self) -> ExceptionRequest:
+        if self.follow_up_required and self.follow_up_due is None:
+            raise ValueError("required exception follow-up needs a due date")
+        if not self.follow_up_required and self.follow_up_due is not None:
+            raise ValueError("follow-up due date is not allowed when follow-up is disabled")
+        return self
+
+
+class EvidenceSnapshot(StrictModel):
+    schema_version: Literal[1] = 1
+    snapshot_id: str = Field(pattern=r"^[a-f0-9]{24}$")
+    source: EvidenceSource
+    change: EvidenceChange
+    generated_at: datetime
+    hve_version: str | None = None
+    artifacts: list[EvidenceArtifact] = Field(default_factory=list)
+    approvals: list[ApprovalRecord] = Field(default_factory=list)
+    active: bool = False
+    protected: bool = False
+    category: Literal["merged", "unmerged", "abandoned", "failed", "operational"] = "unmerged"
+    metadata: dict[str, str] = Field(default_factory=dict)
+    exception: ExceptionRecord | None = None
+
+    @model_validator(mode="after")
+    def source_and_change_heads_must_match(self) -> EvidenceSnapshot:
+        if self.source.commit_sha != self.change.final_head_sha:
+            raise ValueError("snapshot source commit must match the final PR head")
         return self
 
 

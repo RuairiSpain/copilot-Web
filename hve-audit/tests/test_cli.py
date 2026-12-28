@@ -178,6 +178,49 @@ class CliTests(unittest.TestCase):
                 )
                 client.return_value.get_copilot_metrics.assert_called_once_with("example")
 
+    def test_repository_created_event_does_not_reenable_offboarded_repository(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "store")
+            offboarded_at = datetime.now(UTC)
+            store.register_repository(
+                RepositoryRegistration(
+                    tenant="example",
+                    repository="example/app",
+                    enabled=False,
+                    audit_repository="example/app-hve-audit",
+                    onboarded_at=offboarded_at,
+                    offboarded_at=offboarded_at,
+                )
+            )
+            output = io.StringIO()
+            with (
+                patch("hve_audit.cli.GitHubClient") as client,
+                redirect_stdout(output),
+            ):
+                client.return_value.get_repository.return_value = {
+                    "archived": False,
+                    "fork": False,
+                }
+                result = main(
+                    [
+                        "--store",
+                        str(Path(directory) / "store"),
+                        "onboard",
+                        "--repository",
+                        "example/app",
+                        "--organization",
+                        "example",
+                        "--provision",
+                    ]
+                )
+
+            registration = store.list_registrations(tenant="example")[0]
+            self.assertEqual(result, 0)
+            self.assertFalse(registration.enabled)
+            self.assertEqual(registration.offboarded_at, offboarded_at)
+            client.return_value.ensure_private_repository.assert_not_called()
+            self.assertEqual(json.loads(output.getvalue())["status"], "skipped")
+
 
 if __name__ == "__main__":
     unittest.main()

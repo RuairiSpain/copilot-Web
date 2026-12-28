@@ -142,53 +142,62 @@ def plan_remote_partition_prune(
         raise StoreError("remote repository contains no verifiable evidence snapshots")
     if any(not partition_start <= snapshot.generated_at < partition_end for snapshot in manifests):
         raise StoreError("snapshot timestamps do not match the repository partition")
+    source_repos = {snapshot.source.repository for snapshot in manifests}
+    if len(source_repos) != 1:
+        raise StoreError("partition contains evidence from multiple source repositories")
+    if source_repository and any(
+        source.casefold() != source_repository.casefold() for source in source_repos
+    ):
+        raise StoreError("remote snapshot source does not match the requested source repository")
 
     expired: list[str] = []
     protected: list[str] = []
-    source_repos: set[str] = set()
     current_pull_requests: dict[str, set[int]] = {}
     for snapshot in manifests:
-        source_repos.add(snapshot.source.repository)
-        if (
-            source_repository
-            and snapshot.source.repository.casefold() != source_repository.casefold()
-        ):
-            raise StoreError(
-                "remote snapshot source does not match the requested source repository"
-            )
-        if snapshot.protected or (snapshot.active and policy.retention.protect_active):
-            protected.append(snapshot.snapshot_id)
-            continue
-        retention_days = _retention_days(policy.retention, snapshot.category)
-        if snapshot.generated_at + timedelta(days=retention_days) <= current:
-            expired.append(snapshot.snapshot_id)
-        else:
-            protected.append(snapshot.snapshot_id)
         if snapshot.change.pull_request_number:
             current_pull_requests.setdefault(snapshot.source.repository, set()).add(
                 snapshot.change.pull_request_number
             )
 
-    if len(source_repos) != 1:
-        raise StoreError("partition contains evidence from multiple source repositories")
+    pull_request_states: dict[tuple[str, int], tuple[str, bool]] = {}
     for source_repo, pull_numbers in current_pull_requests.items():
-        try:
-            open_numbers = {
-                int(item["number"])
-                for item in client.list_open_pull_requests(source_repo)
-                if item.get("number") is not None
-            }
-        except GitHubError as exc:
-            raise StoreError(
-                f"cannot verify active pull requests for {source_repo} (HTTP {exc.status})"
-            ) from exc
-        if open_numbers.intersection(pull_numbers):
-            protected.extend(
-                snapshot.snapshot_id
-                for snapshot in manifests
-                if snapshot.source.repository == source_repo
-                and snapshot.change.pull_request_number in open_numbers
-            )
+        for pull_number in pull_numbers:
+            try:
+                pull_request = client.get_pull_request(source_repo, pull_number)
+            except GitHubError as exc:
+                raise StoreError(
+                    f"cannot verify pull request {source_repo}#{pull_number} "
+                    f"(HTTP {exc.status}); refusing retention"
+                ) from exc
+            if pull_request.get("number") != pull_number:
+                raise StoreError("pull request identity is inconsistent; refusing retention")
+            state = pull_request.get("state")
+            merged = pull_request.get("merged") is True
+            if state not in {"open", "closed"} or (merged and state != "closed"):
+                raise StoreError("pull request status is incomplete; refusing retention")
+            pull_request_states[(source_repo.casefold(), pull_number)] = (state, merged)
+
+    for snapshot in manifests:
+        if snapshot.protected or (snapshot.active and policy.retention.protect_active):
+            protected.append(snapshot.snapshot_id)
+            continue
+        retention_category = snapshot.category
+        pull_number = snapshot.change.pull_request_number
+        if pull_number is not None:
+            state, merged = pull_request_states[
+                (snapshot.source.repository.casefold(), pull_number)
+            ]
+            if state == "open":
+                protected.append(snapshot.snapshot_id)
+                continue
+            if merged:
+                retention_category = "merged"
+        retention_days = _retention_days(policy.retention, retention_category)
+        if snapshot.generated_at + timedelta(days=retention_days) <= current:
+            expired.append(snapshot.snapshot_id)
+        else:
+            protected.append(snapshot.snapshot_id)
+
     protected_set = set(protected)
     expired = [snapshot_id for snapshot_id in expired if snapshot_id not in protected_set]
     return RetentionPlan(
