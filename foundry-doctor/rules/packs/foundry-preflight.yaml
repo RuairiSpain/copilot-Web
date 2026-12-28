@@ -1,0 +1,23 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-preflight
+version: 1
+product: doctor
+defaultEnabled: true
+description: >-
+  Deployment preflight rules (DEP), run by the preflight command.
+detects:
+  - always
+rules:
+  - FND-DEP-001
+  - FND-DEP-002
+  - FND-DEP-003
+  - FND-DEP-004
+  - FND-DEP-005
+  - FND-DEP-006
+  - FND-DEP-007
+  - FND-DEP-008
+  - FND-DEP-009
+  - FND-DEP-010
+  - FND-DEP-011
+  - FND-DEP-012

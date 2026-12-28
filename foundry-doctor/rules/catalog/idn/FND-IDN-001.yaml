@@ -166,3 +166,9 @@ notes: >-
   account-level identity is required for the standard agent setup; the account identity is
   documented as needed for managed-network private endpoint approval
   (Azure AI Enterprise Network Connection Approver on the account managed identity).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

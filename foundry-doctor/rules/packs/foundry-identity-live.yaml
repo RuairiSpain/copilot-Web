@@ -1,0 +1,20 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-identity-live
+version: 1
+product: doctor
+defaultEnabled: false
+description: >-
+  Identity, connector, Key Vault expiry and publishing rules evaluated by Doctor.
+detects:
+  - toolboxes
+  - connectors
+  - Key Vault
+  - Teams/M365 publishing
+rules:
+  - FND-AGT-013
+  - FND-IDN-011
+  - FND-IDN-013
+  - FND-IDN-014
+  - FND-PUB-001
+  - FND-SEC-017

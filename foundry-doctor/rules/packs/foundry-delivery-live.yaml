@@ -1,0 +1,21 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-delivery-live
+version: 1
+product: doctor
+defaultEnabled: false
+description: >-
+  Delivery and operations rules evaluated by Doctor: agent version pinning, evaluation and red-team
+  schedules, dashboard access.
+detects:
+  - agent versions or hosted agents in test/prod
+rules:
+  - FND-AGT-008
+  - FND-HOST-011
+  - FND-OPS-012
+  - FND-OPS-013
+  - FND-OPS-016
+  - FND-OPS-017
+  - FND-PIPE-006
+  - FND-PIPE-009
+  - FND-PRV-006

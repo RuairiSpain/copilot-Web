@@ -1,0 +1,75 @@
+id: FND-PRV-005
+version: 1
+group: PRV
+title: Pre-release Foundry SDK dependency
+description: A dependency manifest pins a pre-release version of a Foundry SDK (azure-ai-projects, azure-ai-agents, azure-ai-inference,
+  azure-ai-evaluation or their .NET, JavaScript, Java and Go equivalents). Pre-release SDKs default to preview API versions.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: requirements.txt, pyproject.toml, package.json, .csproj, pom.xml or go.mod names a Foundry SDK with a pre-release
+    version (b, rc, dev, alpha, beta, preview or a SemVer pre-release).
+  confidence: likely
+recommendation: Pin a GA SDK release, or record why the pre-release is required.
+fix: azure-ai-projects==1.0.0
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PRV-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PRV-005/positive
+  negative:
+  - samples/lint/FND-PRV-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FPS-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-preview
+fixClass: none
+previewSubject: false
+detector:
+  kind: manifest
+  prerelease: true
+  patterns:
+  - (?i)^(azure-ai-(projects|agents|inference|evaluation)|@azure/ai-(projects|agents|inference)|Azure\.AI\.(Projects|Agents\.Persistent|Inference)|azure-ai-projects)$
+  - ^github\.com/Azure/azure-sdk-for-go/sdk/ai/
+  message: pre-release Foundry SDK $1

@@ -184,3 +184,9 @@ notes: >-
   in Phase 4); the exact private endpoint DNS zone set required for the azuremonitor group ID (the Foundry article lists
   four zones; the Azure Monitor private-link-configure article was not reviewed); Defender for Cloud and Advisor equivalents
   were not available in any clone. Profile key: policy.monitoring.publicTelemetry (ADR-007).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -1,0 +1,22 @@
+{
+ "columns": [
+  "deployment",
+  "agent",
+  "calls",
+  "errors",
+  "throttled",
+  "errorRate",
+  "throttleRate"
+ ],
+ "rows": [
+  [
+   "chat",
+   "support",
+   500,
+   40,
+   25,
+   8.0,
+   5.0
+  ]
+ ]
+}

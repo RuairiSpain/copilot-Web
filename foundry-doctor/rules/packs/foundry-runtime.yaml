@@ -1,0 +1,19 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-runtime
+version: 1
+product: doctor
+defaultEnabled: true
+description: >-
+  Runtime health rules (RUN), run by the runtime command.
+detects:
+  - always
+rules:
+  - FND-RUN-001
+  - FND-RUN-002
+  - FND-RUN-003
+  - FND-RUN-004
+  - FND-RUN-005
+  - FND-RUN-006
+  - FND-RUN-007
+  - FND-RUN-008

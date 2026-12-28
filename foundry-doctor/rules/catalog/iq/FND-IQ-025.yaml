@@ -1,0 +1,90 @@
+id: FND-IQ-025
+version: 1
+group: IQ
+title: Remote knowledge source where citations are required
+description: A knowledge source of a remote kind is configured. Preview remote sources may return no citation URLs, which
+  breaks answers that must cite their source.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A knowledge source definition names kind remoteSharePoint or web.
+  confidence: uncertain
+recommendation: Use an indexed knowledge source when answers must carry citation URLs.
+fix: '{"name": "docs", "kind": "searchIndex"}'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IQ-025; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IQ-025/positive
+  negative:
+  - samples/lint/FND-IQ-025/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: KB-005 (Suite PRD section 9). UNVERIFIED: The knowledge source kind names and the citation
+  behaviour were not read from a primary source. Shipped as product opinion at info until verified from a primary source (Suite
+  PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-retrieval
+fixClass: none
+previewSubject: true
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - json
+  - yaml
+  patterns:
+  - (?i)[\"']?kind[\"']?\s*[:=]\s*[\"'](remoteSharePoint|web)[\"']
+  message: remote knowledge source kind $1 may return no citation URLs
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

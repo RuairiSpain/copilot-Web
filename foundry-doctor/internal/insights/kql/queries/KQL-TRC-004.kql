@@ -1,0 +1,21 @@
+// id: KQL-TRC-004
+// title: Slow agent runs and dominant span types
+// audience: developer, sre
+// tables: spans
+// attributes: spanType, agentName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-28
+let S = {{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend spanType = tostring({{col:properties}}["{{attr:spanType}}"]), agent = tostring({{col:properties}}["{{attr:agentName}}"]);
+// The agent name is read from the root invoke_agent span of each run.
+let Roots = S | where spanType == "invoke_agent" | summarize rootDuration = sum({{col:duration}}), agent = take_any(agent) by {{col:operationId}};
+let Spans = S | where spanType != "invoke_agent" | project-away agent | join kind=inner (Roots) on {{col:operationId}};
+Spans
+| summarize total = sum({{col:duration}}), rootDuration = take_any(rootDuration) by {{col:operationId}}, agent, spanType
+| summarize total = sum(total), rootTotal = sum(rootDuration) by agent, spanType
+| join kind=inner (Spans | summarize p95 = percentile({{col:duration}}, 95) by agent, spanType) on agent, spanType
+| extend share = round(100.0 * total / rootTotal, 1)
+| project agent, spanType, p95, share
+| take {{param:maxRows}}

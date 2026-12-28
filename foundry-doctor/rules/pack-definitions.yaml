@@ -1,0 +1,203 @@
+# Hand-written pack metadata (Suite PRD 6.1). Rule membership comes from each rule's `packs` field.
+# Generated pack files: rules/packs/<id>.yaml (go run ./cmd/rulecatalog generate-packs).
+schema: pack-definitions-v1
+packs:
+- id: foundry-core
+  version: 1
+  product: doctor
+  description: 'The Foundry Doctor v1 rule set: every rule delivered before the suite (ADR-030). Offline rules run
+    with --local; live rules need sign-in.'
+  defaultEnabled: true
+  detects:
+  - azure.yaml with azure.ai.* hosts
+- id: foundry-preflight
+  version: 1
+  product: doctor
+  description: Deployment preflight rules (DEP), run by the preflight command.
+  defaultEnabled: true
+  detects:
+  - always
+- id: foundry-runtime
+  version: 1
+  product: doctor
+  description: Runtime health rules (RUN), run by the runtime command.
+  defaultEnabled: true
+  detects:
+  - always
+- id: foundry-iq
+  version: 1
+  product: doctor
+  description: Foundry IQ and Azure AI Search rules evaluated by Doctor, plus the Retrieval Lab threshold rule FND-RET-006.
+  defaultEnabled: false
+  detects:
+  - Search resources
+  - knowledge base connections
+- id: foundry-gateway
+  version: 1
+  product: doctor
+  description: 'AI gateway (API Management) rules: token limits, metrics dimensions, identity, retry and resource
+    type.'
+  defaultEnabled: false
+  detects:
+  - Microsoft.ApiManagement/* resources
+- id: foundry-lifecycle
+  version: 1
+  product: doctor
+  description: 'Model lifecycle rules evaluated by Doctor: upgrade policy, preview models in prod, retirements.'
+  defaultEnabled: false
+  detects:
+  - model deployments
+- id: foundry-isolation-live
+  version: 1
+  product: doctor
+  description: Isolation, memory and network egress rules evaluated by Doctor from IaC and Azure metadata.
+  defaultEnabled: false
+  detects:
+  - hosted agents
+  - memory stores
+- id: foundry-identity-live
+  version: 1
+  product: doctor
+  description: Identity, connector, Key Vault expiry and publishing rules evaluated by Doctor.
+  defaultEnabled: false
+  detects:
+  - toolboxes
+  - connectors
+  - Key Vault
+  - Teams/M365 publishing
+- id: foundry-delivery-live
+  version: 1
+  product: doctor
+  description: 'Delivery and operations rules evaluated by Doctor: agent version pinning, evaluation and red-team
+    schedules, dashboard access.'
+  defaultEnabled: false
+  detects:
+  - agent versions or hosted agents in test/prod
+- id: lint-preview
+  version: 1
+  product: lint
+  description: 'Preview feature usage in code and dependencies (PRV): preview API versions, Foundry-Features preview
+    headers, pre-release SDKs.'
+  defaultEnabled: true
+  detects:
+  - any Foundry SDK or REST use
+- id: lint-security
+  version: 1
+  product: lint
+  description: Secrets, key-based auth and credential choices in application code and scripts.
+  defaultEnabled: true
+  detects:
+  - always
+- id: lint-app
+  version: 1
+  product: lint
+  description: 'Application code resilience and hygiene: retries, timeouts, streaming, token limits, history and
+    tool output size.'
+  defaultEnabled: true
+  detects:
+  - any model or agent SDK use
+- id: lint-agents
+  version: 1
+  product: lint
+  description: 'Agent configuration: toolboxes, SKILL.md files, prompt hygiene, injection guidance, MCP servers.'
+  defaultEnabled: false
+  detects:
+  - prompt agents
+  - toolboxes
+  - MCP
+  - skills
+- id: lint-memory
+  version: 1
+  product: lint
+  description: 'Memory SDK usage: per-user scopes, retention, forget-me path, untrusted user IDs.'
+  defaultEnabled: false
+  detects:
+  - memory SDK calls
+- id: lint-isolation
+  version: 1
+  product: lint
+  description: Session, file and artifact isolation and hosted-agent caller patterns in code.
+  defaultEnabled: false
+  detects:
+  - hosted agents
+  - session or file APIs
+- id: lint-lifecycle
+  version: 1
+  product: lint
+  description: 'Model lifecycle evidence in the repository: hard-coded model names, regression sets, fine-tune retirement
+    tracking.'
+  defaultEnabled: false
+  detects:
+  - model names in code
+- id: lint-fit
+  version: 1
+  product: lint
+  description: Model fit, routing and prompt caching patterns in code.
+  defaultEnabled: false
+  detects:
+  - chat completions or responses calls
+- id: lint-publish
+  version: 1
+  product: lint
+  description: Teams and Microsoft 365 publishing configuration and session patterns.
+  defaultEnabled: false
+  detects:
+  - Teams/M365 publishing config
+- id: lint-pipeline
+  version: 1
+  product: lint
+  description: 'Delivery pipeline and release practice: CI/CD presence, approvals, OIDC, evaluations, load tests,
+    evaluation dataset quality.'
+  defaultEnabled: false
+  detects:
+  - .github/workflows
+  - azure-pipelines.yml
+- id: lint-observability
+  version: 1
+  product: lint
+  description: OpenTelemetry tracing, custom dimensions, content capture and telemetry export in code and config.
+  defaultEnabled: false
+  detects:
+  - any app code
+- id: lint-retrieval
+  version: 1
+  product: lint
+  description: 'Retrieval source rules: golden set and thresholds present, search client query patterns.'
+  defaultEnabled: false
+  detects:
+  - Search or knowledge base clients
+- id: insights-core
+  version: 1
+  product: insights
+  description: Insights KQL catalogue and reports, plus FIT-007 (semantic cache) and IQ-020 (HNSW latency).
+  defaultEnabled: false
+  detects:
+  - insights.workspaceId set
+- id: insights-hosted
+  version: 1
+  product: insights
+  description: Hosted agent sizing, idle timeout and session pooling from telemetry.
+  defaultEnabled: false
+  detects:
+  - hosted agents
+- id: insights-traces
+  version: 1
+  product: insights
+  description: 'Trace anti-patterns (TRC): tool loops, swallowed errors, slow spans, low cache hit rates.'
+  defaultEnabled: false
+  detects:
+  - OpenTelemetry tracing present
+- id: insights-hygiene
+  version: 1
+  product: insights
+  description: Orphaned and unused resources (ORP).
+  defaultEnabled: false
+  detects:
+  - always (when enabled)
+- id: retrieval-lab
+  version: 1
+  product: retrieval-lab
+  description: Golden set dataset rules evaluated by Retrieval Lab.
+  defaultEnabled: false
+  detects:
+  - golden set folder exists

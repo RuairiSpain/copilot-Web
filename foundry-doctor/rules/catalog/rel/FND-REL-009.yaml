@@ -153,3 +153,9 @@ testability: Unit tests on compiled ARM fixtures; Phase 8 correlation tests use 
 notes: The tier and feature facts are verified; requiring a particular resilience objective is a product opinion, hence
   this rule's lifecycle status. Phase 4 covers tier facts and Phase 8 adds Foundry gateway scoping. The SLA percentage and
   regional availability of zones were not read and are not asserted. Advisor is unresearched; the adapt decision is provisional.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

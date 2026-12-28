@@ -40,3 +40,5 @@ resource backend 'Microsoft.ApiManagement/service/backends@2024-05-01' = {
 - [https://learn.microsoft.com/azure/api-management/backends](https://learn.microsoft.com/azure/api-management/backends) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/api-management/azure-ai-foundry-api](https://learn.microsoft.com/azure/api-management/azure-ai-foundry-api) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/api-management/set-edit-policies](https://learn.microsoft.com/azure/api-management/set-edit-policies) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies](https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies) (last verified 2026-10-18)

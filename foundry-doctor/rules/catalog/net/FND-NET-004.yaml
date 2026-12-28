@@ -139,3 +139,9 @@ notes: >-
   /27 minimum is stated in networking-options and the virtual-networks article; the deep dive warns
   against /27 in production, which is capacity advice, so it is not a failure here. Unverified: whether
   ARM rejects an undelegated subnet at deployment time (only the delegation requirement is documented).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

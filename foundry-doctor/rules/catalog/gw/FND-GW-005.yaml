@@ -160,3 +160,10 @@ notes: >-
   mapping owner. Full-scope role assignments that cannot be tied to the specific Foundry account from template
   metadata alone degrade to uncertain.
   Round-1 fix (2026-10-18): role assignments are matched to the APIM identity by literal principal ID or by a reference expression naming the APIM service (identity.principalId) or the user-assigned identity; the account scope may be a literal ID or an expression naming the account. An identity or scope that cannot be matched, client-id values (runtime values or named values), audiences other than https://cognitiveservices.azure.com and assignments with no visible role assignment are uncertain, never a failure. A missing role is a finding only when the template assigns roles to that identity but not on a Foundry target. Foundry User (formerly Azure AI User, 53ca6127-db72-4b80-b1b0-d745d6d5456d) is recognised from third-party role catalogues only (UNVERIFIED) and gives uncertain. Backend credentials.authorization stays a finding: header-based authorization is not managed identity.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-gateway
+fixClass: none
+previewSubject: false

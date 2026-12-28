@@ -41,7 +41,10 @@ foreach ($line in Get-Content -LiteralPath (Join-Path $root '.ps-rule/Foundry.Ru
 foreach ($line in Get-Content -LiteralPath (Join-Path $root '.ps-rule/Foundry.Rule.ps1')) {
     if ($line -match "^Rule '(FND-[A-Z]+-\d+)'.*status = '([^']+)'") { $status[$Matches[1]] = $Matches[2] }
 }
-if ($status.Count -ne 108) { throw "Expected 108 rule status entries from the rule files, found $($status.Count)." }
+# One help file per exported rule; every exported rule must carry a status.
+$exported = @(Get-ChildItem -LiteralPath (Join-Path $root '.ps-rule/en') -Filter 'FND-*.md').Count
+if ($exported -lt 108) { throw "Expected at least the 108 v1 rules in .ps-rule/en, found $exported." }
+if ($status.Count -ne $exported) { throw "Expected $exported rule status entries from the rule files, found $($status.Count)." }
 
 # Fixture definitions. Fail: @{ Target = <resource name or '*'>; Rules = ... }. NoFail: @{ Target; Rules }.
 $fixtures = @(

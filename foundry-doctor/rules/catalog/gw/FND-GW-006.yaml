@@ -135,3 +135,10 @@ notes: >-
   largeLanguageModel or an unspecified Microsoft.Insights setting and is reported at likely confidence.
   Unverified: the diagnostic scope precedence between service-level and API-level diagnostics for metrics.
   Round-1 fix (2026-10-18): the LLM log sink is properties.largeLanguageModel.logs equal to enabled (the previous largeLanguageModel.enabled boolean does not exist). APIM resources outside the verified api-versions are uncertain.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-gateway
+fixClass: none
+previewSubject: false

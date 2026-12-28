@@ -6,7 +6,7 @@ Capability host and project connections healthy
 
 ## DESCRIPTION
 
-The project and its capability host must be provisioned successfully, and the connections the capability host binds (AI services, storage, thread storage and vector store) must exist on the project or be shared to it and report no connection error. The rule reads ARM provisioning state and connection metadata only; connection credentials are never requested.
+The project and its capability host must be provisioned successfully, and the connections the capability host binds (AI services, storage, thread storage and vector store) must exist on the project or be shared to it and report no connection error. The rule also applies the cross-resource-group scope policy (ADR-021 e, ADR-022) to connection targets: a connection whose target resource ID (`metadata.ResourceId` when present, otherwise `properties.target` when that is itself an ARM resource ID) is outside the project's resource group and outside every `--approved-scope` is a finding. The rule reads ARM provisioning state and connection metadata only; connection credentials are never requested.
 
 ## RECOMMENDATION
 
@@ -38,6 +38,6 @@ resource capHost 'Microsoft.CognitiveServices/accounts/projects/capabilityHosts@
 
 ## LINKS
 
-- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json) (last verified 2026-10-04)
+- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/cognitiveservices/resource-manager/Microsoft.CognitiveServices/CognitiveServices/stable/2026-09-01/cognitiveservices.json) (last verified 2026-10-17)
 - [https://learn.microsoft.com/azure/foundry/agents/concepts/capability-hosts](https://learn.microsoft.com/azure/foundry/agents/concepts/capability-hosts) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-dev/blob/main/cli/azd/extensions/azure.ai.agents/internal/cmd/doctor/checks_connections.go](https://github.com/Azure/azure-dev/blob/main/cli/azd/extensions/azure.ai.agents/internal/cmd/doctor/checks_connections.go) (last verified 2026-10-04)

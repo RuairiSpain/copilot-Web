@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/ruairispain/copilot-web/foundry-doctor/internal/insights/kql"
 	"net/url"
 	"regexp"
 	"sort"
@@ -639,7 +640,62 @@ func DiagnosticCountsKQL(accountName string, hours int) (string, bool) {
 		strings.ToUpper(accountName) + `" | where TimeGenerated > ago(` + strconv.Itoa(hours) + `h) | summarize count() by Category`, true
 }
 
+// insightsQueryBody is the request body of Foundry Insights queries. The
+// query must be an exact rendering of a shipped Insights KQL template
+// (kql.Verify): aggregate-only, attribute names from a validated map.
+type insightsQueryBody struct {
+	Query    string `json:"query"`
+	Timespan string `json:"timespan"`
+}
+
+var insightsSpanRe = regexp.MustCompile(`^P(?:[1-9][0-9]{0,2}D)?(?:T[1-9][0-9]{0,3}H)?$`)
+
+// LogTable is one table of a Log Analytics query response.
+type LogTable struct {
+	Name    string `json:"name"`
+	Columns []struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+	} `json:"columns"`
+	Rows [][]any `json:"rows"`
+}
+
+// QueryInsights runs one Insights catalogue query against a workspace (by its
+// GUID, insights.workspaceId) and returns the primary result table. Only
+// renderings of shipped templates are sent; anything else is refused before a
+// token is requested.
+func (a *Adapter) QueryInsights(ctx context.Context, workspaceGUID, query, timespan string) (LogTable, error) {
+	if !subIDRe.MatchString(workspaceGUID) {
+		return LogTable{}, fmt.Errorf("%w: workspace id", ErrInvalidInput)
+	}
+	body := insightsQueryBody{Query: query, Timespan: timespan}
+	if err := validateLogQueryBody(body); err != nil {
+		return LogTable{}, err
+	}
+	var resp struct {
+		Tables []LogTable `json:"tables"`
+	}
+	if err := a.c.post(ctx, "/v1/workspaces/"+workspaceGUID+"/query", body, &resp); err != nil {
+		return LogTable{}, err
+	}
+	for _, t := range resp.Tables {
+		if t.Name == "PrimaryResult" {
+			return t, nil
+		}
+	}
+	return LogTable{}, nil
+}
+
 func validateLogQueryBody(body any) error {
+	if ib, ok := body.(insightsQueryBody); ok {
+		if err := kql.Verify(ib.Query); err != nil {
+			return fmt.Errorf("%w: %v", ErrNotAllowed, err)
+		}
+		if ib.Timespan == "" || ib.Timespan == "P" || !insightsSpanRe.MatchString(ib.Timespan) {
+			return fmt.Errorf("%w: insights query timespan", ErrNotAllowed)
+		}
+		return nil
+	}
 	b, ok := body.(logQueryBody)
 	if !ok {
 		return fmt.Errorf("%w: log query body", ErrNotAllowed)
@@ -731,4 +787,18 @@ func (a *Adapter) QueryDiagnosticCounts(ctx context.Context, workspaceResourceID
 		}
 	}
 	return out, nil
+}
+
+// InsightsTable adapts QueryInsights to the insights.LogQuerier shape without
+// importing the insights package (columns and rows only).
+func (a *Adapter) InsightsTable(ctx context.Context, workspaceGUID, query, timespan string) ([]string, [][]any, error) {
+	t, err := a.QueryInsights(ctx, workspaceGUID, query, timespan)
+	if err != nil {
+		return nil, nil, err
+	}
+	cols := make([]string, len(t.Columns))
+	for i, c := range t.Columns {
+		cols[i] = c.Name
+	}
+	return cols, t.Rows, nil
 }

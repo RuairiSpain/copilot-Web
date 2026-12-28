@@ -38,7 +38,7 @@ func TestMappingCoversEveryCatalogueRule(t *testing.T) {
 	for _, e := range m.Excluded {
 		listed[e.Rule] = true
 	}
-	for _, r := range rules {
+	for _, r := range catalog.ForProduct(rules, catalog.ProductDoctor) {
 		if !listed[r.ID] {
 			t.Errorf("catalogue rule %s is neither mapped nor excluded", r.ID)
 		}

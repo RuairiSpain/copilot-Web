@@ -1,0 +1,13 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-publish
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Teams and Microsoft 365 publishing configuration and session patterns.
+detects:
+  - Teams/M365 publishing config
+rules:
+  - FND-PUB-002
+  - FND-PUB-003

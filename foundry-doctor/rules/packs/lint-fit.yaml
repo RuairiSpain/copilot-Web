@@ -1,0 +1,18 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-fit
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Model fit, routing and prompt caching patterns in code.
+detects:
+  - chat completions or responses calls
+rules:
+  - FND-FIT-001
+  - FND-FIT-002
+  - FND-FIT-003
+  - FND-FIT-004
+  - FND-FIT-005
+  - FND-FIT-006
+  - FND-FIT-008

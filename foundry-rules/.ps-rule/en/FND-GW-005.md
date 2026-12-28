@@ -42,3 +42,6 @@ Enable a managed identity on the API Management service, assign it a Cognitive S
 - [https://learn.microsoft.com/azure/api-management/backends](https://learn.microsoft.com/azure/api-management/backends) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/api-management/azure-ai-foundry-api](https://learn.microsoft.com/azure/api-management/azure-ai-foundry-api) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/api-management/set-edit-policies](https://learn.microsoft.com/azure/api-management/set-edit-policies) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies](https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect](https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect) (last verified 2026-10-18)

@@ -124,3 +124,9 @@ notes: >-
   still quotes a "172 or 192" error. Rule is verified for the unambiguous constants; the conflicting
   parts are emitted as skipped. A positive test covers an agent subnet in 100.64.1.0/24 passing and a
   subnet in 100.100.1.0/24 failing.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

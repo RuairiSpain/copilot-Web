@@ -6,7 +6,7 @@ Relevant Defender plans enabled
 
 ## DESCRIPTION
 
-Microsoft Defender for Cloud plans that match the resource types in the Foundry solution should be on the Standard tier on the subscription: AI (when Foundry accounts exist), StorageAccounts, KeyVaults and CosmosDbs. The set of relevant plans is derived from the resources found.
+Microsoft Defender for Cloud plans that match the resource types in the Foundry solution should be on the Standard tier on the subscription: AI and Arm (when Foundry accounts exist), StorageAccounts, KeyVaults, CosmosDbs and AppServices (when a web app exists in the template). The set of relevant plans is derived from the resources found. Plans absent from the template are never passed: the rule skips with input-unavailable and names the missing capability (the live Defender state).
 
 ## RECOMMENDATION
 

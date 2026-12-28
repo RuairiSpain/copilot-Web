@@ -140,3 +140,10 @@ notes: >-
   retrieve time is not stated; the rule asserts only the documented criteria. A recommended-field check
   (title, citation, description) is proposed as a separate new rule in docs/overlap/iq-gw.md.
   Round-1 fix (2026-10-18): a field is a vector field only for the documented vector EDM types or when it declares dimensions or vectorSearchProfile, so a filterable Collection(Edm.String) permission field is not a vector field. Generated indexes (createdResources.index) are read for blob, indexed SharePoint and indexed OneLake sources. Unknown API versions are uncertain; no data plane read means skipped.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

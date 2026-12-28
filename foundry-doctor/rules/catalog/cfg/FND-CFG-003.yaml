@@ -157,3 +157,9 @@ notes: >-
   or source defines invalid kinds, so no kind check is made. Resource names that azd resolves from infrastructure
   rather than from the top-level resources map are not known to the rule.
   Version 4: uncertain notes are no longer dropped when the rule also has findings. They are returned as uncertain skips next to the findings (one per distinct note), and the rule-level skip is kept only when there are no findings.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

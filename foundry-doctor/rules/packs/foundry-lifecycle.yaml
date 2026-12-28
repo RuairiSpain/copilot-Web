@@ -1,0 +1,17 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-lifecycle
+version: 1
+product: doctor
+defaultEnabled: false
+description: >-
+  Model lifecycle rules evaluated by Doctor: upgrade policy, preview models in prod, retirements.
+detects:
+  - model deployments
+rules:
+  - FND-LCM-002
+  - FND-LCM-003
+  - FND-LCM-004
+  - FND-LCM-007
+  - FND-LCM-008
+  - FND-LCM-009

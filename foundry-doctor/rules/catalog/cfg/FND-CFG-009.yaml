@@ -170,3 +170,9 @@ notes: >-
   only because the article states five fields; the time zone requirement (Learn REST table versus azd example) stays
   uncertain; the agents extension Routine.json shape (type schedule with a cron key) is a different manifest and is
   not read.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

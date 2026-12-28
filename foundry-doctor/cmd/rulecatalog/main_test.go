@@ -11,13 +11,16 @@ import (
 	"testing"
 )
 
-const seed = "id: FND-CFG-001\nversion: 1\ngroup: CFG\ntitle: t\nstatus: proposed\nphases: [\"1\"]\n"
+const seed = "id: FND-CFG-001\nversion: 1\ngroup: CFG\ntitle: t\nstatus: proposed\nphases: [\"1\"]\nproduct: doctor\ndataAccess: source\npacks: [foundry-core]\nfixClass: none\n"
 
 // setup creates a catalogue with one proposed rule under a temp dir and makes it the working directory.
 func setup(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	files["go.mod"] = "module github.com/ruairispain/copilot-web/foundry-doctor\n\ngo 1.25.12\n"
+	if _, ok := files["rules/pack-definitions.yaml"]; !ok {
+		files["rules/pack-definitions.yaml"] = "schema: pack-definitions-v1\npacks:\n- {id: foundry-core, version: 1, product: doctor, description: d, defaultEnabled: true}\n"
+	}
 	for name, content := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

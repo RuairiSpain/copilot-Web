@@ -1,0 +1,5 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "Check my code for Foundry risks"
+  expect: "foundry-doctor lint"
+- prompt: "Fix the safe findings"
+  expect: "fix --classes safe"

@@ -1,105 +1,341 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ruairispain/copilot-web/foundry-doctor/schemas/config.schema.json",
-  "title": "Foundry Doctor configuration (version 1)",
+  "title": "Foundry Doctor configuration (version 1 or 2)",
   "description": "Unified configuration file. Unknown keys are rejected. The Go validator in internal/config is authoritative; a test keeps this schema's keys in sync with it.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version"],
+  "required": [
+    "version"
+  ],
   "properties": {
-    "version": { "const": 1 },
-    "profile": { "enum": ["foundry-dev", "foundry-test", "foundry-prod"] },
+    "version": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "profile": {
+      "enum": [
+        "foundry-dev",
+        "foundry-test",
+        "foundry-prod"
+      ]
+    },
     "inputs": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "azureYaml": { "type": "string" },
-        "infraPath": { "type": "string" },
-        "environment": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
+        "azureYaml": {
+          "type": "string"
+        },
+        "infraPath": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        }
       }
     },
     "rules": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "include": { "type": "array", "items": { "enum": ["must-have", "nice-to-have"] } },
+        "include": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "must-have",
+              "nice-to-have"
+            ]
+          }
+        },
         "exclude": {
           "type": "array",
-          "items": { "type": "string", "pattern": "^(must-have|nice-to-have|FND-[A-Z]+-[0-9]{3})$" }
+          "items": {
+            "type": "string",
+            "pattern": "^(must-have|nice-to-have|FND-[A-Z]+-[0-9]{3})$"
+          }
         },
-        "packs": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "packs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
       }
     },
     "validation": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "bicep": { "$ref": "#/$defs/mode" },
-        "azure": { "$ref": "#/$defs/mode" },
-        "runtime": { "$ref": "#/$defs/mode" }
+        "bicep": {
+          "$ref": "#/$defs/mode"
+        },
+        "azure": {
+          "$ref": "#/$defs/mode"
+        },
+        "runtime": {
+          "$ref": "#/$defs/mode"
+        }
       }
     },
-    "policy": { "$ref": "#/$defs/policy" },
+    "policy": {
+      "$ref": "#/$defs/policy"
+    },
     "adoption": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "baseline": { "type": "string" },
-        "suppressions": { "type": "string" }
+        "baseline": {
+          "type": "string"
+        },
+        "suppressions": {
+          "type": "string"
+        }
       }
     },
     "outputs": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "formats": { "type": "array", "items": { "enum": ["console", "json", "markdown", "sarif"] } },
-        "directory": { "type": "string" }
+        "formats": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "console",
+              "json",
+              "markdown",
+              "sarif"
+            ]
+          }
+        },
+        "directory": {
+          "type": "string"
+        }
       }
     },
     "advanced": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "psrule": { "$ref": "#/$defs/tool" },
-        "checkov": { "$ref": "#/$defs/tool" },
+        "psrule": {
+          "$ref": "#/$defs/tool"
+        },
+        "checkov": {
+          "$ref": "#/$defs/tool"
+        },
         "bicep": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "executable": { "type": "string" },
-            "config": { "type": "string" }
+            "executable": {
+              "type": "string"
+            },
+            "config": {
+              "type": "string"
+            }
           }
         },
-        "adapters": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "adapters": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     },
     "environments": {
       "type": "object",
-      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+      },
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "properties": { "policy": { "$ref": "#/$defs/policy" } }
+        "properties": {
+          "policy": {
+            "$ref": "#/$defs/policy"
+          }
+        }
+      }
+    },
+    "lint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "$ref": "#/$defs/stringList"
+        },
+        "exclude": {
+          "$ref": "#/$defs/stringList"
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "python",
+              "csharp",
+              "typescript",
+              "javascript",
+              "java",
+              "go"
+            ]
+          }
+        },
+        "prompts": {
+          "$ref": "#/$defs/stringList"
+        },
+        "datasets": {
+          "$ref": "#/$defs/stringList"
+        },
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 67108864
+        },
+        "inlineSuppressions": {
+          "type": "boolean"
+        }
+      }
+    },
+    "insights": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "appInsights": {
+          "$ref": "#/$defs/stringList"
+        },
+        "costExport": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeRange": {
+          "type": "string"
+        },
+        "userHash": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "saltEnv": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+            }
+          }
+        },
+        "kAnonymity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "prices": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "string"
+        },
+        "maxRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        }
+      }
+    },
+    "retrieval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goldenSet": {
+          "type": "string"
+        },
+        "thresholds": {
+          "type": "string"
+        },
+        "results": {
+          "type": "string"
+        },
+        "devServices": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedUsers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "peakConcurrentSessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "channel": {
+          "enum": [
+            "web",
+            "teams",
+            "m365",
+            "api",
+            "isv-gateway"
+          ]
+        }
       }
     }
   },
   "$defs": {
-    "mode": { "enum": ["required", "optional", "disabled"] },
-    "stringList": { "type": "array", "items": { "type": "string" } },
+    "mode": {
+      "enum": [
+        "required",
+        "optional",
+        "disabled"
+      ]
+    },
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "tool": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "enabled": { "enum": ["auto", true, false] },
-        "config": { "type": "string" }
+        "enabled": {
+          "enum": [
+            "auto",
+            true,
+            false
+          ]
+        },
+        "config": {
+          "type": "string"
+        }
       }
     },
     "policy": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "resourceScope": { "enum": ["same-resource-group", "same-subscription", "any"] },
-        "allowedExternalScopes": { "$ref": "#/$defs/stringList" },
+        "resourceScope": {
+          "enum": [
+            "same-resource-group",
+            "same-subscription",
+            "any"
+          ]
+        },
+        "allowedExternalScopes": {
+          "$ref": "#/$defs/stringList"
+        },
         "identity": {
           "type": "object",
           "additionalProperties": false,
@@ -117,13 +353,27 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "production": { "$ref": "#/$defs/stringList" },
-            "nonProduction": { "$ref": "#/$defs/stringList" },
-            "development": { "$ref": "#/$defs/stringList" },
+            "production": {
+              "$ref": "#/$defs/stringList"
+            },
+            "nonProduction": {
+              "$ref": "#/$defs/stringList"
+            },
+            "development": {
+              "$ref": "#/$defs/stringList"
+            },
             "tiers": {
               "type": "object",
-              "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
-              "additionalProperties": { "enum": ["dev", "test", "prod"] }
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "additionalProperties": {
+                "enum": [
+                  "dev",
+                  "test",
+                  "prod"
+                ]
+              }
             }
           }
         },
@@ -136,106 +386,200 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name"],
+                "required": [
+                  "name"
+                ],
                 "properties": {
-                  "name": { "type": "string", "minLength": 1 },
-                  "format": { "type": "string" }
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "format": {
+                    "type": "string"
+                  }
                 }
               }
             },
-            "resourceTypes": { "$ref": "#/$defs/stringList" }
+            "resourceTypes": {
+              "$ref": "#/$defs/stringList"
+            }
           }
         },
         "logRetention": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "minimumDays": { "type": "integer", "minimum": 0 } }
+          "properties": {
+            "minimumDays": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         },
         "models": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "allow": { "$ref": "#/$defs/stringList" },
-            "deny": { "$ref": "#/$defs/stringList" }
+            "allow": {
+              "$ref": "#/$defs/stringList"
+            },
+            "deny": {
+              "$ref": "#/$defs/stringList"
+            }
           }
         },
         "dataResidency": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "scope": { "enum": ["global", "datazone-us", "datazone-eu", "datazone-apac", "geography"] },
-            "regions": { "$ref": "#/$defs/stringList" },
-            "deploymentSkus": { "$ref": "#/$defs/stringList" }
+            "scope": {
+              "enum": [
+                "global",
+                "datazone-us",
+                "datazone-eu",
+                "datazone-apac",
+                "geography"
+              ]
+            },
+            "regions": {
+              "$ref": "#/$defs/stringList"
+            },
+            "deploymentSkus": {
+              "$ref": "#/$defs/stringList"
+            }
           }
         },
         "disasterRecovery": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "declared": { "type": "boolean" },
-            "reference": { "type": "string" }
+            "declared": {
+              "type": "boolean"
+            },
+            "reference": {
+              "type": "string"
+            }
           }
         },
         "network": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "publicAccess": { "enum": ["forbidden", "entra-only", "allowed"] },
-            "dnsManagedByPolicy": { "type": "boolean" },
-            "centralDns": { "type": "boolean" },
-            "cloud": { "enum": ["public", "usgov", "china"] }
+            "publicAccess": {
+              "enum": [
+                "forbidden",
+                "entra-only",
+                "allowed"
+              ]
+            },
+            "dnsManagedByPolicy": {
+              "type": "boolean"
+            },
+            "centralDns": {
+              "type": "boolean"
+            },
+            "cloud": {
+              "enum": [
+                "public",
+                "usgov",
+                "china"
+              ]
+            }
           }
         },
         "monitoring": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "publicTelemetry": { "type": "boolean" } }
+          "properties": {
+            "publicTelemetry": {
+              "type": "boolean"
+            }
+          }
         },
         "managedByAzurePolicy": {
           "type": "array",
-          "items": { "enum": ["private-dns-zone-group", "diagnostic-settings"] }
+          "items": {
+            "enum": [
+              "private-dns-zone-group",
+              "diagnostic-settings"
+            ]
+          }
         },
         "knowledge": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "requireDocumentLevelAccess": { "type": "boolean" } }
+          "properties": {
+            "requireDocumentLevelAccess": {
+              "type": "boolean"
+            }
+          }
         },
         "cost": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "devMaxCosmosThroughput": { "type": "integer", "minimum": 0 },
-            "productionSizedSkuExemptions": { "$ref": "#/$defs/stringList" }
+            "devMaxCosmosThroughput": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "productionSizedSkuExemptions": {
+              "$ref": "#/$defs/stringList"
+            }
           }
         },
         "preflight": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "deploymentHistoryMargin": { "type": "integer", "minimum": 0 },
-            "regionMatrixStalenessDays": { "type": "integer", "minimum": 1 }
+            "deploymentHistoryMargin": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "regionMatrixStalenessDays": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         },
         "azurePolicy": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "mappedDefinitionIds": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }
+            "mappedDefinitionIds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+              }
+            }
           }
         },
         "encryption": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "requireCustomerManagedKeys": { "type": "boolean" }
+            "requireCustomerManagedKeys": {
+              "type": "boolean"
+            }
           }
         },
         "reliability": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "locksManagedOutsideTemplate": { "type": "boolean" },
-            "disasterRecovery": { "enum": ["single-region", "required", "multi-region", "hot-hot", "hot-warm", "hot-cold"] }
+            "locksManagedOutsideTemplate": {
+              "type": "boolean"
+            },
+            "disasterRecovery": {
+              "enum": [
+                "single-region",
+                "required",
+                "multi-region",
+                "hot-hot",
+                "hot-warm",
+                "hot-cold"
+              ]
+            }
           }
         },
         "runtime": {
@@ -246,9 +590,20 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "maxRate429": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
-                "windowMinutes": { "type": "integer", "minimum": 5, "maximum": 1440 },
-                "minRequests": { "type": "integer", "minimum": 1 }
+                "maxRate429": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                },
+                "windowMinutes": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440
+                },
+                "minRequests": {
+                  "type": "integer",
+                  "minimum": 1
+                }
               }
             }
           }

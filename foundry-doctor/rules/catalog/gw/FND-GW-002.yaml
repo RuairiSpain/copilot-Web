@@ -138,3 +138,10 @@ notes: >-
   they are not matched. Prompt-token estimation and streaming behaviour are documented in the policy article and
   are not evaluated. Requiring the policies is a governance preference.
   Round-1 fix (2026-10-18): per-operation and per-product effective policy as in FND-GW-001; policy fragments in the template are resolved, others are uncertain; legacy azure-openai-* names present without the llm-* policy are uncertain. APIM resources outside the verified api-versions are uncertain.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-gateway
+fixClass: none
+previewSubject: false

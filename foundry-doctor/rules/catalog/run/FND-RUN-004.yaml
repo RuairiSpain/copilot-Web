@@ -201,3 +201,10 @@ notes: >-
   Loop 1 (2026-10-18, synced to the Go code): AzureOpenAIRequests Total split by StatusCode and ModelDeploymentName (top=50,
   PT1M, explicit start/end timespan, no metricnamespace), utilisation Maximum. Unverified: the StatusCode value domain; metric retention and the exact metric
   namespace string; the built-in role needed for metric reads. The default window and threshold are product opinion.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

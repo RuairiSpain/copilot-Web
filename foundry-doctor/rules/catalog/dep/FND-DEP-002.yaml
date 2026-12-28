@@ -132,3 +132,10 @@ notes: >-
   Version 3 (Phase 2 gate round 2, Foundry lead N-B1): the rule reported a pass when set (b) was all Registered although set (a) and Microsoft.Bing were not evaluated; it now never passes and reports uncertain notes. The registrationState value set is not enumerated in the spec; only Registered and Registering appear in the Learn article,
   so any other value is treated as "not usable" without naming it. Registration is per subscription and per region progress;
   this rule does not check regional registration progress. Version 2 (Phase 2 gate round 1): the supporting-provider positive case (a) has no test because part (a) is empty in the implementation; template-defined namespaces are no longer a finding, Registering is uncertain, and part (a) is empty in the implementation. The Microsoft.Bing namespace is not implemented because no Bing tool property path has a verified catalogue entry, so the Bing positive test is not exercised.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

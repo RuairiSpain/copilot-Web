@@ -213,3 +213,10 @@ notes: >-
   Unverified: the Cosmos DB Built-in Data Contributor SQL role GUID (00000000-0000-0000-0000-000000000002) and the
   enterprise_memory database name as read from this catalogue; exact built-in role action lists. The expected-role set
   follows the Foundry docs and may differ for the capability settings flow, where Azure AI Search needs no caller role.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

@@ -151,3 +151,10 @@ notes: >-
   Reporting present permissions as uncertain is deliberate (CLAUDE.md: skipped is not passed). Whether the permissions API
   output reflects deny assignments or ABAC conditions is not stated in the sources read; the rule therefore never states
   that a deployment will succeed. The wildcard "deployments/*" from the Learn text is applied as written.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

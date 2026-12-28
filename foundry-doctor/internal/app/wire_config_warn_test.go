@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestConfigWarnings(t *testing.T) {
 		{"psrule false is silent", "version: 1\nadvanced:\n  psrule:\n    enabled: false\n", nil, []string{"psrule"}},
 		{"psrule true warns", "version: 1\nadvanced:\n  psrule:\n    enabled: true\n", []string{"advanced.psrule.enabled is true", "not available"}, []string{"rules.packs"}},
 		{"default pack is silent", "version: 1\nrules:\n  packs: [foundry-core]\n", nil, []string{"rules.packs"}},
-		{"other pack warns", "version: 1\nrules:\n  packs: [foundry-core, custom-pack]\n", []string{"rules.packs names custom-pack", "every registered rule runs"}, []string{"psrule"}},
+		{"packs are applied, not warned about", "version: 1\nrules:\n  packs: [foundry-core, foundry-iq]\n", nil, []string{"rules.packs", "psrule"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -51,5 +52,42 @@ func TestConfigWarnings(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDoctorPacks(t *testing.T) {
+	t.Parallel()
+	cat := &lazyCatalog{}
+	ctx := t.Context()
+	def, err := cat.doctor(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := cat.get(ctx)
+	v1 := 0
+	for _, r := range all {
+		if slices.Contains(r.Packs, "foundry-core") {
+			v1++
+		}
+	}
+	if len(def) != v1 {
+		t.Fatalf("default packs select %d rules, want every foundry-core rule (%d)", len(def), v1)
+	}
+	for _, r := range def {
+		if r.Product != "doctor" {
+			t.Fatalf("%s: non-doctor rule selected", r.ID)
+		}
+	}
+	if _, err := cat.doctor(ctx, []string{"foundry-core", "no-such-pack"}); err == nil || ExitCodeForError(err) != ExitUnavailable {
+		t.Fatalf("unknown pack: err = %v, want usage error", err)
+	}
+	iq, err := cat.doctor(ctx, []string{"foundry-iq", "lint-preview"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range iq {
+		if !slices.Contains(r.Packs, "foundry-iq") {
+			t.Fatalf("%s selected without foundry-iq", r.ID)
+		}
 	}
 }

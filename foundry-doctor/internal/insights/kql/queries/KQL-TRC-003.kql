@@ -1,0 +1,14 @@
+// id: KQL-TRC-003
+// title: Oversized tool output
+// audience: developer, sre
+// tables: spans
+// attributes: toolName, outputTokens
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend tool = tostring({{col:properties}}["{{attr:toolName}}"]), outTok = tolong({{col:properties}}["{{attr:outputTokens}}"])
+| where isnotempty(tool)
+| summarize avgOutputTokens = avg(outTok), maxOutputTokens = max(outTok) by tool
+| take {{param:maxRows}}

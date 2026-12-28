@@ -1,0 +1,77 @@
+id: FND-LCM-004
+version: 1
+group: LCM
+title: Preview model version in production
+description: A model deployment uses a preview model version in a production environment. Preview models can change or retire
+  at short notice.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Any Microsoft.CognitiveServices/accounts/deployments API version; the rule reads properties.model.version.
+evidence:
+  description: Compiled ARM Microsoft.CognitiveServices/accounts/deployments whose properties.model.version contains preview.
+  confidence: likely
+recommendation: Deploy a GA model version in production.
+fix: 'model: {name: gpt-4.1, version: ''2025-04-14''}'
+sources:
+  - url: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    note: >-
+      properties.model.version holds the model version string (page updated 2026-10-20).
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: >-
+  Offline from compiled ARM. A version containing 'preview' (case-insensitive) is a preview version; that naming convention is product opinion.
+tests:
+  positive:
+  - model version 2025-01-01-preview
+  negative:
+  - GA model version
+  - deployment with a literal false condition
+  skipped:
+  - no ARM model
+  - no deployment
+  - version is an expression (uncertain)
+notes: 'Foundry Kit PRD v1 ID: LIFE-004 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  the sources above were read on Microsoft Learn when the rule was implemented (Suite PRD 20). previewSubject is
+  false: the risk this rule detects is the preview use itself (Suite PRD 8.1).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false

@@ -6,7 +6,7 @@ Multi-region/DR plan question
 
 ## DESCRIPTION
 
-A question rather than a check: has the team decided on a multi-region or disaster recovery strategy for the Foundry project and its stateful dependencies? Whether a region failover is needed is a business decision (RTO/RPO, cost) that cannot be derived from resource configuration. The rule emits an informational prompt, and records the answer if the project supplies one (for example a declared DR tier in the Foundry Doctor configuration). It never fails a deployment.
+A question with an offline evidence summary: has the team decided on a multi-region or disaster recovery strategy for the Foundry project and its stateful dependencies? Whether a region failover is needed is a business decision (RTO/RPO, cost) that cannot be derived from resource configuration. Without a declared objective the rule skips with no-resilience-objective-declared (the assessment shows it as a QUESTION) and carries the regions found in the template. With a multi-region objective declared in configuration it reports each stateful component that is provably single-region, at info severity. A declared single-region decision is a valid answer and produces nothing.
 
 ## RECOMMENDATION
 

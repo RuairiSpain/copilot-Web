@@ -1,0 +1,1 @@
+from azure.monitor.opentelemetry import configure_azure_monitor

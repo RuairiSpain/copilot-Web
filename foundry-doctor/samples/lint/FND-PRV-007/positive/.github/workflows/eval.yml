@@ -1,0 +1,6 @@
+on: push
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: microsoft/ai-agent-evals@v2

@@ -154,3 +154,10 @@ notes: >-
   only says it holds the error message if the connection fails); peRequirement and peStatus (Required/NotRequired/NotApplicable
   and Inactive/Active/NotApplicable) are deliberately not used as pass/fail because no source says what an Inactive
   status means for health.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

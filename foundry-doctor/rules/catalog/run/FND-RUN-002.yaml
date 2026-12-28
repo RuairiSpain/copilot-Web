@@ -187,3 +187,10 @@ notes: >-
   asserted. Unverified: what counts as a private address (RFC 1918 versus any VNet range) is not stated in the Foundry docs; the docs
   say the name must resolve to a private IP address. The full Policy GUID was read from the definition file; it should be
   re-checked when the mapping is finalised. Defender and Advisor IDs were not available in any clone.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

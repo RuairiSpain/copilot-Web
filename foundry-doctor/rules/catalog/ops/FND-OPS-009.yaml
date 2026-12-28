@@ -171,3 +171,9 @@ notes: >-
   therefore requires policy.dataResidency.regions (ADR-007) and is skipped, naming that key, when scope is set without
   regions; no region list is hard-coded. The SKU-name-to-scope mapping remains verified from the deployment types
   article (ms.date 08/06/2026).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

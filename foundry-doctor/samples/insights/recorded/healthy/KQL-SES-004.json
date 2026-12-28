@@ -1,0 +1,16 @@
+{
+ "columns": [
+  "agent",
+  "peakConcurrentTurns",
+  "activeUsers",
+  "ratio"
+ ],
+ "rows": [
+  [
+   "support",
+   30,
+   300,
+   0.5
+  ]
+ ]
+}

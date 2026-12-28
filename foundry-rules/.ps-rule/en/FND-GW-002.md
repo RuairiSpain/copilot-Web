@@ -42,3 +42,6 @@ Add llm-token-limit to cap tokens per caller and llm-emit-token-metric to record
 - [https://learn.microsoft.com/azure/api-management/llm-token-limit-policy](https://learn.microsoft.com/azure/api-management/llm-token-limit-policy) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy](https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities](https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/api-management/set-edit-policies](https://learn.microsoft.com/azure/api-management/set-edit-policies) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/api-management/include-fragment-policy](https://learn.microsoft.com/azure/api-management/include-fragment-policy) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies](https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies) (last verified 2026-10-18)

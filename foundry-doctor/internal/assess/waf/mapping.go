@@ -86,6 +86,9 @@ func parse(data []byte) (Mapping, error) {
 // costly entries must name mapped rules; costly entries need a basis and an
 // https source with a date, and never name a must-have rule.
 func Validate(m Mapping, rules []catalog.Rule) error {
+	// The WAF evidence pack maps Doctor rules; Lint findings join it through
+	// assess waf --include (Suite PRD D-04).
+	rules = slices.DeleteFunc(slices.Clone(rules), func(r catalog.Rule) bool { return r.Product != "" && r.Product != catalog.ProductDoctor })
 	var errs []error
 	byID := make(map[string]catalog.Rule, len(rules))
 	for _, r := range rules {

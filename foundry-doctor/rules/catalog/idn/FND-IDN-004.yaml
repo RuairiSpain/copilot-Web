@@ -172,3 +172,9 @@ notes: >-
   privileged administrator roles documentation, so the rule does not flag them. Missing all
   role-assignment inventory is Skipped; partial inventory, unresolved principal correlation, or
   missing permission at an ancestor scope is Uncertain and must never be reported as compliant.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

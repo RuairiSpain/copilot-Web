@@ -225,3 +225,9 @@ notes: >-
   management role, so it never hides a missing management role; it keeps data access uncertain. Before, such assignments were
   ignored and the required roles were reported missing. Fingerprints include the rule version, so version 3 changes every
   fingerprint of this rule.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -41,3 +41,5 @@ Add a string key field, a searchable and retrievable content field, and a semant
 - [https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-index](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-index) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/vector-search-how-to-create-index](https://learn.microsoft.com/azure/search/vector-search-how-to-create-index) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-search-index](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-search-index) (last verified 2026-10-04)
+- [https://learn.microsoft.com/rest/api/searchservice/supported-data-types](https://learn.microsoft.com/rest/api/searchservice/supported-data-types) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob) (last verified 2026-10-18)

@@ -1,0 +1,88 @@
+id: FND-IQ-022
+version: 1
+group: IQ
+title: Several indexes queried separately
+description: One file creates search clients for two or more indexes and queries them separately. A knowledge base with several
+  knowledge sources can route and merge results instead.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: performance
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A file constructs SearchClient two or more times with different arguments.
+  confidence: uncertain
+recommendation: Consider one knowledge base with several knowledge sources.
+fix: kb = KnowledgeBaseRetrievalClient(endpoint, knowledge_base_name, credential)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-IQ-022; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-IQ-022/positive
+  negative:
+  - samples/lint/FND-IQ-022/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: KB-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; copy
+  its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-retrieval
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - SearchClient\s*\(([^)]*)
+  minPerFile: 2
+  message: search client created for several indexes in one file
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

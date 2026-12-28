@@ -177,3 +177,10 @@ notes: >-
   IDs not available in any clone. Implementation constraints (security review): validate the account name against the ARM
   name charset [A-Za-z0-9._-]{1,64} and place it only in a fixed aggregate-only template; reject any query
   containing project, take, top, message or *; the query call goes through the transport allow-list (ADR-021 g exit criterion); add a test with a hostile name. See ADR-006 items 7 and 8.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

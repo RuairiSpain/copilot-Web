@@ -128,3 +128,9 @@ notes: >-
   is derived from the ARM property description and the portal wording, which is why confidence is likely. Overlaps by intent
   with FND-SEC-006 (firewall rules reject private/open ranges, other agent); keep the split: NET-007 owns presence, SEC-006
   owns range quality.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

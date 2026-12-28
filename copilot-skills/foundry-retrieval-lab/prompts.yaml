@@ -1,0 +1,5 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "Create a golden set and measure search"
+  expect: "retrieval-lab init"
+- prompt: "Can my index be cheaper?"
+  expect: "optimize --plan"

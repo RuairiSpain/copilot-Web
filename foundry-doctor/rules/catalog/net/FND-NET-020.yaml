@@ -1,0 +1,96 @@
+id: FND-NET-020
+version: 1
+group: NET
+title: TLS inspection CA on telemetry export
+description: Telemetry export is configured with a private CA bundle or disabled certificate verification, typical of TLS
+  inspection. Export to Azure Monitor can then fail silently.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+- dockerfile
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: warning
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: REQUESTS_CA_BUNDLE, SSL_CERT_FILE, NODE_EXTRA_CA_CERTS or verify=False within 10 lines of Application Insights,
+    Azure Monitor or OTLP settings.
+  confidence: uncertain
+recommendation: Exclude telemetry destinations from TLS inspection.
+fix: '# monitor.azure.com bypassed in the proxy''s inspection policy'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-NET-020; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-NET-020/positive
+  negative:
+  - samples/lint/FND-NET-020/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: NET-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-observability
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  - dockerfile
+  - yaml
+  - text
+  patterns:
+  - (REQUESTS_CA_BUNDLE|SSL_CERT_FILE|NODE_EXTRA_CA_CERTS|verify\s*=\s*False)
+  near:
+    patterns:
+    - (?i)applicationinsights|monitor\.azure\.com|opentelemetry|otlp|azure_monitor|APPLICATIONINSIGHTS
+    lines: 10
+  message: $1 set next to telemetry export
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

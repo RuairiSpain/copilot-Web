@@ -1,0 +1,91 @@
+id: FND-ISO-009
+version: 1
+group: ISO
+title: Isolation-key headers on container protocol 2.0.0
+description: Code sends isolation-key headers to a hosted agent on container protocol 2.0.0, which rejects them with 400.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: An isolation-key header literal in code that also mentions container protocol 2.0.0.
+  confidence: uncertain
+recommendation: Remove the isolation-key headers for protocol 2.0.0 agents.
+fix: 'headers = {}  # protocol 2.0.0: no isolation-key headers'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-ISO-009; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-ISO-009/positive
+  negative:
+  - samples/lint/FND-ISO-009/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ISO-009 (Suite PRD section 9). UNVERIFIED: The isolation-key header names and the 400 behaviour
+  were not read from a primary source. Shipped as product opinion at info until verified from a primary source (Suite PRD
+  18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)[\"'](x-ms-[\w-]*isolation[\w-]*)[\"']
+  near:
+    patterns:
+    - 2\.0\.0
+    lines: 40
+  message: $1 header on container protocol 2.0.0
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

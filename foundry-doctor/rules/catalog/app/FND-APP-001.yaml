@@ -1,0 +1,101 @@
+id: FND-APP-001
+version: 1
+group: APP
+title: Browser or mobile code calls model endpoints directly
+description: Front-end code calls a Foundry, Azure OpenAI or Cognitive Services endpoint directly. The credential or token
+  is then in the browser, and per-user limits, logging and content checks cannot be enforced server side.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: In .tsx/.jsx files or front-end folders (components, pages, app, public, client, frontend, web), a *.openai.azure.com,
+    *.services.ai.azure.com or *.cognitiveservices.azure.com URL, or construction of an OpenAI, AzureOpenAI or AIProjectClient
+    client.
+  confidence: uncertain
+recommendation: Call a backend (backend-for-frontend) that authenticates the user and calls the model.
+fix: 'const res = await fetch(''/api/chat'', { method: ''POST'', body: JSON.stringify({ message }) });'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-001/positive
+  negative:
+  - samples/lint/FND-APP-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: PROD-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - typescript
+  - javascript
+  paths:
+  - '**/*.tsx'
+  - '**/*.jsx'
+  - '**/components/**'
+  - '**/pages/**'
+  - '**/public/**'
+  - '**/client/**'
+  - '**/frontend/**'
+  - '**/web/**'
+  - '**/src/app/**'
+  excludePaths:
+  - '**/api/**'
+  - '**/server/**'
+  - '**/*.server.*'
+  - '**/route.ts'
+  - '**/route.js'
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'
+  patterns:
+  - (?i)https://[\w.\-]*\.(openai\.azure\.com|services\.ai\.azure\.com|cognitiveservices\.azure\.com)
+  - new\s+(AzureOpenAI|OpenAI|AIProjectClient)\s*\(
+  message: front-end code calls a model endpoint directly

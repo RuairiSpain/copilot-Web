@@ -1,0 +1,23 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-gateway
+version: 1
+product: doctor
+defaultEnabled: false
+description: >-
+  AI gateway (API Management) rules: token limits, metrics dimensions, identity, retry and resource
+  type.
+detects:
+  - Microsoft.ApiManagement/* resources
+rules:
+  - FND-GW-001
+  - FND-GW-002
+  - FND-GW-003
+  - FND-GW-004
+  - FND-GW-005
+  - FND-GW-006
+  - FND-GW-007
+  - FND-GW-008
+  - FND-GW-009
+  - FND-GW-010
+  - FND-GW-011

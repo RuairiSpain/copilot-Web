@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ruairispain/copilot-web/foundry-doctor/internal/azureyaml"
@@ -144,9 +145,12 @@ type Settings struct {
 	// profile: a missing Bicep CLI or a compile failure then exits 2.
 	BicepRequired bool
 	Rules         []string // selectors after merging flags over config
-	Baseline      string
-	Suppressions  string
-	AzdVersion    string
+	// Packs are the configured rule packs; empty means the default-enabled
+	// packs of each product (Suite PRD 6.1).
+	Packs        []string
+	Baseline     string
+	Suppressions string
+	AzdVersion   string
 }
 
 // ConfigResolver resolves flags > environment > repo config > profile.
@@ -188,7 +192,9 @@ type RunInput struct {
 	AzdVersion  string
 	Selectors   []string
 	Exclude     []string
-	Local       bool
+	// Packs are the configured rule packs (Settings.Packs).
+	Packs []string
+	Local bool
 	// Synthetic is true when the project has no on-disk infrastructure.
 	Synthetic bool
 	// Source is the discovered project, for providers that need the layout
@@ -261,18 +267,21 @@ type Explainer interface {
 
 // Services bundles the injected pipeline stages.
 type Services struct {
-	Project     ProjectLoader
-	Config      ConfigResolver
-	ARM         ARMLoader // optional
-	Engine      Engine
-	Baseline    FindingFilter
-	Suppress    FindingFilter
-	Reporter    Reporter
-	Explainer   Explainer
-	Narrator    Narrator
-	Preflight   PreflightEngine // optional; preflight reports unavailable when nil
-	Runtime     RuntimeEngine   // optional; runtime reports unavailable when nil
-	Cost        CostEngine      // optional; nil when cost estimation is unavailable
+	Project   ProjectLoader
+	Config    ConfigResolver
+	ARM       ARMLoader // optional
+	Engine    Engine
+	Baseline  FindingFilter
+	Suppress  FindingFilter
+	Reporter  Reporter
+	Explainer Explainer
+	Narrator  Narrator
+	Preflight PreflightEngine // optional; preflight reports unavailable when nil
+	Runtime   RuntimeEngine   // optional; runtime reports unavailable when nil
+	Cost      CostEngine      // optional; nil when cost estimation is unavailable
+	// Suite gives Lint, packs, init and rules commands the catalogue and pack
+	// definitions. Nil means the embedded catalogue.
+	Suite       SuiteCatalog
 	Now         func() time.Time
 	Stderr      io.Writer
 	WriteOutput func(path string, data []byte) error // defaults to os.WriteFile
@@ -423,7 +432,7 @@ func doctor(ctx context.Context, svc Services, req DoctorRequest, stdout io.Writ
 
 	out, err := svc.Engine.Run(ctx, RunInput{
 		Profile: set.Profile, Environment: set.Environment, AzdVersion: set.AzdVersion,
-		Selectors: set.Rules, Exclude: set.Exclude, Local: req.Local, Source: src, Synthetic: synthetic,
+		Selectors: set.Rules, Exclude: set.Exclude, Packs: set.Packs, Local: req.Local, Source: src, Synthetic: synthetic,
 		AzureYAML: doc, ARM: arm, Policy: MapPolicy(set.Policy),
 		IQMetadataProbe: req.IQMetadata,
 	})
@@ -479,6 +488,10 @@ func doctor(ctx context.Context, svc Services, req DoctorRequest, stdout io.Writ
 	code := ExitCode(Outcome{Findings: shown, Skips: skips, FailOn: req.FailOn, Strict: req.Strict})
 	var buf bytes.Buffer
 	notes := slices.Concat(out.Notes, SkipSummaryNotes(skips))
+	if slices.ContainsFunc(set.Packs, func(p string) bool { return strings.HasPrefix(p, "lint-") }) {
+		// Suite PRD D-07: Lint packs are enabled; Lint runs as its own command.
+		notes = append(notes, "Lint packs are enabled: run `foundry-doctor lint` for code checks")
+	}
 	if svc.Stderr != nil {
 		for _, d := range out.Diagnostics {
 			_, _ = fmt.Fprintf(svc.Stderr, "warning: %s\n", findings.Redact(d))

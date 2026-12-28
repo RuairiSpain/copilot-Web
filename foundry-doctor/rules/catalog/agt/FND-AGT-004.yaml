@@ -1,0 +1,81 @@
+id: FND-AGT-004
+version: 1
+group: AGT
+title: Two unnamed tools of the same type in one toolbox
+description: A toolbox has two tools of the same type without names. The toolbox rejects the payload (invalid_payload) because
+  the tools cannot be told apart.
+status: product-opinion
+phases:
+- m3
+inputs:
+- azure.yaml
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Two items under services.<name>.tools in azure.yaml share a type and neither has a name.
+  confidence: likely
+recommendation: Give every tool of a repeated type a unique name.
+fix: |
+  - {type: mcp, name: github}
+  - {type: mcp, name: jira}
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-004; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-004/positive
+  negative:
+  - samples/lint/FND-AGT-004/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-004 (Suite PRD section 9). Target severity after verification: E/E/E. UNVERIFIED: The tool
+  name field and the invalid_payload behaviour were not read from a primary source. Shipped as product opinion at info until
+  verified from a primary source (Suite PRD 18.4).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: structured
+  paths:
+  - azure.yaml
+  - '**/azure.yaml'
+  scope: services.*
+  scopeMatch: host:\s*azure\.ai\.toolbox
+  query: tools
+  checks:
+  - unnamed-duplicate-type
+  message: second unnamed tool of type $1 in one toolbox

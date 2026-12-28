@@ -6,7 +6,7 @@ All inter-service references resolve
 
 ## DESCRIPTION
 
-Every typed cross-service reference in azure.yaml must resolve inside the same file: agent toolboxes entries must be azure.ai.toolbox services that are also listed in the agent uses; toolbox tools[].connection and prompt-agent connections entries must name azure.ai.connection services; a voice conversationEngine.name must be a hosted azure.ai.agent service in the same project; and memory-store chatModel and embeddingModel must name model deployments. Generic uses entries are checked only when they name a service; the schema also permits resource names and the Foundry-specific resource resolution behaviour is not documented.
+Every typed cross-service reference in azure.yaml must resolve inside the same file: agent toolboxes entries must be azure.ai.toolbox services that are also listed in the agent uses; toolbox tools[].connection and prompt-agent connections entries must name azure.ai.connection services; a voice conversationEngine.name must be a hosted azure.ai.agent service in the same project; and memory-store chatModel and embeddingModel must name model deployments. Every uses entry on any service must name a service key or a top-level resources key of the same file (azure.yaml.json: "List of service names and resource names"); an entry that names neither is reported.
 
 ## RECOMMENDATION
 

@@ -1,0 +1,82 @@
+id: FND-HOST-009
+version: 1
+group: HOST
+title: Multi-user app without a session owner (BFF)
+description: A multi-user application calls hosted-agent sessions, but no component maps users to sessions. A backend-for-frontend
+  should own authentication, the user-to-session map, pooling, rate limits and file ownership checks.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Session APIs are used and no file mentions a user-to-session map, session store or session map.
+  confidence: likely
+recommendation: Add a backend-for-frontend that owns the user-to-session map (see foundry-doctor insights advise bff).
+fix: 'class SessionStore: ...  # user oid -> session ids'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-HOST-009; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-HOST-009/positive
+  negative:
+  - samples/lint/FND-HOST-009/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: HOST-009 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)agent_session_id|create_session|CreateSession|sessions\.create|/sessions
+    languages: &id001
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+  content: (?i)user[_-]?to[_-]?session|session[_-]?(map|store)|SessionMap|SessionStore
+  languages: *id001
+  message: sessions used without a user-to-session map

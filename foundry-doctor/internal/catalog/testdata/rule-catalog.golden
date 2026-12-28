@@ -28,13 +28,13 @@ Rules whose phases include 1, including those shared with a later phase. The PRD
 
 ## CFG
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-CFG-001 | Opinion | later | product-opinion | native | - | product opinion |
-| FND-CFG-002 | Seed | 1 | proposed | - | - | - |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-CFG-001 | Opinion | - | - | - | later | product-opinion | native | - | product opinion |
+| FND-CFG-002 | Seed | - | - | - | 1 | proposed | - | - | - |
 
 ## SEC
 
-| Rule | Title | Phase | Status | Decision | dev/test/prod | Source |
-|---|---|---|---|---|---|---|
-| FND-SEC-001 | Local auth &#124; disabled | 1/2 | verified | adapt | warning/error/error | [link](<https://example.com/a(b)%7Cc>) (2026-10-04) |
+| Rule | Title | Product | Packs | Data access | Phase | Status | Decision | dev/test/prod | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| FND-SEC-001 | Local auth &#124; disabled | - | - | - | 1/2 | verified | adapt | warning/error/error | [link](<https://example.com/a(b)%7Cc>) (2026-10-04) |

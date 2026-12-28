@@ -39,3 +39,5 @@ Enable a system-assigned or user-assigned managed identity on the Search service
 - [https://learn.microsoft.com/azure/search/vector-search-vectorizer-azure-open-ai](https://learn.microsoft.com/azure/search/vector-search-vectorizer-azure-open-ai) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/search-security-rbac](https://learn.microsoft.com/azure/search/search-security-rbac) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect](https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-onelake](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-onelake) (last verified 2026-10-18)

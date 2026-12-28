@@ -1,0 +1,80 @@
+id: FND-EVL-001
+version: 1
+group: EVL
+title: Evaluation dataset quality
+description: An evaluation dataset has duplicate rows, fewer than 10 items for some intent, no adversarial or should-refuse
+  cases, or ground truth older than 180 days. Evaluations on it overstate quality.
+status: product-opinion
+phases:
+- m3
+inputs:
+- dataset
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'Evaluation datasets (lint.datasets, default eval/, evals/, golden/ .jsonl and *eval*.csv): duplicate rows,
+    rows per intent, presence of adversarial/should-refuse markers, review dates. Evidence shows counts and row numbers only.'
+  confidence: likely
+recommendation: Deduplicate, add at least 10 items per intent, add adversarial and should-refuse cases, and refresh old ground
+  truth.
+fix: '{"intent": "billing", "query": "...", "expected": "...", "category": "should_refuse", "lastReviewed": "2026-11-01"}'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-EVL-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-EVL-001/positive
+  negative:
+  - samples/lint/FND-EVL-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: STG-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-pipeline
+fixClass: none
+previewSubject: false
+detector:
+  kind: dataset
+  checks:
+  - schema
+  - duplicates
+  - min-per-group
+  - adversarial
+  - staleness
+  groupBy: intent
+  minPerGroup: 10
+  message: 'evaluation dataset: $1'

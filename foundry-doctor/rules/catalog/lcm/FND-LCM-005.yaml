@@ -1,0 +1,87 @@
+id: FND-LCM-005
+version: 1
+group: LCM
+title: No regression evaluation set for deployed models
+description: The repository deploys models but has no evaluation dataset. A model upgrade or replacement cannot be checked
+  for regressions before it reaches users.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+- dataset
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Model deployments are declared (azure.yaml deployments or Microsoft.CognitiveServices/accounts/deployments
+    in IaC) and no .jsonl or .csv evaluation dataset exists under eval/, evals/ or golden/.
+  confidence: likely
+recommendation: Add a regression evaluation set and run it before every model change.
+fix: 'eval/regression.jsonl  # one JSON object per test case'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-LCM-005; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-LCM-005/positive
+  negative:
+  - samples/lint/FND-LCM-005/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: LIFE-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-lifecycle
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    patterns:
+    - 'Microsoft\.CognitiveServices/accounts/deployments|(?m)^\s+deployments:'
+    languages:
+    - yaml
+    - bicep
+    - json
+    - terraform
+  files:
+  - eval/**/*.jsonl
+  - evals/**/*.jsonl
+  - golden/**/*.jsonl
+  - eval/**/*.csv
+  - evals/**/*.csv
+  - '**/*eval*.jsonl'
+  message: model deployments are declared but no regression evaluation dataset exists

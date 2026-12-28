@@ -149,3 +149,9 @@ notes: >-
   that the template shows without a tags property in the schema). The azd convention tags azd-env-name on the resource
   group and azd-service-name on service resources are documented as azd discovery inputs (tooling-environment-faq.md)
   and are better covered by a deployment rule; see the proposed new rules in docs/overlap/ops-cost.md.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

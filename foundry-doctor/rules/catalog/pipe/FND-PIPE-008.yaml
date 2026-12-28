@@ -1,0 +1,88 @@
+id: FND-PIPE-008
+version: 1
+group: PIPE
+title: One-way network settings without an approval label gate
+description: IaC sets a managed network isolation mode, whose change is one-way, but no workflow requires the approved-network-change
+  label. A one-way change could merge without a deliberate approval.
+status: product-opinion
+phases:
+- m3
+inputs:
+- pipeline
+- azure.yaml
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: azure.yaml or IaC sets isolationMode, and no workflow mentions approved-network-change.
+  confidence: likely
+recommendation: Gate IaC changes to network isolation on an approved-network-change label.
+fix: 'if: contains(github.event.pull_request.labels.*.name, ''approved-network-change'')'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PIPE-008; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PIPE-008/positive
+  negative:
+  - samples/lint/FND-PIPE-008/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: STG-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-pipeline
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-NET-019
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)isolationMode
+    languages:
+    - yaml
+    - bicep
+    - json
+    - terraform
+  files:
+  - .github/workflows/*.yml
+  - .github/workflows/*.yaml
+  - azure-pipelines.yml
+  - '**/azure-pipelines*.yml'
+  - .azdo/pipelines/*.yml
+  content: approved-network-change
+  message: isolation mode changes are not gated by an approval label

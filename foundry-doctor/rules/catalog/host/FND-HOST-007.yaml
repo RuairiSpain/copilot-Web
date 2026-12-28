@@ -1,0 +1,94 @@
+id: FND-HOST-007
+version: 1
+group: HOST
+title: session_quota_exceeded handled without backoff
+description: Code handles session_quota_exceeded by waiting for Retry-After, which is not sent, or by retrying immediately.
+  Retries then hammer the quota.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: session_quota_exceeded with no backoff, jitter or exponential delay within 8 lines.
+  confidence: uncertain
+recommendation: Back off exponentially with jitter, or queue requests until a session frees up.
+fix: delay = min(60, 2 ** attempt) + random.random()
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-HOST-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-HOST-007/positive
+  negative:
+  - samples/lint/FND-HOST-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: HOST-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - session_quota_exceeded
+  near:
+    patterns:
+    - (?i)sleep|retry|Retry-After|wait|delay
+    lines: 6
+  negative:
+  - (?i)backoff|jitter|exponential|2\s*\*\*|Math\.pow|random
+  negativeScope: near
+  message: session_quota_exceeded handled without backoff
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

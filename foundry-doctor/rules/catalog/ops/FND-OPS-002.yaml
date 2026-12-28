@@ -164,3 +164,9 @@ notes: >-
   compute-level APPLICATIONINSIGHTS_CONNECTION_STRING settings. Trace data retention follows the connected component and
   workspace (see FND-OPS-006). Defender and Advisor are unresearched; the native overlap decision is provisional until their
   catalogues are searched.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

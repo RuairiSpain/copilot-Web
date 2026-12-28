@@ -120,3 +120,9 @@ testability: Unit tests on compiled ARM fixtures; live mode tests use recorded c
 notes: 'Spec file 2026-09-01 is the newest stable storage version present in the reference clone. The Foundry article contains
   two statements that must be reconciled by the reviewer: the Agent Service section recommends GZRS, the multi-region section
   says Foundry projects do not support default storage account failover with GRS/GZRS variants.'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

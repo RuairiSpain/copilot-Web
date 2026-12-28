@@ -1,0 +1,6 @@
+jobs:
+  d:
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}

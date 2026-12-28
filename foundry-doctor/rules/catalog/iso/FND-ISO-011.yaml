@@ -1,0 +1,90 @@
+id: FND-ISO-011
+version: 1
+group: ISO
+title: Upload without size or content-type check
+description: An upload handler accepts files with no size limit or content-type check. Large or unexpected files reach the
+  session and the model.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: UploadFile, request.files, multer( or IFormFile in a file with no size, content_type, ContentType, MAX_UPLOAD
+    or limits setting.
+  confidence: uncertain
+recommendation: Reject uploads over 50 MB and unexpected content types before storing them.
+fix: 'if file.size > 50 * 1024 * 1024: raise HTTPException(413)'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-ISO-011; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-ISO-011/positive
+  negative:
+  - samples/lint/FND-ISO-011/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ISO-011 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - \b(UploadFile|request\.files|multer\s*\(|IFormFile)\b
+  negative:
+  - '(?i)\bsize\b|content_?type|ContentType|MAX_UPLOAD|max_size|limits\s*:'
+  message: upload without size or type check
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

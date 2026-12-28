@@ -38,3 +38,5 @@ Recreate the indexed knowledge source with ingestionPermissionOptions that match
 - [https://learn.microsoft.com/azure/search/search-document-level-access-overview](https://learn.microsoft.com/azure/search/search-document-level-access-overview) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect](https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-onelake](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-onelake) (last verified 2026-10-18)

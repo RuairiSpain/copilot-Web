@@ -1,0 +1,4 @@
+models:
+  - deployment: support-ft
+    kind: fine-tuned
+    retirement: 2027-06-30

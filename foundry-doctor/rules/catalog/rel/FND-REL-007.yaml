@@ -157,3 +157,9 @@ notes: >-
   policy.disasterRecovery.declared for the attested question, which the assessment still uses. Hot/hot, hot/warm and hot/cold are
   the strategy names in the Foundry article; this rule does not distinguish them. Azure region pairing, paired-region failover
   and Cosmos failover priorities are not evaluated.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

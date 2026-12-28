@@ -1,0 +1,15 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-observability
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  OpenTelemetry tracing, custom dimensions, content capture and telemetry export in code and config.
+detects:
+  - any app code
+rules:
+  - FND-NET-020
+  - FND-OPS-011
+  - FND-OPS-014
+  - FND-OPS-015

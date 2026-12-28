@@ -156,3 +156,10 @@ notes: >-
   Search-to-model path of knowledge sources and Cognitive Services OpenAI User for the vectorizer; both are
   cited as written.
   Round-1 fix (2026-10-18): apiKey is read inside azureOpenAIParameters (vectorizers, knowledge-base models, ingestionParameters.embeddingModel and chatCompletionModel) and from ingestionParameters.aiServices.apiKey. Whether Search GET responses redact or omit secrets is UNVERIFIED, so a redacted or unclassifiable connectionString and a model without apiKey and without authIdentity are uncertain, not passed. Search identity type None counts as no identity. The azure.yaml connection leg also checks category RemoteTool and audience https://search.azure.com/ when present (azd azure.ai.connection schema). Without the data plane the rule reports only azure.yaml findings and otherwise skips.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

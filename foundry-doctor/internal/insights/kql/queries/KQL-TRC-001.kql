@@ -1,0 +1,20 @@
+// id: KQL-TRC-001
+// title: Tool call loops: consecutive identical tool calls in one run
+// audience: developer, sre
+// tables: spans
+// attributes: toolName
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-28
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend tool = tostring({{col:properties}}["{{attr:toolName}}"])
+| where isnotempty(tool)
+// A streak is a run of consecutive calls to the same tool within one run.
+| order by {{col:operationId}} asc, {{col:time}} asc
+| extend newStreak = {{col:operationId}} != prev({{col:operationId}}) or tool != prev(tool)
+| extend streak = row_cumsum(toint(newStreak))
+| summarize calls = count() by {{col:operationId}}, tool, streak
+| summarize longest = max(calls) by {{col:operationId}}, tool
+| summarize runs = count(), loopingRuns = countif(longest > 5), maxCalls = max(longest) by tool
+| take {{param:maxRows}}

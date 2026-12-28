@@ -1,0 +1,70 @@
+id: FND-NET-019
+version: 1
+group: NET
+title: Managed VNet outbound mode change
+description: An IaC change alters the managed VNet outbound mode, which cannot be reverted.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+- control-plane
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: IaC (compiled ARM) and network resource metadata.
+  confidence: likely
+recommendation: Restrict egress to approved destinations and enforce the policy in production.
+fix: Update the network configuration.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/net
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: NET-006 (Suite PRD section 9). Target severity after verification: W/E/E. UNVERIFIED: The egress
+  and network property names for this check were not read from a primary source in this change. Shipped as product opinion
+  at info until verified from a primary source (Suite PRD 18.4).'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-isolation-live
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-PIPE-008

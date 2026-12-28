@@ -1,0 +1,90 @@
+id: FND-ISO-002
+version: 1
+group: ISO
+title: Session ID taken from client input
+description: The hosted-agent session ID comes from client input without a server-side user-to-session map. A caller can then
+  attach to another user's session.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A session_id, sessionId or agent_session_id assignment from request input, in a file with no session map or
+    ownership lookup.
+  confidence: uncertain
+recommendation: Keep a server-side map from the authenticated user to their sessions and look the session up there.
+fix: session_id = session_store.get_or_create(user_oid)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-ISO-002; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-ISO-002/positive
+  negative:
+  - samples/lint/FND-ISO-002/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: ISO-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-isolation
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)\b(session_?id|agent_session_id)\s*=\s*(request\.(args|json|headers|query_params|cookies|form|get_json)|req\.(query|body|headers|params|cookies)|Request\.(Query|Headers|Form|Cookies))
+  negative:
+  - (?i)session_?(map|store|owner)|SessionMap|SessionStore|get_or_create|owner_?id
+  message: $1 taken from client input
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

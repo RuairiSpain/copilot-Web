@@ -118,3 +118,9 @@ notes: Whether restrictOutboundNetworkAccess is honoured for Foundry accounts is
   Version 2 (2026-10-19) - managedNetworkSettings.isolationMode on the account was UNVERIFIED and is not an account property in the
   2026-09-01 spec; the managed network is read from the accounts/managedNetworks child resource. A public account with no
   egress setting is one Info finding per account (version 1 emitted the same finding but read the unverified property).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

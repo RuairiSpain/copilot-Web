@@ -1,0 +1,3 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "Is this repo ready for production on Foundry?"
+  expect: "lint --profile prod"

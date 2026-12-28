@@ -131,3 +131,10 @@ notes: >-
   sku.capacity versus currentCapacity mapping; what-if noise handling and its permission. To extend the allow-list to
   disableLocalAuth, networkAcls.defaultAction, account identity type and model version, internal/azure must first
   expose those deployed values (properties exist in cognitiveservices.json 2026-09-01).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-runtime
+fixClass: none
+previewSubject: false

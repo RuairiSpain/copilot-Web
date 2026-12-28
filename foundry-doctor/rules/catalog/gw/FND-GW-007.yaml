@@ -1,0 +1,82 @@
+id: FND-GW-007
+version: 1
+group: GW
+title: Token metric policy with too many or high-cardinality dimensions
+description: llm-emit-token-metric uses more than five custom dimensions or high-cardinality combinations, which drops metrics
+  or raises cost. FND-GW-002 already checks the five-dimension limit; this rule adds the cardinality review.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: The API Management versions verified by FND-GW-002 (runtimegw.KnownAPIVersion); other versions are uncertain.
+evidence:
+  description: 'Compiled ARM API Management policies: llm-emit-token-metric dimension elements.'
+  confidence: likely
+recommendation: Keep dimensions to low-cardinality values (subscription, API, deployment).
+fix: <llm-emit-token-metric namespace="llm-metrics"><dimension name="API ID" /></llm-emit-token-metric>
+sources:
+  - url: https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy
+    note: >-
+      Up to five custom dimensions per policy; each dimension is limited to 100 unique values and each metric namespace to 1,000 active time series; data past a limit is discarded (page updated 2026-09-15).
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/gw
+testability: >-
+  Offline from policy XML. Dimensions of llm-emit-token-metric, azure-openai-emit-token-metric and emit-metric whose value reads the request ID, client IP, URL, headers, body, JWT claims, GUIDs or time, or whose name names the client IP or a request or trace ID, are high-cardinality; that classification is product opinion.
+tests:
+  positive:
+  - Client IP dimension
+  - RequestId value
+  - JWT claim value
+  - six dimensions
+  - emit-metric with IpAddress
+  negative:
+  - default dimensions
+  - no metric policy
+  skipped:
+  - no ARM model
+  - no API fronting a model endpoint
+  - policy coverage uncertain
+notes: 'Foundry Kit PRD v1 ID: GW-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research; the sources above were read on Microsoft Learn when the rule was
+  implemented (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-gateway
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-GW-002

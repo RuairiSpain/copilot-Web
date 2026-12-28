@@ -1,0 +1,14 @@
+# retrieval-lab configuration
+endpoint: https://<service>.search.windows.net
+index: <index-name>
+key_field: id
+mode: hybrid            # text | vector | hybrid
+semantic_configuration: ""
+vector_field: ""
+k: [5, 10]
+relevance_threshold: 2
+queries: golden/queries.jsonl
+qrels: golden/qrels.jsonl
+thresholds: golden/thresholds.yaml
+results: .foundry-doctor/retrieval/latest.json
+# recorded: rankings.jsonl   # offline: {"query_id": ..., "ranked": [keys]} per line

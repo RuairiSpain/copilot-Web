@@ -1,0 +1,78 @@
+id: FND-PIPE-004
+version: 1
+group: PIPE
+title: Foundry Doctor not run in the pipeline
+description: The repository has CI workflows, but none runs Foundry Doctor or Foundry Lint, so issues reach environments unchecked.
+status: product-opinion
+phases:
+- m3
+inputs:
+- pipeline
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Workflow files exist and none mentions foundry-doctor or azd foundry.
+  confidence: likely
+recommendation: Run foundry-doctor lint --changed and doctor --local in CI (foundry-doctor init can write the workflow).
+fix: '- run: foundry-doctor lint --changed --format sarif --out lint.sarif'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PIPE-004; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PIPE-004/positive
+  negative:
+  - samples/lint/FND-PIPE-004/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: REL-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-pipeline
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    files: &id001
+    - .github/workflows/*.yml
+    - .github/workflows/*.yaml
+    - azure-pipelines.yml
+    - '**/azure-pipelines*.yml'
+    - .azdo/pipelines/*.yml
+  files: *id001
+  content: (?i)foundry-doctor|azd foundry
+  message: no workflow runs Foundry Doctor

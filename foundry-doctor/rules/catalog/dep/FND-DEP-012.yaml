@@ -155,3 +155,10 @@ notes: >-
   documented columns that the implementation can map deterministically are checked. The Learn model-region page was not read
   for this rule; model offering is covered by FND-DEP-004's live API. Parts (1) and (2) are API facts. Part (3) is a dated
   documentation table that can lag the service, so it only produces an uncertain result (Phase 0 Azure black belt review).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

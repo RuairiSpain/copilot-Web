@@ -132,3 +132,9 @@ notes: >-
   used for the property description. Whether spillover supports a given provisioned SKU or model beyond the global and data zone
   recommendation is not asserted. The same-model requirement is the documented precondition; broader model-family equivalence
   is not asserted (UNVERIFIED).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -1,0 +1,97 @@
+id: FND-AGT-001
+version: 1
+group: AGT
+title: Downstream credential in agent code
+description: Agent code builds downstream Authorization or API key headers itself instead of using a project connection. The
+  credential then lives in the agent process and cannot be governed centrally.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: error
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: In agent or tool code, an Authorization Bearer header built from a variable, an Ocp-Apim-Subscription-Key header,
+    or an x-api-key header read from the environment.
+  confidence: uncertain
+recommendation: Store downstream credentials in a project connection and reference the connection from the tool.
+fix: tool = OpenApiTool(name='crm', spec=spec, auth=OpenApiConnectionAuthDetails(...))
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-AGT-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-AGT-001/positive
+  negative:
+  - samples/lint/FND-AGT-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: CFG-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-agents
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  paths:
+  - '**/agents/**'
+  - '**/agent/**'
+  - '**/tools/**'
+  negative:
+  - (?i)ai\.azure\.com|cognitiveservices|get_token|DefaultAzureCredential|ManagedIdentityCredential|bearer_token_provider|getToken
+  negativeScope: near
+  patterns:
+  - (?i)[\"']Authorization[\"']\s*:\s*f?[\"']Bearer\s*\{
+  - (?i)[\"'](Ocp-Apim-Subscription-Key)[\"']
+  - (?i)[\"'](x-api-key)[\"']\s*:\s*(os\.|process\.env|getenv)
+  message: downstream credential built in agent code
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

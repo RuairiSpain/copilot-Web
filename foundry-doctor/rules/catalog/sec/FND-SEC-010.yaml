@@ -150,3 +150,9 @@ notes: Basis is security guidance, not a platform constraint; the rule is Info-o
   removed (see the commit message). The policy key encryption.requireCustomerManagedKeys is read by the rule but is not defined
   in ADR-007 or the configuration schema yet (UNVERIFIED as a supported key until added). The Cosmos keyVaultKeyUri check
   treats any non-empty value as customer-managed.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

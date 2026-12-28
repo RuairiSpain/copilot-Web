@@ -136,3 +136,9 @@ notes: >-
   paths and the pipeline section of azure.yaml are verified from azd source and schema (see sources). azd itself
   detects only the azure-dev.yml and azure-dev.yaml names; any other workflow file is accepted by this rule only when
   it invokes azd.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

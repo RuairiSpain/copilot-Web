@@ -86,7 +86,7 @@ func TestResolvePrecedenceFlagsEnvRepoProfile(t *testing.T) {
 		if e.Outputs.Directory != ".foundry-doctor/out" || e.Advanced.Bicep.Executable != "auto" || e.Advanced.PSRule.Enabled != Auto || e.Advanced.Checkov.Enabled != False {
 			t.Fatalf("defaults = %+v %+v", e.Outputs, e.Advanced)
 		}
-		if !slices.Equal(e.Rules.Include, []string{"must-have", "nice-to-have"}) || !slices.Equal(e.Rules.Packs, []string{"foundry-core"}) {
+		if !slices.Equal(e.Rules.Include, []string{"must-have", "nice-to-have"}) || len(e.Rules.Packs) != 0 {
 			t.Fatalf("rules defaults = %+v", e.Rules)
 		}
 	})
@@ -153,7 +153,7 @@ func TestResolveErrorsWrapErrInvalid(t *testing.T) {
 		{"invalid environment name", nil, Flags{Environment: "bad name!"}, nil},
 		{"invalid format flag", nil, Flags{Formats: []string{"pdf"}}, nil},
 		{"invalid format env", nil, Flags{}, map[string]string{EnvFormats: "console,html"}},
-		{"invalid repo config", &Config{Version: 2}, Flags{}, nil},
+		{"invalid repo config", &Config{Version: 3}, Flags{}, nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -51,7 +51,7 @@ func res(typ, name string, props map[string]any) sdk.ARMResource {
 }
 
 func TestRegisterIDs(t *testing.T) {
-	want := []string{"FND-GW-001", "FND-GW-002", "FND-GW-003", "FND-GW-004", "FND-GW-005", "FND-GW-006"}
+	want := []string{"FND-GW-001", "FND-GW-002", "FND-GW-003", "FND-GW-004", "FND-GW-005", "FND-GW-006", "FND-GW-007", "FND-GW-008", "FND-GW-011"}
 	got := Register()
 	if len(got) != len(want) {
 		t.Fatalf("got %d rules", len(got))
@@ -802,5 +802,141 @@ func TestResolveLoggerMatchesExactForms(t *testing.T) {
 		if _, ok := resolveLogger(svc, id); ok != want {
 			t.Errorf("resolveLogger(%q) = %v, want %v", id, ok, want)
 		}
+	}
+}
+
+func metricModel(policy string) model {
+	return model{
+		res("Microsoft.ApiManagement/service", "apim", nil),
+		res("Microsoft.ApiManagement/service/apis", "apim/chat", map[string]any{"path": "chat", "serviceUrl": "https://acct.openai.azure.com/openai"}),
+		res("Microsoft.ApiManagement/service/apis/policies", "apim/chat/policy", map[string]any{"format": "xml", "value": "<policies><inbound>" + policy + "</inbound></policies>"}),
+	}
+}
+
+func TestGW007MetricCardinality(t *testing.T) {
+	cases := []struct {
+		name   string
+		policy string
+		want   int // findings; -1 means a skip
+		key    string
+	}{
+		{"default dimensions", `<llm-emit-token-metric><dimension name="API ID" /><dimension name="Subscription ID" /></llm-emit-token-metric>`, 0, ""},
+		{"no metric policy", `<llm-token-limit counter-key="x" estimate-prompt-tokens="true" tokens-per-minute="1" />`, 0, ""},
+		{"client IP name", `<llm-emit-token-metric><dimension name="Client IP" value="x" /></llm-emit-token-metric>`, 1, "high-cardinality:client ip"},
+		{"request id value", `<llm-emit-token-metric><dimension name="req" value="@(context.RequestId.ToString())" /></llm-emit-token-metric>`, 1, "high-cardinality:req"},
+		{"JWT claim value", `<llm-emit-token-metric><dimension name="caller" value="@(context.Request.Headers.GetValueOrDefault(&quot;Authorization&quot;,&quot;&quot;).AsJwt()?.Subject)" /></llm-emit-token-metric>`, 1, "high-cardinality:caller"},
+		{"six dimensions", `<llm-emit-token-metric><dimension name="API ID" /><dimension name="Operation ID" /><dimension name="Product ID" /><dimension name="User ID" /><dimension name="Subscription ID" /><dimension name="Location" /></llm-emit-token-metric>`, 1, "llm-emit-token-metric-dimension-count"},
+		{"emit-metric too", `<emit-metric name="calls"><dimension name="ip" value="@(context.Request.IpAddress)" /></emit-metric>`, 1, "high-cardinality:ip"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := mustEval(t, "FND-GW-007", &sdk.Input{ARM: metricModel(c.policy)})
+			if got.Skipped != nil {
+				t.Fatalf("unexpected skip %q", got.Skipped.Reason)
+			}
+			if len(got.Findings) != c.want {
+				t.Fatalf("want %d findings, got %+v", c.want, got.Findings)
+			}
+			if c.want > 0 && got.Findings[0].Key != c.key {
+				t.Fatalf("key %q, want %q", got.Findings[0].Key, c.key)
+			}
+		})
+	}
+}
+
+func TestGW008PersonalDataDimension(t *testing.T) {
+	cases := []struct {
+		name   string
+		policy string
+		want   int
+	}{
+		{"user id", `<llm-emit-token-metric><dimension name="User" value="@(context.User.Id)" /></llm-emit-token-metric>`, 0},
+		{"email", `<llm-emit-token-metric><dimension name="User" value="@(context.User.Email)" /></llm-emit-token-metric>`, 1},
+		{"upn claim", `<llm-emit-token-metric><dimension name="caller" value="@(context.Request.Headers.GetValueOrDefault(&quot;Authorization&quot;,&quot;&quot;).AsJwt()?.Claims.GetValueOrDefault(&quot;upn&quot;, &quot;&quot;))" /></llm-emit-token-metric>`, 1},
+		{"preferred_username", `<emit-metric name="calls"><dimension name="who" value="@(context.Variables.GetValueOrDefault&lt;string&gt;(&quot;preferred_username&quot;))" /></emit-metric>`, 1},
+		{"named Email", `<llm-emit-token-metric><dimension name="Email" value="@(context.Variables[&quot;x&quot;])" /></llm-emit-token-metric>`, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := mustEval(t, "FND-GW-008", &sdk.Input{ARM: metricModel(c.policy)})
+			if got.Skipped != nil || len(got.Findings) != c.want {
+				t.Fatalf("want %d findings, got %+v", c.want, got)
+			}
+			for _, f := range got.Findings {
+				if strings.Contains(strings.ToLower(f.Evidence), "@example") {
+					t.Fatalf("evidence leaks a value: %s", f.Evidence)
+				}
+			}
+		})
+	}
+}
+
+func TestGW007And008Skip(t *testing.T) {
+	for _, id := range []string{"FND-GW-007", "FND-GW-008"} {
+		if got := mustEval(t, id, &sdk.Input{}); got.Skipped == nil || !strings.Contains(got.Skipped.Reason, sdk.SkipInputUnavailable) {
+			t.Fatalf("%s without ARM: %+v", id, got)
+		}
+		noAI := model{res("Microsoft.ApiManagement/service", "apim", nil), res("Microsoft.ApiManagement/service/apis", "apim/pets", map[string]any{"path": "pets", "serviceUrl": "https://pets.example.com"})}
+		if got := mustEval(t, id, &sdk.Input{ARM: noAI}); got.Skipped == nil || !strings.Contains(got.Skipped.Reason, "api-not-fronting-a-model-endpoint") {
+			t.Fatalf("%s without AI API: %+v", id, got)
+		}
+		cond := mustEval(t, id, &sdk.Input{ARM: metricModel(`<choose><when condition="@(true)"><llm-emit-token-metric><dimension name="Email" value="@(context.User.Email)" /></llm-emit-token-metric></when></choose>`)})
+		// A dimension inside <choose> is still a dimension the gateway can emit.
+		if id == "FND-GW-008" && len(cond.Findings) != 1 {
+			t.Fatalf("%s inside <choose>: %+v", id, cond)
+		}
+	}
+}
+
+const semLookup = `<llm-semantic-cache-lookup score-threshold="0.15" embeddings-backend-id="emb" embeddings-backend-auth="system-assigned" />`
+
+func withCache(m model, extra ...sdk.ARMResource) model { return append(m, extra...) }
+
+func apimCache(resourceID string) sdk.ARMResource {
+	return res("Microsoft.ApiManagement/service/caches", "apim/redis", map[string]any{"connectionString": "{{redis}}", "useFromLocation": "default", "resourceId": resourceID})
+}
+
+func redisDB(modules ...string) sdk.ARMResource {
+	var mods []any
+	for _, m := range modules {
+		mods = append(mods, map[string]any{"name": m})
+	}
+	return res("Microsoft.Cache/redisEnterprise/databases", "amr/default", map[string]any{"modules": mods})
+}
+
+func TestGW011SemanticCacheStore(t *testing.T) {
+	amr := "[resourceId('Microsoft.Cache/redisEnterprise', 'amr')]"
+	cluster := res("Microsoft.Cache/redisEnterprise", "amr", nil)
+	cases := []struct {
+		name string
+		m    model
+		want int    // findings
+		skip string // non-empty: want a skip containing it
+	}{
+		{"no semantic cache policy", metricModel(`<llm-emit-token-metric><dimension name="API ID" /></llm-emit-token-metric>`), 0, ""},
+		{"lookup without external cache", metricModel(semLookup), 1, ""},
+		{"AMR with RediSearch", withCache(metricModel(semLookup), apimCache(amr), cluster, redisDB("RedisJSON", "RediSearch")), 0, ""},
+		{"AMR without RediSearch", withCache(metricModel(semLookup), apimCache(amr), cluster, redisDB("RedisBloom")), 1, ""},
+		{"Azure Cache for Redis", withCache(metricModel(semLookup), apimCache("[resourceId('Microsoft.Cache/redis', 'old')]")), 1, ""},
+		{"AMR outside template", withCache(metricModel(semLookup), apimCache(amr)), 0, "outside the template"},
+		{"AMR cluster without database", withCache(metricModel(semLookup), apimCache(amr), cluster), 0, "no database in the template"},
+		{"cache without resourceId", withCache(metricModel(semLookup), apimCache("")), 0, "no resourceId"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := mustEval(t, "FND-GW-011", &sdk.Input{ARM: c.m})
+			if c.skip != "" {
+				if got.Skipped == nil || !strings.Contains(got.Skipped.Reason, c.skip) {
+					t.Fatalf("want skip containing %q, got %+v", c.skip, got)
+				}
+				return
+			}
+			if got.Skipped != nil || len(got.Findings) != c.want {
+				t.Fatalf("want %d findings, got %+v", c.want, got)
+			}
+		})
+	}
+	if got := mustEval(t, "FND-GW-011", &sdk.Input{}); got.Skipped == nil {
+		t.Fatalf("want a skip without ARM, got %+v", got)
 	}
 }

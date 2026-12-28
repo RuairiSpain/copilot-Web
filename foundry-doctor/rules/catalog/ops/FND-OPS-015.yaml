@@ -1,0 +1,82 @@
+id: FND-OPS-015
+version: 1
+group: OPS
+title: No custom dimensions on telemetry
+description: Telemetry has no agent, version, deployment, environment, team or hashed-user attributes, so cost and latency
+  cannot be broken down by them.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: operations
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Tracing is configured and no file sets gen_ai.agent.* or agent/version/environment/team span attributes.
+  confidence: likely
+recommendation: Set span attributes for agent name and version, deployment, environment, team and a hashed user ID.
+fix: span.set_attribute("gen_ai.agent.name", AGENT_NAME)
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-OPS-015; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-OPS-015/positive
+  negative:
+  - samples/lint/FND-OPS-015/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: OPS-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-observability
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)configure_azure_monitor|UseAzureMonitor|opentelemetry
+    languages: &id001
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+  content: (?i)gen_ai\.agent\.(name|id|version)|set_attribute\(\s*[\"'](agent|team|environment|deployment)|SetTag\(\s*\"(agent|team|environment)
+  languages: *id001
+  message: no custom telemetry dimensions

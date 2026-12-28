@@ -1,0 +1,6 @@
+name: app
+services:
+  ai:
+    host: azure.ai.project
+    deployments:
+      - name: chat

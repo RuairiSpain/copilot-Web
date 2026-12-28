@@ -1,0 +1,39 @@
+{
+  "schema": "insights-attributes-v1",
+  "note": "OpenTelemetry GenAI semantic conventions still change. Every name below must be confirmed against live telemetry with `foundry-doctor insights probe` (Suite PRD 11.3). Queries reference these keys, never literal names.",
+  "tables": {
+    "spans": "AppDependencies",
+    "requests": "AppRequests"
+  },
+  "columns": {
+    "time": "TimeGenerated",
+    "duration": "DurationMs",
+    "success": "Success",
+    "resultCode": "ResultCode",
+    "name": "Name",
+    "operationId": "OperationId",
+    "properties": "Properties",
+    "role": "AppRoleName"
+  },
+  "attributes": {
+    "operationName": "gen_ai.operation.name",
+    "model": "gen_ai.request.model",
+    "responseModel": "gen_ai.response.model",
+    "agentName": "gen_ai.agent.name",
+    "agentVersion": "gen_ai.agent.version",
+    "toolName": "gen_ai.tool.name",
+    "inputTokens": "gen_ai.usage.input_tokens",
+    "outputTokens": "gen_ai.usage.output_tokens",
+    "cachedTokens": "gen_ai.usage.cached_input_tokens",
+    "sessionId": "gen_ai.conversation.id",
+    "userId": "enduser.id",
+    "deployment": "deployment.name",
+    "environment": "deployment.environment",
+    "team": "team",
+    "spanType": "gen_ai.operation.name",
+    "timeToFirstToken": "gen_ai.server.time_to_first_token",
+    "evaluationName": "gen_ai.evaluation.name",
+    "evaluationScore": "gen_ai.evaluation.score.value",
+    "errorType": "error.type"
+  }
+}

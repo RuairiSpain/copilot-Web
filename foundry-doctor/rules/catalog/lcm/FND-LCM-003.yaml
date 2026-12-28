@@ -1,0 +1,87 @@
+id: FND-LCM-003
+version: 1
+group: LCM
+title: Provisioned deployment without a replacement plan
+description: A provisioned-throughput deployment has no recorded replacement model in .foundry-doctor/lifecycle.yaml. Reservations
+  are tied to a model and need planning before retirement.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Any Microsoft.CognitiveServices/accounts/deployments API version; the rule reads sku.name.
+evidence:
+  description: Provisioned deployment SKUs in compiled ARM, and no lifecycle.yaml entry with a replacement for that deployment.
+  confidence: likely
+recommendation: Record the replacement model and switch date for each provisioned deployment.
+fix: |
+  models:
+    - deployment: chat-ptu
+      replacement: gpt-5-mini
+sources:
+  - url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/deployment-types
+    note: >-
+      Provisioned SKU names in code: ProvisionedManaged, GlobalProvisionedManaged, DataZoneProvisionedManaged (page updated 2026-08-12).
+  - url: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    note: >-
+      sku.name is the top-level deployment SKU (page updated 2026-10-20).
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: >-
+  Offline: compiled ARM deployment SKUs plus .foundry-doctor/lifecycle.yaml (models[].deployment and models[].replacement). Invalid YAML skips with the parse error.
+tests:
+  positive:
+  - GlobalProvisionedManaged without lifecycle.yaml
+  - entry without replacement
+  - ProvisionedManaged and DataZoneProvisionedManaged
+  negative:
+  - replacement recorded
+  - standard deployments only
+  skipped:
+  - no ARM model
+  - repository directory unknown
+  - invalid lifecycle.yaml
+  - sku.name is an expression (uncertain)
+notes: 'Foundry Kit PRD v1 ID: LIFE-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  the sources above were read on Microsoft Learn when the rule was implemented (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false

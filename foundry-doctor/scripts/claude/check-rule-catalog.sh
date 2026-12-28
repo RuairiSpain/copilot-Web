@@ -11,4 +11,5 @@ fi
 go run ./cmd/rulecatalog validate --phase0 || exit 1
 go run ./cmd/rulecatalog generate-docs --check || exit 1
 go run ./cmd/rulecatalog generate-overlap --check || exit 1
+go run ./cmd/rulecatalog generate-packs --check || exit 1
 echo "check-rule-catalog: ok"

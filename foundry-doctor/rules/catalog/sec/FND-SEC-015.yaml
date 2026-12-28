@@ -1,0 +1,95 @@
+id: FND-SEC-015
+version: 1
+group: SEC
+title: Secret in code or configuration
+description: A key, password, token, connection string or SAS signature is written in code or non-IaC configuration. Anyone
+  with repository access can use it, and it stays in git history after removal. FND-CFG-005 covers azure.yaml, Bicep and azd
+  environment files.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: error
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: 'A secret-named variable or key assigned a literal of 20 or more key-like characters, an AccountKey= or SharedAccessSignature=
+    connection string part, a sig= SAS parameter, a GitHub token or a private key block. Placeholders (<...>, your-, example,
+    ${...}) are ignored. The value is never printed: evidence names the variable only.'
+  confidence: likely
+recommendation: Remove the secret, rotate it, and read it from Key Vault or a managed identity at run time.
+fix: key = secret_client.get_secret("search-admin-key").value
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-SEC-015; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-SEC-015/positive
+  negative:
+  - samples/lint/FND-SEC-015/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: SEC-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-security
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-CFG-005
+detector:
+  kind: regex
+  languages:
+  - any
+  excludePaths:
+  - '**/*.bicep'
+  - '**/*.bicepparam'
+  - '**/*.tf'
+  - azure.yaml
+  - '**/.azure/**'
+  - '**/*.lock'
+  - '**/package-lock.json'
+  patterns:
+  - (?i)\b([a-z0-9_\-]*(?:api[_-]?key|secret|password|passwd|access[_-]?key|account[_-]?key|auth[_-]?token|client[_-]?secret|sas[_-]?token)[a-z0-9_\-]*)[\"']?\s*[:=]\s*[\"']([A-Za-z0-9+/=_\-.~]{20,})[\"']
+  - (AccountKey|SharedAccessKey|SharedAccessSignature)=[A-Za-z0-9+/=%]{20,}
+  - (sig)=[A-Za-z0-9%+/=]{30,}
+  - \b(ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{20,}
+  - '-----BEGIN ([A-Z ]*)PRIVATE KEY-----'
+  negative:
+  - (?i)<[^>]+>|your[-_ ]|example|placeholder|xxxx|\*\*\*|dummy|changeme|\$\{|\{\{|fake|redacted|sample|demo|not[-_ ]for[-_
+    ]production|[:=]\s*[\"'][A-Za-z_.\-]+[\"']
+  negativeScope: line
+  message: secret value assigned to $1 (value not shown)

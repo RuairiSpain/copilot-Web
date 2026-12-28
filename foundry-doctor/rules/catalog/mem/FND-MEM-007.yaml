@@ -1,0 +1,88 @@
+id: FND-MEM-007
+version: 1
+group: MEM
+title: Memory (preview) used
+description: The application uses Foundry memory, a preview feature. Review preview terms and plan for API changes before
+  relying on it in production.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Memory store or memory search code in the repository.
+  confidence: uncertain
+recommendation: Confirm preview use is accepted for this environment and track the feature's GA.
+fix: '# memory behind a feature flag in production'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-MEM-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-MEM-007/positive
+  negative:
+  - samples/lint/FND-MEM-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: MEM-007 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-memory
+fixClass: none
+previewSubject: true
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)(memory_stores?|MemorySearchTool|MemoryStore)\b
+  minPerFile: 1
+  message: memory (preview) used
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

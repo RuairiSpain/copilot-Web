@@ -30,6 +30,7 @@ Choose a retrieval reasoning effort and output mode that the target API version,
 - Evaluation class: needs-live. Status: not-evaluated.
 - Not evaluated by PSRule: Search data-plane reads of the knowledge base and sources, plus the Search service resource and API version.
 - This rule never reports Pass in PSRule. Use Foundry Doctor with live access.
+- The catalogue notes contain unverified items; see the catalogue entry notes field.
 
 ## LINKS
 
@@ -37,3 +38,4 @@ Choose a retrieval reasoning effort and output mode that the target API version,
 - [https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-knowledge-base](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-create-knowledge-base) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/search/search-limits-quotas-capacity](https://learn.microsoft.com/azure/search/search-limits-quotas-capacity) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/search/data-plane/Search) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob](https://learn.microsoft.com/azure/search/agentic-knowledge-source-how-to-blob) (last verified 2026-10-18)

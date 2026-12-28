@@ -110,7 +110,7 @@ func runtimeRun(ctx context.Context, svc Services, req RuntimeRequest, stdout io
 	out, err := svc.Runtime.Run(ctx, RuntimeInput{
 		RunInput: RunInput{
 			Profile: set.Profile, Environment: set.Environment, AzdVersion: set.AzdVersion,
-			Selectors: set.Rules, Exclude: set.Exclude, Source: src,
+			Selectors: set.Rules, Exclude: set.Exclude, Packs: set.Packs, Source: src,
 			AzureYAML: doc, ARM: arm, Policy: MapPolicy(set.Policy),
 		},
 		Target: req.Target, Vantage: req.Vantage, Timeout: req.Timeout, ApprovedScopes: req.ApprovedScopes,
@@ -203,7 +203,7 @@ type runtimeEngine struct {
 }
 
 func (e runtimeEngine) Run(ctx context.Context, in RuntimeInput) (RunOutput, error) {
-	cat, err := e.cat.get(ctx)
+	cat, err := e.cat.doctor(ctx, in.Packs)
 	if err != nil {
 		return RunOutput{}, err
 	}

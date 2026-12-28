@@ -122,3 +122,10 @@ notes: >-
   be less than half the maximum page length" appears only in the chunking article, so it is guidance (warning), and the
   preview unit parameter is not asserted under the stable 2026-04-01 API.
   Round-1 fix (2026-10-18): the knowledge-base vectorQueries[].weight member was invented and is no longer read; hybrid weights are not evaluated (skipped as no-explicit-query-definitions). Generated skillsets are read from createdResources.skillset. Unknown API versions are uncertain.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

@@ -171,3 +171,10 @@ notes: >-
   findings from the offline template. This rule supplies the live subnet evidence for the same facts and additionally owns
   the service-association-link exclusivity check (d). When both report the same fact for the same subnet, the NET finding
   is kept and this one is attached as supporting evidence (ADR-001 item 5).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

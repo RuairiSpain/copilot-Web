@@ -1,0 +1,31 @@
+// id: KQL-PROBE-001
+// title: Which mapped attributes appear in recent spans (counts only)
+// audience: developer, sre
+// tables: spans
+// attributes: agentName, agentVersion, cachedTokens, deployment, environment, errorType, evaluationName, evaluationScore, inputTokens, model, operationName, outputTokens, responseModel, sessionId, spanType, team, timeToFirstToken, toolName, userId
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| summarize spans = count(),
+    agentName = countif(isnotempty(tostring({{col:properties}}["{{attr:agentName}}"]))),
+    agentVersion = countif(isnotempty(tostring({{col:properties}}["{{attr:agentVersion}}"]))),
+    cachedTokens = countif(isnotempty(tostring({{col:properties}}["{{attr:cachedTokens}}"]))),
+    deployment = countif(isnotempty(tostring({{col:properties}}["{{attr:deployment}}"]))),
+    environment = countif(isnotempty(tostring({{col:properties}}["{{attr:environment}}"]))),
+    errorType = countif(isnotempty(tostring({{col:properties}}["{{attr:errorType}}"]))),
+    evaluationName = countif(isnotempty(tostring({{col:properties}}["{{attr:evaluationName}}"]))),
+    evaluationScore = countif(isnotempty(tostring({{col:properties}}["{{attr:evaluationScore}}"]))),
+    inputTokens = countif(isnotempty(tostring({{col:properties}}["{{attr:inputTokens}}"]))),
+    model = countif(isnotempty(tostring({{col:properties}}["{{attr:model}}"]))),
+    operationName = countif(isnotempty(tostring({{col:properties}}["{{attr:operationName}}"]))),
+    outputTokens = countif(isnotempty(tostring({{col:properties}}["{{attr:outputTokens}}"]))),
+    responseModel = countif(isnotempty(tostring({{col:properties}}["{{attr:responseModel}}"]))),
+    sessionId = countif(isnotempty(tostring({{col:properties}}["{{attr:sessionId}}"]))),
+    spanType = countif(isnotempty(tostring({{col:properties}}["{{attr:spanType}}"]))),
+    team = countif(isnotempty(tostring({{col:properties}}["{{attr:team}}"]))),
+    timeToFirstToken = countif(isnotempty(tostring({{col:properties}}["{{attr:timeToFirstToken}}"]))),
+    toolName = countif(isnotempty(tostring({{col:properties}}["{{attr:toolName}}"]))),
+    userId = countif(isnotempty(tostring({{col:properties}}["{{attr:userId}}"])))
+| take {{param:maxRows}}

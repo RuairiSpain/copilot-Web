@@ -1,0 +1,21 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-app
+version: 1
+product: lint
+defaultEnabled: true
+description: >-
+  Application code resilience and hygiene: retries, timeouts, streaming, token limits, history and
+  tool output size.
+detects:
+  - any model or agent SDK use
+rules:
+  - FND-APP-001
+  - FND-APP-002
+  - FND-APP-003
+  - FND-APP-004
+  - FND-APP-005
+  - FND-APP-006
+  - FND-APP-007
+  - FND-APP-008
+  - FND-APP-009

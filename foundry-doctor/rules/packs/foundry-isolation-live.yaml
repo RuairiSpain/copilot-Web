@@ -1,0 +1,24 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: foundry-isolation-live
+version: 1
+product: doctor
+defaultEnabled: false
+description: >-
+  Isolation, memory and network egress rules evaluated by Doctor from IaC and Azure metadata.
+detects:
+  - hosted agents
+  - memory stores
+rules:
+  - FND-ISO-001
+  - FND-ISO-010
+  - FND-MEM-006
+  - FND-NET-012
+  - FND-NET-013
+  - FND-NET-014
+  - FND-NET-015
+  - FND-NET-016
+  - FND-NET-017
+  - FND-NET-018
+  - FND-NET-019
+  - FND-NET-021

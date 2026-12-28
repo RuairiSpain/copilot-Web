@@ -173,3 +173,10 @@ notes: >-
   (PRD ambiguity). Warning in dev is a product choice, not a platform statement. Corrected after the Phase 0 Azure black
   belt review: Modify on a stateful resource was a guaranteed false positive on any redeploy and is now informational only;
   the title no longer promises replace detection (PRD section 20 title "delete/replace" is therefore adjusted; see docs/development/phase-execution.md).
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

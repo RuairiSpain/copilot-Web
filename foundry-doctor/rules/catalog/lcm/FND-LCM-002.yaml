@@ -1,0 +1,80 @@
+id: FND-LCM-002
+version: 1
+group: LCM
+title: Pinned deployment without an upgrade runbook
+description: A model deployment sets versionUpgradeOption NoAutoUpgrade and the repository has no model-upgrade runbook, so
+  the retirement date arrives without a plan.
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Any Microsoft.CognitiveServices/accounts/deployments API version; the rule reads only properties.versionUpgradeOption.
+evidence:
+  description: Compiled ARM deployments with versionUpgradeOption NoAutoUpgrade, and no docs/runbooks/model-upgrade*.md.
+  confidence: likely
+recommendation: 'Write a model-upgrade runbook: evaluation set, owner, replacement version and date.'
+fix: docs/runbooks/model-upgrade.md
+sources:
+  - url: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    lastVerified: "2026-12-20"
+    verifiedVia: https://learn.microsoft.com/azure/templates/microsoft.cognitiveservices/accounts/deployments
+    note: >-
+      properties.versionUpgradeOption allows NoAutoUpgrade, OnceCurrentVersionExpired and OnceNewDefaultVersionAvailable (page updated 2026-10-20).
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/lcm
+testability: >-
+  Offline: compiled ARM deployments plus a directory listing of docs/runbooks. Unresolved expressions are uncertain; without the repository directory the rule skips.
+tests:
+  positive:
+  - pinned deployment, no runbook
+  - pinned deployment, runbook directory without model-upgrade*.md
+  negative:
+  - pinned deployment with docs/runbooks/model-upgrade-gpt.md
+  - OnceNewDefaultVersionAvailable
+  - option absent
+  skipped:
+  - no ARM model
+  - repository directory unknown
+  - versionUpgradeOption is an expression (uncertain)
+notes: 'Foundry Kit PRD v1 ID: LIFE-002 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  the sources above were read on Microsoft Learn when the rule was implemented (Suite PRD 20).'
+product: doctor
+dataAccess: source
+packs:
+- foundry-lifecycle
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-CFG-010

@@ -132,3 +132,10 @@ notes: >-
   clone. Locks do not apply to data-plane operations (Learn), so this rule says nothing about data-plane writes.
   Deletion of a lock needs Microsoft.Authorization/locks/* rights (Owner, User Access Administrator); that
   context belongs in the remediation, never in an action the doctor performs.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+- foundry-preflight
+fixClass: none
+previewSubject: false

@@ -1,0 +1,7 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "What is costing us?"
+  expect: "insights report --audience finops"
+- prompt: "Is my hosted agent sized right?"
+  expect: "insights advise sizing"
+- prompt: "Build dashboards for our project"
+  expect: "insights render"

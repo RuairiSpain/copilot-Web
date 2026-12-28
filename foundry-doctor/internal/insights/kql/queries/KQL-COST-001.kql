@@ -1,0 +1,13 @@
+// id: KQL-COST-001
+// title: Token counts for cost estimation (tokens x price table, applied locally)
+// audience: finops, manager
+// tables: spans
+// attributes: model, inputTokens, outputTokens, cachedTokens
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend model = tostring({{col:properties}}["{{attr:model}}"]), inTok = tolong({{col:properties}}["{{attr:inputTokens}}"]), outTok = tolong({{col:properties}}["{{attr:outputTokens}}"]), cached = tolong({{col:properties}}["{{attr:cachedTokens}}"])
+| summarize input = sum(inTok), output = sum(outTok), cachedInput = sum(cached), conversations = dcount({{col:operationId}}) by model
+| take {{param:maxRows}}

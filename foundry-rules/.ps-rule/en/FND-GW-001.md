@@ -43,3 +43,6 @@ Validate the token at the gateway before forwarding to the model: pin the tenant
 - [https://learn.microsoft.com/azure/api-management/validate-azure-ad-token-policy](https://learn.microsoft.com/azure/api-management/validate-azure-ad-token-policy) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/api-management/api-management-authenticate-authorize-ai-apis](https://learn.microsoft.com/azure/api-management/api-management-authenticate-authorize-ai-apis) (last verified 2026-10-04)
 - [https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement](https://github.com/Azure/azure-rest-api-specs/tree/main/specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement) (last verified 2026-10-04)
+- [https://learn.microsoft.com/azure/api-management/set-edit-policies](https://learn.microsoft.com/azure/api-management/set-edit-policies) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/api-management/include-fragment-policy](https://learn.microsoft.com/azure/api-management/include-fragment-policy) (last verified 2026-10-18)
+- [https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies](https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/policies) (last verified 2026-10-18)

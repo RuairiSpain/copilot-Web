@@ -1,0 +1,31 @@
+{
+ "columns": [
+  "spanType",
+  "model",
+  "agent",
+  "calls",
+  "p50",
+  "p95",
+  "p99"
+ ],
+ "rows": [
+  [
+   "search",
+   "",
+   "support",
+   120,
+   400,
+   600,
+   2600
+  ],
+  [
+   "chat",
+   "gpt-4.1",
+   "support",
+   500,
+   900,
+   3100,
+   5200
+  ]
+ ]
+}

@@ -6,7 +6,7 @@ Search index/documents/vector/indexer health
 
 ## DESCRIPTION
 
-For each Azure AI Search index that a Foundry project connection, agent tool or knowledge source references, the index must exist, expose the expected schema (including vector fields with dimensions and a vector search profile), contain at least one document, and any indexer that feeds it must not be in an error state or have a failed lastResult. Only data-plane metadata is read: index definition, index statistics and indexer status. Documents are never queried or returned.
+For each Azure AI Search index that a Foundry project connection, agent tool or knowledge source references, the index must exist, expose the expected schema (including vector fields with dimensions and a vector search profile that exists in the index's vectorSearch.profiles), contain at least one document, and any indexer that feeds it must not be in an error state or have a lastResult in transientFailure. Only data-plane metadata is read: index definition, index statistics and indexer status. Documents are never queried or returned.
 
 ## RECOMMENDATION
 
@@ -36,6 +36,6 @@ Create or repair the index with the expected schema, run the indexer and review 
 
 ## LINKS
 
-- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json) (last verified 2026-10-04)
+- [https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/search/data-plane/Search/stable/2026-04-01/search.json) (last verified 2026-10-17)
 - [https://learn.microsoft.com/azure/search/search-security-rbac](https://learn.microsoft.com/azure/search/search-security-rbac) (last verified 2026-10-04)
 - [https://learn.microsoft.com/azure/foundry/agents/how-to/tools/ai-search](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/ai-search) (last verified 2026-10-04)

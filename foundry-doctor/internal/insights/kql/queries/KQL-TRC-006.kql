@@ -1,0 +1,15 @@
+// id: KQL-TRC-006
+// title: Cache hit rate on long prompts
+// audience: developer, sre
+// tables: spans
+// attributes: model, inputTokens, cachedTokens
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend model = tostring({{col:properties}}["{{attr:model}}"]), inTok = tolong({{col:properties}}["{{attr:inputTokens}}"]), cached = tolong({{col:properties}}["{{attr:cachedTokens}}"])
+| where inTok > 1024
+| summarize input = sum(inTok), cachedInput = sum(cached) by model
+| extend cacheHitRate = round(100.0 * cachedInput / input, 1)
+| take {{param:maxRows}}

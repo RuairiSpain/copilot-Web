@@ -1,0 +1,14 @@
+{
+ "columns": [
+  "searches",
+  "noMatch",
+  "noMatchRate"
+ ],
+ "rows": [
+  [
+   200,
+   40,
+   20.0
+  ]
+ ]
+}

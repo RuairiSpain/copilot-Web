@@ -1,0 +1,73 @@
+id: FND-IDN-014
+version: 1
+group: IDN
+title: Required data roles missing
+description: 'Required data roles are missing: memory store identity, toolbox end users, the impersonation role for x-ms-user-identity,
+  or dashboard readers. Related: FND-IDN-002, FND-RUN-001.'
+status: product-opinion
+phases:
+- m4
+inputs:
+- bicep-arm
+- control-plane
+basis:
+- opinion
+- security
+category: nice-to-have
+pillar: security
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Role assignments read from Azure Resource Manager for each identity.
+  confidence: likely
+recommendation: Assign the missing roles.
+fix: Add the role assignments in Bicep.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/idn
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: STG-003 (Suite PRD section 9). Target severity after verification: W/E/E. UNVERIFIED: The role
+  names and data actions were not read from a primary source. Shipped as product opinion at info until verified from a primary
+  source (Suite PRD 18.4).'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-identity-live
+fixClass: none
+previewSubject: false
+relatedRules:
+- FND-IDN-002
+- FND-RUN-001
+- FND-IDN-010

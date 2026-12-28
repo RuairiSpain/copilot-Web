@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundry-doctor.invalid/schemas/insights-result.schema.json",
+  "title": "Foundry Insights query result (insights-result-v1, Suite PRD 13.3)",
+  "description": "Aggregated rows only. No user identifiers except per-run salted hashes; the run key and salt never appear. suppressedGroups counts groups hidden by k-anonymity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "tool", "queryId", "parameters", "timeRange", "rows", "suppressedGroups", "attributesMap"],
+  "properties": {
+    "schemaVersion": { "const": "insights-result-v1" },
+    "tool": { "const": "foundry-doctor" },
+    "queryId": { "type": "string", "pattern": "^KQL-[A-Z]+-[0-9]{3}$" },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "window": { "type": "string" },
+        "maxRows": { "type": "integer" },
+        "kAnonymity": { "type": "integer" }
+      }
+    },
+    "timeRange": { "type": "string" },
+    "workspaceHash": { "type": "string" },
+    "rows": { "type": "array", "items": { "type": "object" } },
+    "suppressedGroups": { "type": "integer", "minimum": 0 },
+    "attributesMap": { "type": "string" },
+    "generatedAt": { "type": "string" },
+    "truncated": { "type": "boolean" }
+  }
+}

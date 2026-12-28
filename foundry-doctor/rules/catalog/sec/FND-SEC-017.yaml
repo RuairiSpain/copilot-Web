@@ -1,0 +1,66 @@
+id: FND-SEC-017
+version: 1
+group: SEC
+title: Key Vault secrets or certificates expiring soon
+description: A Key Vault secret or certificate used by the project expires within 30 days.
+status: product-opinion
+phases:
+- m4
+inputs:
+- data-plane
+basis:
+- opinion
+- reliability
+category: nice-to-have
+pillar: reliability
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: No versioned dependency is evaluated yet; API versions are recorded when the rule is implemented.
+evidence:
+  description: Key Vault item attributes (expiry dates only; values are never read).
+  confidence: likely
+recommendation: Rotate before expiry and automate rotation.
+fix: Set a rotation policy.
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/rules/sec
+testability: 'Not implemented yet: the rule reports a not-implemented skip when its pack is enabled.'
+tests:
+  positive:
+  - to be written when implemented
+  negative:
+  - to be written when implemented
+  skipped:
+  - not-implemented until the evaluator lands
+notes: 'Foundry Kit PRD v1 ID: EXP-003 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-identity-live
+fixClass: none
+previewSubject: false

@@ -1,0 +1,14 @@
+// id: KQL-EVAL-001
+// title: Evaluation scores over time
+// audience: manager, developer
+// tables: spans
+// attributes: evaluationName, evaluationScore
+// params: window, maxRows
+// aggregates: true
+// lastVerified: 2026-12-20
+{{table:spans}}
+| where {{col:time}} > ago({{param:window}})
+| extend evaluation = tostring({{col:properties}}["{{attr:evaluationName}}"]), score = todouble({{col:properties}}["{{attr:evaluationScore}}"])
+| where isnotempty(evaluation)
+| summarize avgScore = avg(score), runs = count() by bin({{col:time}}, 1d), evaluation
+| take {{param:maxRows}}

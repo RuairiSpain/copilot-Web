@@ -149,3 +149,9 @@ notes: >-
   policy interface and is not yet in the configuration schema (the configuration owner must add it, default false). The Foundry
   article names the protection each lock gives; the rule does not claim more than that. The dev profile is informational because
   locks complicate teardown (azd down) in dev environments.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

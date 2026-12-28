@@ -6,7 +6,7 @@ RAI/content filter bound to chat deployments
 
 ## DESCRIPTION
 
-Chat model deployments and hosted agents should be bound to a valid guardrail (RAI policy). A model deployment without properties.raiPolicyName is assigned Microsoft.DefaultV2 by the platform; the rule fails when raiPolicyName names a policy that is not Microsoft-provided or not declared, and when a hosted agent in azure.yaml has no rai_policy entry or a short name instead of the full ARM resource ID.
+Chat model deployments and hosted agents should be bound to a valid guardrail (RAI policy). A model deployment without properties.raiPolicyName is assigned Microsoft.DefaultV2 by the platform, which the rule reports as an informational finding because the binding is not explicit in the template; the rule fails when raiPolicyName names a policy that the template does not declare on the same account, when a declared policy has every content filter disabled, and when a hosted agent in azure.yaml has no rai_policy entry or a short name instead of the full ARM resource ID (azure.yaml schemas that have the policies field only).
 
 ## RECOMMENDATION
 

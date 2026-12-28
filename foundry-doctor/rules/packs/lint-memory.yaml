@@ -1,0 +1,18 @@
+# GENERATED from rules/catalog and rules/pack-definitions.yaml by `go run ./cmd/rulecatalog generate-packs`. Do not edit by hand.
+schema: pack-v2
+id: lint-memory
+version: 1
+product: lint
+defaultEnabled: false
+description: >-
+  Memory SDK usage: per-user scopes, retention, forget-me path, untrusted user IDs.
+detects:
+  - memory SDK calls
+rules:
+  - FND-MEM-001
+  - FND-MEM-002
+  - FND-MEM-003
+  - FND-MEM-004
+  - FND-MEM-005
+  - FND-MEM-007
+  - FND-MEM-008

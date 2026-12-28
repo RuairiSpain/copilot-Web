@@ -1,0 +1,93 @@
+id: FND-FIT-001
+version: 1
+group: FIT
+title: Classification or scoring prompt sent to a large chat model
+description: A prompt asks for a yes/no answer, a label or a score and is sent through a general chat model call. A small
+  model or a decision model is usually cheaper and faster for this task.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: info
+  prod: info
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A string asks the model to answer yes or no, classify, return a label or score on a scale, within 10 lines
+    of a chat model call.
+  confidence: uncertain
+recommendation: Route classification and scoring tasks to a smaller model and measure the quality difference.
+fix: 'model = os.environ[''CLASSIFIER_DEPLOYMENT'']  # small model for labels'
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-FIT-001; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-FIT-001/positive
+  negative:
+  - samples/lint/FND-FIT-001/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: FIT-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-fit
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)(answer (only )?(with )?(yes|no) or (yes|no)|respond (only )?with (yes|no|true|false)|classify (the|this) |return
+    (only )?(a|one) (single )?(label|category)|score (it |this )?from \d+ to \d+|on a scale of \d+)
+  near:
+    patterns:
+    - (?i)chat\.completions\.create|responses\.create|GetChatCompletions|CompleteChat|ChatCompletionsClient|AzureOpenAI|AIProjectClient|get_openai_client
+    lines: 10
+  message: classification or scoring prompt sent to a general chat model
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

@@ -1,0 +1,94 @@
+id: FND-APP-007
+version: 1
+group: APP
+title: Unbounded conversation history
+description: Each turn appends to the conversation history and the whole history is sent to the model. Token use then grows
+  with every turn until the context window fails.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- cost
+category: nice-to-have
+pillar: cost
+severity:
+  dev: info
+  test: warning
+  prod: warning
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: messages or history .append/.push/.Add within 30 lines of a model call, in a file with no truncation, slicing,
+    summarisation or maxlen.
+  confidence: uncertain
+recommendation: Keep a window of recent turns or summarise older turns.
+fix: history = history[-20:]
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-APP-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-APP-007/positive
+  negative:
+  - samples/lint/FND-APP-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: DEV-005 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-app
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)\b(messages|history|chat_history|conversation)\.(append|push|Add)\s*\(
+  near:
+    patterns:
+    - (?i)chat\.completions\.create|responses\.create|GetChatCompletions|CompleteChat|ChatCompletionsClient|AzureOpenAI|AIProjectClient|get_openai_client
+    lines: 30
+  negative:
+  - (?i)\[-\d+:\]|\.slice\(-\d+|TakeLast|truncat|trim_history|max_history|summari[sz]|maxlen|MaxHistory
+  message: conversation history grows without a bound
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

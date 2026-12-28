@@ -160,3 +160,9 @@ notes: >-
   flexible credentials article, which states it for applications and user-assigned managed identities. The Foundry sources
   only reference federated credentials for GitHub Actions sign-in (azd auth login with a federated
   credential provider and the Azure login action) and do not prescribe a subject.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

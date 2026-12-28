@@ -6,8 +6,11 @@ import "embed"
 
 // FS holds the catalogue under the "catalog" directory.
 //
-//go:embed catalog
+//go:embed catalog pack-definitions.yaml
 var FS embed.FS
 
 // Root is the catalogue root inside FS.
 const Root = "catalog"
+
+// PackDefinitions is the pack metadata file inside FS.
+const PackDefinitions = "pack-definitions.yaml"

@@ -1,0 +1,3 @@
+# Scripted prompt check: each prompt must route to a command named in SKILL.md.
+- prompt: "Will disabling preview features break us?"
+  expect: "lint --packs lint-preview"

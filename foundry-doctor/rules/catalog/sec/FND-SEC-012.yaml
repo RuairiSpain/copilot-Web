@@ -96,3 +96,9 @@ tests:
 testability: Deterministic on ARM JSON when apiVersion carries largeLanguageModel; older API versions are skipped.
 notes: 'Phase 8 preview schema: property names verified against 2025-09-01-preview only. The rule treats prompt
   logging as a security/privacy recommendation (basis security), not a platform constraint.'
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

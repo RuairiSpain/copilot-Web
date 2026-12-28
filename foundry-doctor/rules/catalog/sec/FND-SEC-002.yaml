@@ -157,3 +157,9 @@ notes: >-
   Phase 4 when the guidance is verified. Phase 1 fact check (2026-10-05): the Search-to-Foundry tie is
   connection.properties.metadata.ResourceId (connection flow) or capabilitySettings.vectorStore (preview), both read
   from the cited specs and Foundry documentation; the connection target is only the endpoint URL.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

@@ -1,0 +1,92 @@
+id: FND-MEM-008
+version: 1
+group: MEM
+title: Memory user ID from untrusted input
+description: The memory scope or user ID comes straight from request input (query string, body or a client header). A caller
+  can then read or write another user's memory.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- security
+category: must-have
+pillar: security
+severity:
+  dev: warning
+  test: error
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: A scope or user_id/userId assignment from request.args/json/headers/query, req.query/body/headers or Request.Query/Headers/Form,
+    within 10 lines of memory code.
+  confidence: uncertain
+recommendation: Derive the user ID from the validated access token on the server.
+fix: scope = claims['oid']
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-MEM-008; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-MEM-008/positive
+  negative:
+  - samples/lint/FND-MEM-008/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: MEM-008 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-memory
+fixClass: none
+previewSubject: false
+detector:
+  kind: regex
+  languages:
+  - python
+  - csharp
+  - typescript
+  - javascript
+  - java
+  - go
+  patterns:
+  - (?i)\b(scope|user_?id)\s*=\s*(request\.(args|json|headers|query_params|form|get_json)|req\.(query|body|headers|params)|Request\.(Query|Headers|Form))
+  near:
+    patterns:
+    - (?i)memory[_ ]?store|MemoryStore|memory_search|MemorySearch|update_memories|search_memories|memories\.
+    lines: 10
+  message: memory $1 taken from request input
+  excludePaths:
+  - '**/test/**'
+  - '**/tests/**'
+  - '**/*_test.*'
+  - '**/*.test.*'
+  - '**/*.spec.*'
+  - '**/test_*.py'
+  - '**/fixtures/**'

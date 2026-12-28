@@ -1,0 +1,5 @@
+services:
+  tb:
+    host: azure.ai.toolbox
+    tools:
+      - {type: mcp, name: crm}

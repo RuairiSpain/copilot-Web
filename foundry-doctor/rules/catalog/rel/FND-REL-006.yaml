@@ -111,3 +111,9 @@ notes: >-
   API 2025-09-01-preview. Re-verify before release. The Learn example uses a different preview
   version, but an example is not compatibility evidence and that version is not listed. Stable
   2024-05-01 was checked and lacks circuitBreaker, so it is explicitly unsupported and skipped.
+product: doctor
+dataAccess: control-plane
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

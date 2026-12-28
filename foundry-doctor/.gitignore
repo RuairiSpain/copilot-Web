@@ -13,3 +13,8 @@
 
 # Generated annotate review copies (never commit; azd could discover them)
 *.review/
+
+# Binary written by `go build` in extension/
+/extension/extension
+# Test binaries written by go test -c
+*.test

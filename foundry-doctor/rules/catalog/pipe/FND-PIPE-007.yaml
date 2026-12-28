@@ -1,0 +1,87 @@
+id: FND-PIPE-007
+version: 1
+group: PIPE
+title: No load test
+description: The application uses Foundry but has no load test, so capacity at capacity.peakConcurrentSessions is unproven.
+status: product-opinion
+phases:
+- m3
+inputs:
+- source-code
+basis:
+- opinion
+- operations
+category: nice-to-have
+pillar: performance
+severity:
+  dev: info
+  test: warning
+  prod: error
+compatibility:
+  apiVersions: []
+  preview: false
+  notes: Reads repository files only; no azd, extension or API version dependency.
+evidence:
+  description: Foundry SDK usage in code and no load test (locustfile.py, *.jmx, k6 scripts, load test folders or Azure Load
+    Testing config).
+  confidence: likely
+recommendation: Add a load test at the configured peak concurrent sessions.
+fix: loadtest/locustfile.py
+sources: []
+overlap:
+  decision: native
+  provisional: true
+  coverage: none
+  rationale: No lower-level scanner checks this Foundry-specific pattern; overlap research has not been done yet.
+  research:
+    psrule:
+      state: unresearched
+    azurePolicy:
+      state: unresearched
+    defender:
+      state: unresearched
+    advisor:
+      state: unresearched
+    bicepLinter:
+      state: unresearched
+    checkov:
+      state: unresearched
+implementation:
+  owner: native
+  package: internal/lint/detect
+testability: Offline. Positive and negative fixtures under samples/lint/FND-PIPE-007; an empty repository is not-applicable.
+tests:
+  positive:
+  - samples/lint/FND-PIPE-007/positive
+  negative:
+  - samples/lint/FND-PIPE-007/negative
+  skipped:
+  - empty repository (not-applicable)
+notes: 'Foundry Kit PRD v1 ID: STG-001 (Suite PRD section 9). Platform facts come from the Foundry Kit PRD v1.0 research;
+  copy its source URLs and verification dates into sources when the rule is next revised (Suite PRD 20).'
+product: lint
+dataAccess: source
+packs:
+- lint-pipeline
+fixClass: none
+previewSubject: false
+detector:
+  kind: presence
+  when:
+    patterns:
+    - (?i)azure[.-]ai[.-](projects|agents|inference|evaluation)|AIProjectClient|services\.ai\.azure\.com|openai\.azure\.com|AzureOpenAI
+    languages:
+    - python
+    - csharp
+    - typescript
+    - javascript
+    - java
+    - go
+  files:
+  - '**/locustfile.py'
+  - '**/*.jmx'
+  - '**/k6/**'
+  - '**/*load*test*/**'
+  - '**/loadtest*/**'
+  - '**/*loadtest*.yaml'
+  message: no load test

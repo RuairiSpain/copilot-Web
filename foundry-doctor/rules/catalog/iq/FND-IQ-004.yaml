@@ -124,3 +124,10 @@ notes: >-
   retrieval of the deployment through an API Management endpoint is intentionally skipped. Foundry model
   catalogue embeddings from other providers have no documented dimension table and are not asserted.
   Round-1 fix (2026-10-18): generated skillsets and indexes are read from <kind>Parameters.createdResources. The deployment correlation uses the first host label of resourceUri, which is the account name only for <account>.openai.azure.com style hosts; other hosts do not correlate and give no finding. Unknown API versions are uncertain.
+product: doctor
+dataAccess: data-plane-metadata
+packs:
+- foundry-core
+- foundry-iq
+fixClass: none
+previewSubject: false

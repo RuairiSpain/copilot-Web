@@ -130,3 +130,9 @@ notes: >-
   docs/licence-inventory.md). Secret-looking values (names containing KEY, SECRET, TOKEN, PASSWORD, PWD,
   CONNECTIONSTRING, CREDENTIAL, SAS or SIG) are replaced by a digest after parsing.
   Version 4: uncertain notes (an unusable environment, an environment with a missing value) are returned as uncertain skips next to findings, not dropped. Findings carry a Key: the check kind, the variable name when there is one, and the sorted environment pair, never a value or a value fingerprint, so a rotated value does not resurface a baselined finding.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

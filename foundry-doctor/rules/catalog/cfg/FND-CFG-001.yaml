@@ -205,3 +205,9 @@ notes: >-
   parser calls invalid is also rejected by the library. The required-versions-azd-* findings carry their own
   remediation and fix text (change the range, or upgrade azd) instead of the generic text above. requiredVersions.extensions
   problems are uncertain skips, not findings, and carry no remediation field.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false

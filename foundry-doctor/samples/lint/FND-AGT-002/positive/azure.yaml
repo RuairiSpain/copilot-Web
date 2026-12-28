@@ -1,0 +1,20 @@
+services:
+  tb:
+    host: azure.ai.toolbox
+    tools:
+      - {type: mcp, name: t0}
+      - {type: mcp, name: t1}
+      - {type: mcp, name: t2}
+      - {type: mcp, name: t3}
+      - {type: mcp, name: t4}
+      - {type: mcp, name: t5}
+      - {type: mcp, name: t6}
+      - {type: mcp, name: t7}
+      - {type: mcp, name: t8}
+      - {type: mcp, name: t9}
+      - {type: mcp, name: t10}
+      - {type: mcp, name: t11}
+      - {type: mcp, name: t12}
+      - {type: mcp, name: t13}
+      - {type: mcp, name: t14}
+      - {type: mcp, name: t15}

@@ -20,9 +20,9 @@ func assessCmd(_ context.Context, svc app.Services, exit *int) *cobra.Command {
 
 func assessWAFCmd(svc app.Services, exit *int) *cobra.Command {
 	var (
-		profile, baseline, suppress, audience, format, out, dir, llmProvider string
-		strict, evidencePack, llmExplain                                     bool
-		llmTimeout                                                           time.Duration
+		profile, baseline, suppress, audience, format, out, dir, llmProvider, include string
+		strict, evidencePack, llmExplain                                              bool
+		llmTimeout                                                                    time.Duration
 	)
 	cmd := &cobra.Command{
 		Use:   "waf",
@@ -41,13 +41,14 @@ func assessWAFCmd(svc app.Services, exit *int) *cobra.Command {
 			code, err := app.AssessWAF(cmd.Context(), svc, app.AssessRequest{
 				Dir: dir, Profile: profile, Baseline: baseline, Suppress: suppress,
 				Strict: strict, Audience: app.AssessAudience(audience), Format: format, Out: out, EvidencePack: evidencePack,
-				LLMExplain: llmExplain, LLMProvider: llmProvider, LLMTimeout: llmTimeout,
+				LLMExplain: llmExplain, LLMProvider: llmProvider, LLMTimeout: llmTimeout, Include: include,
 			}, cmd.OutOrStdout())
 			return finish(exit, code, err)
 		},
 	}
 	f := cmd.Flags()
 	f.StringVar(&profile, "profile", "", "curated profile: dev, test or prod (default from config)")
+	f.StringVar(&include, "include", "", "a Foundry Lint JSON report to add as code evidence (lint --format json)")
 	f.StringVar(&baseline, "baseline", "", "baseline file; accepted debt remains visible in the evidence pack")
 	f.StringVar(&suppress, "suppressions", "", "suppressions file (reason, owner and expiry required)")
 	f.BoolVar(&strict, "strict", false, "exit 3 when a skip hid a check (not-applicable, not-implemented and other by-design skips do not count; they stay visible in the report)")

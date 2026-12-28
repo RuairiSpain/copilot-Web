@@ -131,3 +131,9 @@ notes: >-
   establishes the key as the allow-list mechanism for azure.yaml, a missing allow list stays Uncertain and is NOT a
   finding (UNVERIFIED). The spellings allowedTools, allowed-tools, tool_filter and toolFilter are recognised only to
   say they are unconfirmed and not evaluated; they are never treated as an omission or an empty list.
+product: doctor
+dataAccess: source
+packs:
+- foundry-core
+fixClass: none
+previewSubject: false
