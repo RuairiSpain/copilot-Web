@@ -1,11 +1,11 @@
 // id: KQL-ORP-001
-// title: Deployments and tools with no traffic in the window
+// title: Traffic and last-seen time per deployment and tool (zero-traffic resources need an inventory)
 // audience: finops, sre
 // tables: spans
 // attributes: deployment, toolName
 // params: window, maxRows
 // aggregates: true
-// lastVerified: 2026-12-20
+// lastVerified: 2026-12-28
 {{table:spans}}
 | where {{col:time}} > ago({{param:window}})
 | extend deployment = tostring({{col:properties}}["{{attr:deployment}}"]), tool = tostring({{col:properties}}["{{attr:toolName}}"])

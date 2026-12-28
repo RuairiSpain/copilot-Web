@@ -1,14 +1,23 @@
 // id: KQL-SES-001
-// title: Active sessions per 5 minutes
+// title: Peak concurrent sessions per 5 minutes
 // audience: operations
 // tables: spans
 // attributes: sessionId
 // params: window, maxRows
 // aggregates: true
-// lastVerified: 2026-12-20
-{{table:spans}}
+// lastVerified: 2026-12-28
+let Sessions = {{table:spans}}
 | where {{col:time}} > ago({{param:window}})
 | extend session = tostring({{col:properties}}["{{attr:sessionId}}"])
 | where isnotempty(session)
-| summarize activeSessions = dcount(session) by bin({{col:time}}, 5m)
+| summarize startTime = min({{col:time}}), endTime = max({{col:time}} + {{col:duration}} * 1ms) by session;
+// A session is active from its first span start to its last span end. The
+// running sum of +1 at starts and -1 at ends (ends first at equal times) is the
+// number of overlapping sessions; each bucket reports its peak.
+Sessions
+| project ts = startTime, delta = 1
+| union (Sessions | project ts = endTime, delta = -1)
+| order by ts asc, delta asc
+| extend running = row_cumsum(delta)
+| summarize activeSessions = max(running) by {{col:time}} = bin(ts, 5m)
 | take {{param:maxRows}}
