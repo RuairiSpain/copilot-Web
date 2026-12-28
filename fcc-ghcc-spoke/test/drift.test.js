@@ -112,17 +112,15 @@ test('a resource in another cost center is a move: alert, with a move request, n
     assert.equal(find(d, 'unmanaged_object').subject, 'CostCenter:Data');
 });
 
-test('a cost center deleted in GitHub is missing, and the drift that follows from it is not reported separately', function () {
+test('a deleted cost center leaves dependent drift visible without executable repairs', function () {
     var o = f.observedMatching();
     o.costCenters = o.costCenters.filter(function (c) { return c.name !== 'Platform'; });
     o.budgets = [];
     var d = detect(o);
-    /* The team, user and repo that sat in Platform are not listed: they come back when the cost center does. */
-    assert.deepEqual(d.map(function (i) { return i.subject; }), ['Budget:cost_center:Platform', 'CostCenter:Platform']);
-    assert.deepEqual(types(d), ['missing_object', 'missing_object']);
-    assert.equal(types(d).indexOf('membership_changed'), -1);
-    assert.equal(d[0].remediation.operations[0].kind, 'create_budget');
+    assert.deepEqual(d.map(function (i) { return i.subject; }), ['Budget:cost_center:Platform', 'CostCenter:Platform', 'Repo:acme-platform/api', 'Team:platform-eng', 'User:linus']);
+    assert.equal(d[0].remediation, null);
     assert.equal(d[1].remediation.operations[0].kind, 'create_cost_center');
+    d.slice(2).forEach(function (item) { assert.equal(item.remediation, null); });
 });
 
 test('a budget deleted in GitHub is missing and is recreated', function () {
@@ -143,6 +141,7 @@ test('cost centers and budgets GitHub has but ServiceNow does not are unmanaged:
         assert.deepEqual(i.actions, ['adopt']);
         assert.equal(i.remediation, null);
         assert.equal(i.mode, 'report');
+        assert.ok(i.adopt.githubId);
     });
     var capped = detect(o, { modes: { defaults: { unmanaged_object: 'auto' } } });
     assert.equal(capped[0].mode, 'report');
@@ -160,9 +159,38 @@ test('a missing UNALLOCATED fallback is an org baseline problem, reported once',
     var o = f.observedMatching();
     o.costCenters = o.costCenters.filter(function (c) { return c.name !== 'UNALLOCATED-acme-platform'; });
     var d = detect(o);
-    assert.deepEqual(d.map(function (i) { return i.type + ' ' + i.subject; }), ['org_baseline_missing Org:acme-platform']);
+    assert.deepEqual(d.map(function (i) { return i.type + ' ' + i.subject; }), ['org_baseline_missing Org:acme-platform', 'membership_changed Org:acme-platform']);
     assert.equal(d[0].org, 'acme-platform');
     assert.equal(d[0].remediation.operations[0].costCenter, 'UNALLOCATED-acme-platform');
+    assert.equal(d[1].remediation, null);
+});
+
+test('missing target does not hide a move from another cost center', function () {
+    var o = f.observedMatching();
+    o.costCenters = o.costCenters.filter(function (c) { return c.name !== 'Platform'; });
+    o.costCenters.push({ id: 'cc-3', name: 'Data', resources: [{ type: 'User', name: 'linus' }] });
+    var moved = find(detect(o), 'resource_moved');
+    assert.deepEqual(moved.moveRequest, { type: 'User', name: 'linus', from: 'Data', to: 'Platform' });
+});
+
+test('repeated resolved assignments yield one drift item and one new record', function () {
+    var desired = f.desired();
+    var observed = f.observedMatching();
+    desired.fundingTeams.push({ slug: 'other', costCenter: 'Platform' });
+    desired.teamMembers.other = ['ada'];
+    var items = detect(observed, { policy: f.policy({ teamsSupported: false }) }, desired);
+    var ada = items.filter(function (item) { return item.subject === 'User:ada'; });
+    assert.equal(ada.length, 1);
+    assert.equal(lib.reconcileDrift(items, []).create.filter(function (item) { return item.subject === 'User:ada'; }).length, 1);
+});
+
+test('override drift requires a comparison date and ignores expired overrides', function () {
+    var desired = f.desired();
+    desired.budgets.push({ scope: 'override', user: 'linus', amount: 100, preventUsage: true, expiry: '2026-10-01' });
+    assert.throws(function () { lib.detectDrift(desired, f.observedMatching(), { policy: f.policy() }); }, function (e) { return e.kind === 'precondition'; });
+    assert.throws(function () { detect(f.observedMatching(), { today: '2026-02-30' }, desired); }, function (e) { return e.kind === 'precondition'; });
+    assert.equal(detect(f.observedMatching(), {}, desired).some(function (i) { return i.subject === 'Budget:override:linus'; }), false);
+    assert.ok(detect(f.observedMatching(), { today: '2026-10-01' }, desired).some(function (i) { return i.subject === 'Budget:override:linus'; }));
 });
 
 test('an org without the cost_center property defined is a baseline problem with no automatic fix', function () {
@@ -194,6 +222,36 @@ test('repo property drift: edited value, and a mistyped value gets a proposed fi
 
 test('repo properties are not checked when GitHub properties were not read', function () {
     assert.deepEqual(detect(f.observedMatching()), []);
+});
+
+test('a tracked repo typo has a correction as well as the option to accept its observed value', function () {
+    var o = f.observedMatching();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Platfrom' }];
+    var items = detect(o);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].accept.set.costCenterValue, 'Platfrom');
+    assert.equal(items[0].suggestion.proposed, 'Platform');
+    assert.equal(items[0].suggestion.set.costCenterValue, 'Platform');
+    var desired = f.desired();
+    desired.repos[0].costCenterValue = 'Platfrom';
+    items = detect(o, {}, desired).filter(function (item) { return item.type === 'repo_property_drift'; });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].accept.proposed, 'Platform');
+});
+
+test('reconciliation resolves property drift only for observed subjects', function () {
+    var o = f.observedMatching();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Platfrom' }];
+    o.orgProperties = { 'acme-platform': { costCenterDefined: false } };
+    var records = detect(o).map(function (item) { return { key: item.key, state: 'open' }; });
+    var current = f.observedMatching();
+    assert.deepEqual(lib.reconcileDrift(detect(current), records, current).resolve, []);
+    current.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Platform' }];
+    current.orgProperties = { 'acme-platform': { costCenterDefined: true } };
+    assert.deepEqual(lib.reconcileDrift(detect(current), records, current).resolve, records.map(function (r) { return r.key; }).sort());
+    current.repoProperties = [];
+    delete current.orgProperties['acme-platform'];
+    assert.deepEqual(lib.reconcileDrift(detect(current), records, current).resolve, []);
 });
 
 test('modes can be set per org for org-scoped drift, and fall back to the defaults', function () {
