@@ -9,5 +9,8 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "mock": "node mock/server.js"
+  },
+  "devDependencies": {
+    "acorn": "8.15.0"
   }
 }

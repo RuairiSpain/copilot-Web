@@ -127,3 +127,26 @@ test('recorded findings drop emails and fields that name a person', function () 
     assert.equal(out.events[0].login, '[personal data removed]');
     assert.equal(out.events[0].action, 'budget.create');
 });
+
+test('recorded findings also drop user ids, user fields and the user a user-scoped budget names', function () {
+    var out = harness.scrub({
+        budgets: [
+            { id: 'b1', budget_scope: 'user', budget_entity_name: 'grace', user: 'grace', budget_amount: 10 },
+            { id: 'b2', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 10 }
+        ],
+        events: [{ action: 'budget.create', actor_id: 42, user_id: 7, username: 'ada' }],
+        resources: [{ type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme/api' }],
+        body: { users: ['ada', 'grace'] }
+    });
+    assert.equal(out.budgets[0].budget_entity_name, '[personal data removed]');
+    assert.equal(out.budgets[0].user, '[personal data removed]');
+    assert.equal(out.budgets[0].budget_amount, 10);
+    assert.equal(out.budgets[1].budget_entity_name, 'Platform');
+    assert.equal(out.events[0].actor_id, '[personal data removed]');
+    assert.equal(out.events[0].user_id, '[personal data removed]');
+    assert.equal(out.events[0].username, '[personal data removed]');
+    assert.equal(out.events[0].action, 'budget.create');
+    assert.equal(out.resources[0].name, '[personal data removed]');
+    assert.equal(out.resources[1].name, 'acme/api');
+    assert.deepEqual(out.body.users, ['[personal data removed]', '[personal data removed]']);
+});

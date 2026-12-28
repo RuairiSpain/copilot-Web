@@ -187,15 +187,21 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     });
 
     /* Repos with no property or an invalid value, with a likely intended value when one is close. */
-    (observed.repoProperties || []).forEach(function (r) {
-        var best, subject;
-        if (r.value && knownValues[lower(r.value)]) { return; }
-        subject = 'Repo:' + r.org + '/' + r.repo;
-        best = util.nearestName(r.value, knownValues);
-        add(CHECKS.REPO_PROPERTY, subject, 'medium',
-            r.value ? subject + ' has cost_center "' + r.value + '", which matches no cost center' + (best ? '; did you mean "' + best + '"?' : '') : subject + ' has no cost_center property',
-            r.value || '', { value: r.value || null, proposed: best });
-    });
+    (function () {
+        var knownRepos = util.dict();
+        (desired.repos || []).forEach(function (r) { knownRepos[lower(r.org) + '/' + lower(r.repo)] = true; });
+        (observed.repoProperties || []).forEach(function (r) {
+            var best, subject;
+            /* A repo ServiceNow has a record for is drift's job (repo_property_drift), so it is not raised twice. */
+            if (knownRepos[lower(r.org) + '/' + lower(r.repo)]) { return; }
+            if (r.value && knownValues[lower(r.value)]) { return; }
+            subject = 'Repo:' + r.org + '/' + r.repo;
+            best = util.nearestName(r.value, knownValues);
+            add(CHECKS.REPO_PROPERTY, subject, 'medium',
+                r.value ? subject + ' has cost_center "' + r.value + '", which matches no cost center' + (best ? '; did you mean "' + best + '"?' : '') : subject + ' has no cost_center property',
+                r.value || '', { value: r.value || null, proposed: best });
+        });
+    }());
 
     /* Overrides that should have expired but are still in GitHub. */
     (desired.budgets || []).forEach(function (b) {

@@ -95,7 +95,8 @@ function stableStringify(value) {
     if (Array.isArray(value)) {
         return '[' + value.map(stableStringify).join(',') + ']';
     }
-    keys = Object.keys(value).sort();
+    /* JSON.stringify drops keys whose value is undefined, so a plan saved and reloaded must hash the same as the original. */
+    keys = Object.keys(value).sort().filter(function (k) { return value[k] !== undefined && typeof value[k] !== 'function'; });
     return '{' + keys.map(function (k) { return JSON.stringify(k) + ':' + stableStringify(value[k]); }).join(',') + '}';
 }
 
@@ -189,8 +190,16 @@ function planFingerprint(plan) {
 
 /* Throws unless `today` is a real YYYY-MM-DD date. A missing date would silently skip expiry and review checks. */
 function requireToday(today, where) {
-    if (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) {
-        throw new Error(where + ': today is required as YYYY-MM-DD (the engine never reads a clock)');
+    var m, year, month, day, daysInMonth;
+    m = typeof today === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(today) : null;
+    if (m) {
+        year = parseInt(m[1], 10);
+        month = parseInt(m[2], 10);
+        day = parseInt(m[3], 10);
+        daysInMonth = [31, (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    }
+    if (!m || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
+        throw new Error(where + ': today is required as a real calendar date, YYYY-MM-DD (the engine never reads a clock)');
     }
     return today;
 }

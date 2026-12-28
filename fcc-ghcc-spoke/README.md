@@ -16,7 +16,7 @@ The ServiceNow application files (tables, Script Include wrapper, REST Message, 
 
 ## Run
 
-Needs Node 22 or later. No `npm install` is required.
+Needs Node 22 or later. The library, mock and spikes have no dependencies. `npm ci` installs one dev dependency, `acorn`, which the ES5 test uses to parse `lib/`; the other tests run without it.
 
 ```sh
 npm test            # CI runs the suite (.github/workflows/fcc-ghcc-spoke.yml)
@@ -86,11 +86,11 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 ## How the client is built
 
 - **Names are data.** Maps keyed by logins, team slugs, cost center names and property values have no prototype (`util.dict()`), so a user called `constructor` is an ordinary user.
-- **Pagination.** Lists use the server's `has_next_page` or `Link` header. With neither, the client reads until a page is empty or adds nothing new, so a server that ignores `page` costs one extra request, not a thousand.
+- **Pagination.** Lists use the server's `has_next_page` or `Link` header. With neither, the client reads until a page is empty. A non-empty page that repeats the previous one means the server ignores `page`; that is either a complete unpaginated list or a capped one, and the two look the same, so the client throws instead of returning a list that may be truncated. Set `trustUnpaginated` on a client only for an endpoint confirmed in Phase 0 to return its whole list.
 - **Required `sleep`.** The constructor throws without a `sleep(ms)` function (in ServiceNow, one that calls `gs.sleep`), so retries can never fire back to back.
 - **Synchronous.** ServiceNow's `RESTMessageV2` is synchronous and its server runtime may lack Promises, so `GHCCClient` takes a synchronous `transport(req) -> { status, headers, body }`. Tests inject the mock's in-process handler; in ServiceNow the transport wraps a REST Message and adds the credential-alias token. The library never sees the token.
 - **One write path.** Every write goes through `_write`: request number required, kill switch checked, `change_log` entry before and after, errors mapped. Create operations are idempotent (look up first).
-- **Retry.** 429, 502, 503, 504 and rate-limited 403 retry (a 403 counts as rate limited when it has rate-limit headers or its message names a rate limit) with exponential backoff. A server-requested wait longer than `maxDelayMs` throws `throttled` and calls `onThrottle`, which the sync jobs use to pause. A rate-limited 403 with no wait hint is GitHub's secondary limit, which asks for at least a minute, so it throws `throttled` at once with `retryAfterMs: 60000` instead of retrying in a few seconds. A 502, 503 or 504 on POST is not retried, because the object may have been created; `createCostCenter` and `createBudget` read back instead and report `recovered: true` if it exists.
+- **Retry.** 429, 502, 503, 504 and rate-limited 403 retry (a 403 counts as rate limited when it has rate-limit headers or its message names a rate limit) with exponential backoff. A server-requested wait longer than `maxDelayMs` throws `throttled` and calls `onThrottle`, which the sync jobs use to pause. A rate-limited 403 with no wait hint is GitHub's secondary limit, which asks for at least a minute, so it throws `throttled` at once with `retryAfterMs: 60000` instead of retrying in a few seconds. A 502, 503 or 504 on POST is not retried, because the object may have been created; `createCostCenter` and `createBudget` read back instead and report `recovered: true` if it exists (a budget only counts if its amount and stop-usage setting match what was asked). The change log entry for a recovered write has state `recovered`, with the original HTTP failure kept in `diagnostic`, not `error`. `today` must be a real calendar date, so `2026-02-31` is refused.
 
 ## What is confirmed and what is assumed
 

@@ -122,11 +122,26 @@ test('listCostCenters reads every page when there are more than 100 cost centers
     assert.equal(t.client.listCostCenters({ state: 'active' }).length, 150);
 });
 
-test('a list from a server that ignores page and sends no paging signal stops after the repeat', function () {
+test('a repeated page with no paging signal is an error by default, not a list that looks complete', function () {
     var calls = 0;
     var client = new (require('../lib').GHCCClient)({
         enterprise: 'acme',
         sleep: function () {},
+        transport: function () {
+            calls++;
+            return { status: 200, headers: {}, body: { costCenters: [{ id: 'cc-1', name: 'x', state: 'active', resources: [] }, { id: 'cc-2', name: 'y', state: 'active', resources: [] }] } };
+        }
+    });
+    assert.throws(function () { client.listCostCenters(); }, function (e) { return e.kind === 'unknown' && /truncated/.test(e.message); });
+    assert.equal(calls, 2);
+});
+
+test('trustUnpaginated accepts a repeated page as the whole list, after two requests', function () {
+    var calls = 0;
+    var client = new (require('../lib').GHCCClient)({
+        enterprise: 'acme',
+        sleep: function () {},
+        trustUnpaginated: true,
         transport: function () {
             calls++;
             return { status: 200, headers: {}, body: { costCenters: [{ id: 'cc-1', name: 'x', state: 'active', resources: [] }, { id: 'cc-2', name: 'y', state: 'active', resources: [] }] } };
@@ -160,4 +175,53 @@ test('a rate-limited 403 with no wait hint is handed to the caller as a one minu
     assert.equal(seen.length, 1);
     assert.equal(seen[0].retryAfterMs, 60000);
     assert.deepEqual(t.sleeps, []);
+});
+
+test('a recovered create is logged as recovered with the original failure kept as a diagnostic', function () {
+    var t = h.setup();
+    var real = require('../mock/server').inProcessTransport(t.mock);
+    var failedOnce = false;
+    var client = new (require('../lib').GHCCClient)({
+        enterprise: 'acme',
+        changeLog: t.changeLog,
+        sleep: function () {},
+        transport: function (req) {
+            var res = real(req);
+            if (req.method === 'POST' && !failedOnce) {
+                failedOnce = true;
+                return { status: 504, headers: {}, body: { message: 'gateway timeout' } };
+            }
+            return res;
+        }
+    });
+    client.createCostCenter({ name: 'Platform' }, h.REQ);
+    var entry = t.changeLog.entries[0];
+    assert.equal(entry.state, 'recovered');
+    assert.equal(entry.error, null);
+    assert.match(entry.diagnostic, /504/);
+});
+
+test('a budget read-back only counts as recovery when amount and stop usage match what was asked', function () {
+    var t = h.setup();
+    var real = require('../mock/server').inProcessTransport(t.mock);
+    var asked = { budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 500, prevent_further_usage: true };
+    var mode = 'matching';
+    var client = new (require('../lib').GHCCClient)({
+        enterprise: 'acme',
+        changeLog: t.changeLog,
+        sleep: function () {},
+        transport: function (req) {
+            if (req.method === 'POST' && /budgets/.test(req.path)) {
+                var other = mode === 'matching' ? asked : { budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 9000, prevent_further_usage: false };
+                real({ method: 'POST', path: req.path, headers: req.headers, body: other });
+                return { status: 504, headers: {}, body: { message: 'gateway timeout' } };
+            }
+            return real(req);
+        }
+    });
+    assert.equal(client.createBudget(asked, h.REQ).recovered, true);
+    t.mock.reset();
+    mode = 'different';
+    assert.throws(function () { client.createBudget(asked, h.REQ); }, function (e) { return e.kind === 'transient'; });
+    assert.equal(t.changeLog.entries[t.changeLog.entries.length - 1].state, 'error');
 });

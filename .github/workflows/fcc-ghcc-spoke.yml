@@ -1,6 +1,6 @@
 name: fcc-ghcc-spoke
 
-# The ServiceNow spoke library is plain Node with no dependencies, so it only runs when it changes.
+# The ServiceNow spoke library is plain Node with one dev dependency (acorn), so pushes to main only run it when it changes.
 on:
   push:
     branches: [main]
@@ -25,5 +25,7 @@ jobs:
         with:
           node-version: 22
 
-      # Includes test/es5.test.js, which keeps lib/ ES5-only for the ServiceNow Script Include.
+      # The only dependency is acorn, a dev dependency that test/es5.test.js uses to keep lib/ ES5-only.
+      - run: npm ci
+
       - run: npm test

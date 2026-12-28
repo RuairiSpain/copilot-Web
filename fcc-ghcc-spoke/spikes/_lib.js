@@ -16,7 +16,8 @@ var KEPT_HEADERS = ['retry-after', 'link', 'x-github-request-id', 'x-ratelimit-l
 var REAL_API = 'https://api.github.com';
 var LOCAL_HOSTS = { '127.0.0.1': true, 'localhost': true, '[::1]': true };
 /* Keys whose values identify a person. Recorded findings keep the shape of these fields but not the value. */
-var PERSONAL_KEYS = /^(email|actor|actor_login|actor_ip|actor_location|login|ip|user_agent)$/i;
+var PERSONAL_KEYS = /^(email|actor|actor_id|actor_login|actor_ip|actor_location|login|username|user|user_id|ip|user_agent)$/i;
+var REMOVED = '[personal data removed]';
 var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /* Deep copy with personal fields and anything shaped like an email replaced. */
@@ -34,8 +35,20 @@ function scrub(value) {
     out = {};
     for (k in value) {
         if (Object.prototype.hasOwnProperty.call(value, k)) {
-            out[k] = PERSONAL_KEYS.test(k) && value[k] ? '[personal data removed]' : scrub(value[k]);
+            if (/^users$/i.test(k) && Array.isArray(value[k])) {
+                /* Keep the shape of a user list (the spikes study it) but not the people in it. */
+                out[k] = value[k].map(function (entry) { return typeof entry === 'string' ? REMOVED : scrub(entry); });
+            } else {
+                out[k] = PERSONAL_KEYS.test(k) && value[k] ? REMOVED : scrub(value[k]);
+            }
         }
+    }
+    /* Fields that hold a person only in some objects: a user-scoped budget names its user, and a User resource is one. */
+    if (value.budget_scope === 'user' && out.budget_entity_name) {
+        out.budget_entity_name = REMOVED;
+    }
+    if (value.type === 'User' && out.name) {
+        out.name = REMOVED;
     }
     return out;
 }

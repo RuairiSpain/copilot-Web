@@ -287,3 +287,15 @@ test('usage dated later in the same month than today is ignored', function () {
     assert.equal(one(detect(clean(), usage, { today: '2026-10-20' }), 'budget_threshold'), undefined);
     assert.equal(one(detect(clean(), usage, { today: '2026-10-25' }), 'budget_threshold').details.level, 100);
 });
+
+test('a repo ServiceNow has a record for is reported once, as drift, not also as an anomaly', function () {
+    var o = clean();
+    o.repoProperties = [
+        { org: 'acme-platform', repo: 'api', value: 'Platfrom' },
+        { org: 'acme-platform', repo: 'stray', value: 'Platfrom' }
+    ];
+    var items = detect(o).filter(function (i) { return i.check === 'repo_property'; });
+    assert.deepEqual(items.map(function (i) { return i.subject; }), ['Repo:acme-platform/stray']);
+    var drift = lib.detectDrift(f.desired(), o, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.type === 'repo_property_drift'; });
+    assert.deepEqual(drift.map(function (i) { return i.subject; }), ['Repo:acme-platform/api']);
+});

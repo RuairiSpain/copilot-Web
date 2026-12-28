@@ -43,17 +43,20 @@ function createMemoryChangeLog() {
                 state: 'pending',
                 status: null,
                 response: null,
-                error: null
+                error: null,
+                diagnostic: null
             };
             entries.push(record);
             return record.id;
         },
         finish: function (id, result) {
             var record = entries[id - 1];
-            record.state = result.error ? 'error' : 'done';
+            /* recovered: the write failed ambiguously, then a read-back showed it had taken effect. */
+            record.state = result.error ? 'error' : (result.recovered ? 'recovered' : 'done');
             record.status = result.status;
             record.response = redact(result.response);
             record.error = result.error || null;
+            record.diagnostic = result.diagnostic || null;
         }
     };
 }
