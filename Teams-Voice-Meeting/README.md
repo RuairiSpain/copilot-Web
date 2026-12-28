@@ -86,7 +86,7 @@ Other commands: `teams-voice calendar list` shows the meetings it sees; `teams-v
 
 **Calendar mode limit.** The join uses Graph service-hosted media, so the agent appears in the meeting but has no live audio
 stream to Foundry. Live audio needs application-hosted media: Microsoft's media SDK (.NET, and in the EchoBot sample
-Windows with a public IP, ports and a certificate) bridging 16 kHz PCM audio to a voice model. That bridge is not built.
+Windows with a public IP, ports and a certificate) bridging 16 kHz PCM audio to a voice model. That bridge is not built; see [docs/audio-bridge-scope.md](docs/audio-bridge-scope.md) for the options, effort and spikes.
 Until it is, use calendar mode to prove the scheduling and join, or use `invite` mode for a working voice.
 
 **Unverified in calendar mode:** the organizer-meeting join body (built the way the EchoBot sample does), whether the
