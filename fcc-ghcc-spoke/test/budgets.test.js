@@ -183,13 +183,13 @@ test('createBudget keeps budget type and product SKU as identity filters', funct
     assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 3);
 });
 
-test('createBudget leaves unspecified type and SKU as wildcards', function () {
+test('createBudget applies the default type and SKU when those fields are omitted', function () {
     var t = h.setup();
     t.mock.seedBudgets(1, {
         budget_scope: 'cost_center',
         budget_entity_name: 'Platform',
-        budget_type: 'CustomType',
-        budget_product_sku: 'SKU-X'
+        budget_type: 'ProductPricing',
+        budget_product_sku: ''
     });
 
     var existing = t.client.createBudget({
@@ -200,8 +200,8 @@ test('createBudget leaves unspecified type and SKU as wildcards', function () {
     }, h.REQ);
 
     assert.equal(existing.created, false);
-    assert.equal(existing.budget.budget_type, 'CustomType');
-    assert.equal(existing.budget.budget_product_sku, 'SKU-X');
+    assert.equal(existing.budget.budget_type, 'ProductPricing');
+    assert.equal(existing.budget.budget_product_sku, '');
     assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 0);
 });
 

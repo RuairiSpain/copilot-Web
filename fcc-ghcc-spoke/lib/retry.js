@@ -41,7 +41,10 @@ function send(transport, req, opts) {
     while (true) {
         attempt++;
         resp = transport(req);
-        if (resp.status < 400 || !shouldRetry(resp)) {
+        var method = req && req.method ? String(req.method).toUpperCase() : '';
+        var ambiguousPostFailure = method === 'POST' &&
+            (resp.status === 502 || resp.status === 503 || resp.status === 504);
+        if (resp.status < 400 || !shouldRetry(resp) || ambiguousPostFailure) {
             return { response: resp, attempts: attempt };
         }
         var wait = serverDelayMs(resp, opts.now());
@@ -57,7 +60,26 @@ function send(transport, req, opts) {
         if (wait === null) {
             wait = Math.min(opts.maxDelayMs, opts.baseDelayMs * Math.pow(2, attempt - 1));
         }
-        opts.sleep(wait);
+        if (typeof opts.sleep !== 'function') {
+            throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'a synchronous sleep function is required to retry', {
+                status: resp.status,
+                body: resp.body
+            });
+        }
+        var sleepResult = opts.sleep(wait);
+        var sleepThen = sleepResult && (typeof sleepResult === 'object' || typeof sleepResult === 'function') ?
+            sleepResult.then : null;
+        if (typeof sleepThen === 'function') {
+            try {
+                sleepThen.call(sleepResult, null, function () {});
+            } catch (e) {
+                /* The adapter is invalid either way; do not proceed asynchronously. */
+            }
+            throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'the sleep function must complete synchronously', {
+                status: resp.status,
+                body: resp.body
+            });
+        }
     }
 }
 
@@ -66,7 +88,12 @@ function throwThrottled(resp, waitMs, attempt, opts) {
     if (opts.onThrottle) {
         opts.onThrottle(info);
     }
-    throw new errors.GHCCError(errors.KINDS.THROTTLED, 'GitHub throttled the request (HTTP ' + resp.status + ')', info);
+    throw new errors.GHCCError(errors.KINDS.THROTTLED, 'GitHub throttled the request (HTTP ' + resp.status + ')', {
+        status: resp.status,
+        body: resp.body,
+        retryAfterMs: waitMs,
+        attempts: attempt
+    });
 }
 
 module.exports = {
