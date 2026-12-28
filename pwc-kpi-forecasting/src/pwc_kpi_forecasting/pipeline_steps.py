@@ -589,16 +589,19 @@ def financial_year_projection(
     weights["available"] = weights["hours"] / wide["Utilisation"].where(usable)
     unknown_utilisation = wide["ChargeableHours"].eq(0) & wide["Utilisation"].eq(0)
     weights["unknown_utilisation"] = unknown_utilisation.astype(int)
-    if (
-        "PositiveRevenueWeight" in wide.columns
-        and "DebtorNumerator" in wide.columns
-        and wide["PositiveRevenueWeight"].notna().any()
-    ):
-        weights["revenue"] = wide["PositiveRevenueWeight"]
-        weights["debt"] = wide["DebtorNumerator"]
-    else:
-        weights["revenue"] = wide["Revenue"].clip(lower=0).where(wide["DebtorDays"].notna())
-        weights["debt"] = wide["DebtorDays"] * weights["revenue"]
+    fallback_revenue = wide["Revenue"].clip(lower=0).where(wide["DebtorDays"].notna())
+    component_revenue = (
+        wide["PositiveRevenueWeight"]
+        if "PositiveRevenueWeight" in wide.columns
+        else pd.Series(index=wide.index, dtype=float)
+    )
+    component_debt = (
+        wide["DebtorNumerator"]
+        if "DebtorNumerator" in wide.columns
+        else pd.Series(index=wide.index, dtype=float)
+    )
+    weights["revenue"] = component_revenue.combine_first(fallback_revenue)
+    weights["debt"] = component_debt.combine_first(wide["DebtorDays"] * weights["revenue"])
     parts = weights.groupby(level=index).sum()
     total = weights.groupby(level=["node_id", "fiscal_year"]).sum()
 

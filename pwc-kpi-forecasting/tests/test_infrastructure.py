@@ -45,7 +45,7 @@ def test_retention_keeps_accepted_notifications():
     project = Path(__file__).parents[1]
     schema = (project / "src/pwc_kpi_forecasting/operations/schema.sql").read_text()
     delivery = (project / "src/pwc_kpi_forecasting/operations/delivery.py").read_text()
-    assert "('delivered', 'submitted', 'suppressed', 'discarded')" in schema
+    assert "('delivered', 'suppressed', 'discarded')" in schema
     retention_clause = schema[schema.index("item.state IN") : schema.index("@notifications int")]
     assert "'accepted'" not in retention_clause
     assert "except StoreConflict:" in delivery

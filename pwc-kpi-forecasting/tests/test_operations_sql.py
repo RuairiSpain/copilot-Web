@@ -205,7 +205,7 @@ def test_email_is_submitted_with_table_and_shared_text(world):
         return "One unit explains most of it."
 
     counts = world.courier(explainer).run()
-    assert counts == {"accepted": 2, "submitted": 2}
+    assert counts == {"accepted": 2, "submitted": 2, "unconfirmed_submission": 2}
     assert len(facts) == 1 and facts[0].level == "profit centre" and facts[0].children == 2
     email = world.sent[0][2]
     assert "One unit explains most of it." in email.text_body and "<table>" in email.html_body
@@ -222,7 +222,12 @@ def test_a_broken_language_model_does_not_stop_the_alert(world):
         raise RuntimeError("no model")
 
     counts = world.courier(explainer).run()
-    assert counts == {"without_llm_text": 1, "accepted": 1, "submitted": 1}
+    assert counts == {
+        "without_llm_text": 1,
+        "accepted": 1,
+        "submitted": 1,
+        "unconfirmed_submission": 1,
+    }
     assert world.parent in world.sent[0][2].text_body
 
 
@@ -234,7 +239,12 @@ def test_permission_is_checked_again_when_sending(world):
         cursor.execute("DELETE kpi.access_role_member WHERE user_id = ?", (moved,))
         cursor.execute("UPDATE kpi.app_user SET active = 0 WHERE user_id = ?", (left,))
     counts = world.courier().run()
-    assert counts == {"suppressed": 3, "accepted": 1, "submitted": 1}
+    assert counts == {
+        "suppressed": 3,
+        "accepted": 1,
+        "submitted": 1,
+        "unconfirmed_submission": 1,
+    }
     assert len(world.sent) == 1 and world.sent[0][1] != "a@other.com"
     assert foreign
 
@@ -261,13 +271,40 @@ def test_an_unknown_outcome_is_repeated_only_after_the_provider_denies_it(world)
     assert world.states() == ["dead_lettered"]
 
 
+def test_aged_ambiguous_submission_is_escalated_without_resend(world):
+    world.person()
+    world.detect()
+    result = world.courier().run()
+    assert result["submitted"] == 1
+    assert len(world.sent) == 1
+    world.now += timedelta(hours=25)
+    result = world.courier().run()
+    assert "reconciliation_required" in result
+    assert world.states() == ["reconciliation_required"]
+    assert len(world.sent) == 1
+
+
+def test_aged_unknown_status_is_escalated_without_resend(world):
+    world.person()
+    world.detect()
+    world.answers = [SendResult("unknown", "http_0")]
+    world.courier().run()
+    first = world.sent[0][0]
+    world.statuses[first] = "unavailable"
+    world.now += timedelta(hours=7)
+    result = world.courier().run()
+    assert "reconciliation_required" in result
+    assert world.states() == ["reconciliation_required"]
+    assert len(world.sent) == 1
+
+
 def test_an_unknown_outcome_that_arrived_is_never_repeated(world):
     world.person()
     world.detect()
     world.answers = [SendResult("unknown", "http_504")]
     world.courier().run()
     world.now += timedelta(minutes=5)
-    assert world.courier().run() == {"submitted": 1}
+    assert world.courier().run() == {"submitted": 1, "unconfirmed_submission": 1}
     assert len(world.sent) == 1
 
 
@@ -301,6 +338,7 @@ def test_a_rate_limit_pauses_everything_and_costs_no_attempt(world):
     world.answers = [SendResult("throttled", "http_429", 30)] * 3
     counts = world.courier().run()
     assert counts["queued"] == 3 and counts["submitted"] == 2
+    assert counts["unconfirmed_submission"] == 2
     assert world.now - NOW >= timedelta(seconds=90)
     attempts = world.admin.query("SELECT MAX(attempts) FROM kpi.notification")[0][0]
     assert attempts == 1

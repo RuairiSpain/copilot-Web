@@ -35,6 +35,7 @@ LEASE_SECONDS = 600
 # The provider may register an operation shortly after it lost the answer.
 UNKNOWN_GRACE = timedelta(seconds=60)
 UNKNOWN_LIMIT = timedelta(hours=6)
+SUBMISSION_CONFIRMATION_LIMIT = timedelta(hours=24)
 QUEUE_LIMIT = timedelta(hours=24)
 
 Clock = Callable[[], datetime]
@@ -286,7 +287,25 @@ class Courier:
             elif status == "submitted":
                 finish_if_current(message, state.UNKNOWN, state.SUBMITTED)
             elif status == "running":
-                continue
+                if now - message.updated_at > UNKNOWN_LIMIT:
+                    finish_if_current(
+                        message,
+                        state.UNKNOWN,
+                        state.RECONCILIATION_REQUIRED,
+                        reason="ambiguous_submission_age",
+                    )
+                else:
+                    self.counts["unconfirmed_submission"] += 1
+            elif status == "unavailable":
+                if now - message.updated_at > UNKNOWN_LIMIT:
+                    finish_if_current(
+                        message,
+                        state.UNKNOWN,
+                        state.RECONCILIATION_REQUIRED,
+                        reason="provider_status_unavailable",
+                    )
+                else:
+                    self.counts["unconfirmed_submission"] += 1
         for message in self.store.in_state(state.ACCEPTED, updated_before=now):
             status = self.email.status(message.operation_id)
             if status == "failed":
@@ -299,6 +318,45 @@ class Courier:
                 )
             elif status == "submitted":
                 finish_if_current(message, state.ACCEPTED, state.SUBMITTED)
+            elif status in {"running", "missing", "unavailable"}:
+                if now - message.updated_at > SUBMISSION_CONFIRMATION_LIMIT:
+                    finish_if_current(
+                        message,
+                        state.ACCEPTED,
+                        state.RECONCILIATION_REQUIRED,
+                        reason="provider_status_unconfirmed",
+                    )
+                else:
+                    self.counts["unconfirmed_submission"] += 1
+        for message in self.store.in_state(
+            state.SUBMITTED, updated_before=now - SUBMISSION_CONFIRMATION_LIMIT
+        ):
+            status = self.email.status(message.operation_id)
+            if status == "failed":
+                finish_if_current(
+                    message,
+                    state.SUBMITTED,
+                    state.PERMANENT_FAILURE,
+                    state.DEAD_LETTERED,
+                    reason="provider_reported_failure",
+                )
+            else:
+                finish_if_current(
+                    message,
+                    state.SUBMITTED,
+                    state.RECONCILIATION_REQUIRED,
+                    reason="recipient_delivery_unconfirmed",
+                )
+        for message in self.store.in_state(state.SUBMITTED, updated_before=now):
+            self.counts["unconfirmed_submission"] += 1
+            LOGGER.warning(
+                "Submission delivery remains unconfirmed",
+                extra={
+                    "event_code": "recipient_delivery_unconfirmed",
+                    "notification_id": str(message.notification_id),
+                    "operation_id": str(message.operation_id),
+                },
+            )
 
     def alert_administrators(self) -> bool:
         """Email the administrators about a backlog, at most once in each cooldown."""

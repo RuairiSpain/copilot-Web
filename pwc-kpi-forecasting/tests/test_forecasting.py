@@ -249,7 +249,7 @@ def test_historical_parent_debt_uses_positive_child_revenue():
                 "node_id": "P",
                 "kpi": "DebtorDays",
                 "month_start": pd.Timestamp("2027-05-01"),
-                "forecast_value": 10.0,
+                "forecast_value": 100.0,
             },
             {
                 "node_id": "P",
@@ -267,14 +267,15 @@ def test_historical_parent_debt_uses_positive_child_revenue():
                 "node_id": "P",
                 "kpi": "DebtorNumerator",
                 "month_start": pd.Timestamp("2027-05-01"),
-                "forecast_value": 500.0,
+                "forecast_value": 5000.0,
             },
         ]
     )
     hierarchy = pd.DataFrame(
         [
             {"node_id": "P", "parent_node_id": "", "level": "L1"},
-            {"node_id": "pc", "parent_node_id": "P", "level": "L3"},
+            {"node_id": "line", "parent_node_id": "P", "level": "L2"},
+            {"node_id": "pc", "parent_node_id": "line", "level": "L3"},
             {"node_id": "c1", "parent_node_id": "pc", "level": "L4"},
             {"node_id": "c2", "parent_node_id": "pc", "level": "L4"},
         ]
@@ -283,7 +284,7 @@ def test_historical_parent_debt_uses_positive_child_revenue():
     result = financial_year_projection(history, monthly, future, hierarchy=hierarchy)
     debt = result[(result["node_id"] == "P") & (result["kpi"] == "DebtorDays")]
     assert debt["projected_fy_actual"].notna().any()
-    assert debt["projected_fy_actual"].iloc[0] == pytest.approx((1000.0 + 500.0) / (100.0 + 50.0))
+    assert debt["projected_fy_actual"].iloc[0] == pytest.approx(40.0)
 
 
 def test_annual_debt_days_preserve_positive_revenue_components():

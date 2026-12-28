@@ -245,6 +245,14 @@ def test_submission_success_is_terminal_but_not_recipient_delivery():
 
     delivery_transition(DeliveryState.UNKNOWN, DeliveryState.SUBMITTED)
     delivery_transition(DeliveryState.ACCEPTED, DeliveryState.SUBMITTED)
+    delivery_transition(
+        DeliveryState.UNKNOWN,
+        DeliveryState.RECONCILIATION_REQUIRED,
+    )
+    delivery_transition(
+        DeliveryState.ACCEPTED,
+        DeliveryState.RECONCILIATION_REQUIRED,
+    )
 
 
 def test_explainer_ignores_unusable_answers(monkeypatch):

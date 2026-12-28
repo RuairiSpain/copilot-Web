@@ -30,6 +30,7 @@ class DeliveryState(StrEnum):
     UNKNOWN = "provider_submission_unknown"
     ACCEPTED = "accepted"
     SUBMITTED = "submitted"
+    RECONCILIATION_REQUIRED = "reconciliation_required"
     DELIVERED = "delivered"
     TRANSIENT_FAILURE = "transient_failure"
     PERMANENT_FAILURE = "permanent_failure"
@@ -218,14 +219,20 @@ def delivery_transition(
         DeliveryState.UNKNOWN: {
             DeliveryState.ACCEPTED,
             DeliveryState.SUBMITTED,
+            DeliveryState.RECONCILIATION_REQUIRED,
             DeliveryState.DEAD_LETTERED,
         },
         DeliveryState.ACCEPTED: {
             DeliveryState.DELIVERED,
             DeliveryState.SUBMITTED,
+            DeliveryState.RECONCILIATION_REQUIRED,
             DeliveryState.PERMANENT_FAILURE,
         },
-        DeliveryState.SUBMITTED: set(),
+        DeliveryState.SUBMITTED: {
+            DeliveryState.PERMANENT_FAILURE,
+            DeliveryState.RECONCILIATION_REQUIRED,
+        },
+        DeliveryState.RECONCILIATION_REQUIRED: set(),
         DeliveryState.TRANSIENT_FAILURE: {DeliveryState.QUEUED, DeliveryState.DEAD_LETTERED},
         DeliveryState.PERMANENT_FAILURE: {DeliveryState.DEAD_LETTERED},
         DeliveryState.DEAD_LETTERED: {DeliveryState.QUEUED, DeliveryState.DISCARDED},

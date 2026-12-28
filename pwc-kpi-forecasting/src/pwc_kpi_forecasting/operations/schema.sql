@@ -223,7 +223,7 @@ BEGIN
     DELETE item FROM kpi.notification AS item
         JOIN kpi.anomaly AS event ON event.anomaly_id = item.anomaly_id
         WHERE item.updated_at < @notifications_before
-          AND item.state IN ('delivered', 'submitted', 'suppressed', 'discarded')
+          AND item.state IN ('delivered', 'suppressed', 'discarded')
           AND NOT EXISTS (SELECT 1 FROM @hold WHERE id IN (event.load_id, event.run_id));
     DECLARE @notifications int = @@ROWCOUNT;
     DELETE event FROM kpi.anomaly AS event
