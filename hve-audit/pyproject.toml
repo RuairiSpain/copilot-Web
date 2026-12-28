@@ -1,0 +1,9 @@
+[project]
+name = "hve-audit"
+version = "0.1.0"
+description = "GitHub-native evidence-driven SDLC governance accelerator"
+requires-python = ">=3.12"
+
+[tool.hve-audit]
+policy-schema = "schemas/policy.schema.json"
+evidence-schema = "schemas/evidence.schema.json"

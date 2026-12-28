@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "evidence-v1.schema.json",
+  "title": "HVE Audit evidence snapshot",
+  "description": "Proposed evidence record; archive and validation workflows are not implemented yet.",
+  "type": "object",
+  "required": ["schemaVersion", "source", "change", "artifacts"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1"
+    },
+    "source": {
+      "type": "object",
+      "required": ["repository", "commitSha", "treeSha"],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commitSha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "treeSha": {
+          "$ref": "#/$defs/gitObjectId"
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": ["pullRequestNumber", "baseSha", "finalHeadSha"],
+      "additionalProperties": false,
+      "properties": {
+        "pullRequestNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "baseSha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "finalHeadSha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "reviewedCommitSha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "testExecutionSha": {
+          "$ref": "#/$defs/gitObjectId"
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "path", "sha256", "generatedAt"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "requirements",
+              "research",
+              "plan",
+              "architecture",
+              "review",
+              "tests",
+              "security",
+              "approval",
+              "implementation"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "gitObjectId": {
+      "type": "string",
+      "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+    }
+  }
+}
