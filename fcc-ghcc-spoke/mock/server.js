@@ -63,7 +63,7 @@ function createMock(options) {
         supportBudgetExpiry: !!opts.supportBudgetExpiry,
         /* Requests allowed before a rate-limit response; 0 disables limiting and rate-limit headers. */
         rateLimit: opts.rateLimit || 0,
-        maxPerPage: 100
+        maxPerPage: opts.maxPerPage || 100
     };
     var state;
     var faults;
@@ -143,6 +143,8 @@ function createMock(options) {
     function listCostCenters(query) {
         var wanted = query.get('state');
         var out = [];
+        var perPage = Math.min(parseInt(query.get('per_page') || '30', 10) || 30, config.maxPerPage);
+        var page = Math.max(parseInt(query.get('page') || '1', 10) || 1, 1);
         var i, c;
         for (i = 0; i < state.costCenters.length; i++) {
             c = state.costCenters[i];
@@ -150,7 +152,11 @@ function createMock(options) {
                 out.push(c);
             }
         }
-        return reply(200, { costCenters: out });
+        var start = (page - 1) * perPage;
+        return reply(200, {
+            costCenters: out.slice(start, start + perPage),
+            has_next_page: start + perPage < out.length
+        });
     }
 
     function createCostCenter(body) {
@@ -571,6 +577,18 @@ function createMock(options) {
                     }
                 }
                 state.budgets.push(b);
+            }
+        },
+        seedCostCenters: function (n, template) {
+            var i, c, k;
+            for (i = 0; i < n; i++) {
+                c = { id: id('cc'), name: 'Cost center ' + i, state: 'active', azure_subscription: null, resources: [] };
+                for (k in template || {}) {
+                    if (Object.prototype.hasOwnProperty.call(template, k)) {
+                        c[k] = template[k];
+                    }
+                }
+                state.costCenters.push(c);
             }
         },
         setUserStates: function (budgetId, states) {

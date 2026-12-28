@@ -74,6 +74,137 @@ test('createBudget is idempotent on scope and entity', function () {
     assert.equal(posts.length, 1);
 });
 
+test('createBudget uses planner identity semantics for scope and entity', function () {
+    var t = h.setup();
+    var first = t.client.createBudget({
+        budget_scope: 'cost_center',
+        budget_entity_name: 'Platform',
+        budget_type: 'ProductPricing',
+        budget_product_sku: 'SKU-A',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+    t.mock.state.budgets[0].budget_entity_name = 'PLATFORM';
+
+    var existing = t.client.createBudget({
+        budget_scope: 'cost_center',
+        budget_entity_name: 'platform',
+        budget_type: 'ProductPricing',
+        budget_product_sku: 'SKU-A',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+
+    assert.equal(existing.created, false, 'entity names match without case sensitivity');
+    assert.equal(existing.budget.id, first.budget.id);
+
+    t.mock.state.budgets[0].budget_scope = 'COST_CENTER';
+    var differentScopeCase = t.client.createBudget({
+        budget_scope: 'cost_center',
+        budget_entity_name: 'platform',
+        budget_type: 'ProductPricing',
+        budget_product_sku: 'SKU-A',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+    assert.equal(differentScopeCase.created, true, 'scope comparison remains case-sensitive like budgetmap.identity');
+    assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 2);
+});
+
+test('createBudget matches user identities case-insensitively', function () {
+    var t = h.setup();
+    var first = t.client.createBudget({
+        budget_scope: 'user',
+        user: 'Ada',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+
+    var existing = t.client.createBudget({
+        budget_scope: 'user',
+        user: 'ADA',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+
+    assert.equal(existing.created, false);
+    assert.equal(existing.budget.id, first.budget.id);
+    assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 1);
+});
+
+test('createBudget ignores entity differences for user-scope identities', function () {
+    var t = h.setup();
+    var first = t.client.createBudget({
+        budget_scope: 'user',
+        budget_entity_name: 'First entity',
+        user: 'ada',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+
+    var existing = t.client.createBudget({
+        budget_scope: 'user',
+        budget_entity_name: 'Second entity',
+        user: 'ADA',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+
+    assert.equal(existing.created, false);
+    assert.equal(existing.budget.id, first.budget.id);
+    assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 1);
+});
+
+test('createBudget keeps budget type and product SKU as identity filters', function () {
+    var t = h.setup();
+    var base = {
+        budget_scope: 'cost_center',
+        budget_entity_name: 'Platform',
+        budget_type: 'ProductPricing',
+        budget_product_sku: 'SKU-A',
+        budget_amount: 500,
+        prevent_further_usage: true
+    };
+    var first = t.client.createBudget(base, h.REQ);
+    var same = t.client.createBudget(Object.assign({}, base, {
+        budget_entity_name: 'platform'
+    }), h.REQ);
+    var otherSku = t.client.createBudget(Object.assign({}, base, {
+        budget_product_sku: 'SKU-B'
+    }), h.REQ);
+    var otherType = t.client.createBudget(Object.assign({}, base, {
+        budget_type: 'ProductUsage'
+    }), h.REQ);
+
+    assert.equal(same.created, false);
+    assert.equal(same.budget.id, first.budget.id);
+    assert.equal(otherSku.created, true);
+    assert.equal(otherType.created, true);
+    assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 3);
+});
+
+test('createBudget applies the default type and SKU when those fields are omitted', function () {
+    var t = h.setup();
+    t.mock.seedBudgets(1, {
+        budget_scope: 'cost_center',
+        budget_entity_name: 'Platform',
+        budget_type: 'ProductPricing',
+        budget_product_sku: ''
+    });
+
+    var existing = t.client.createBudget({
+        budget_scope: 'cost_center',
+        budget_entity_name: 'platform',
+        budget_amount: 500,
+        prevent_further_usage: true
+    }, h.REQ);
+
+    assert.equal(existing.created, false);
+    assert.equal(existing.budget.budget_type, 'ProductPricing');
+    assert.equal(existing.budget.budget_product_sku, '');
+    assert.equal(t.mock.requests.filter(function (r) { return r.method === 'POST'; }).length, 0);
+});
+
 test('updateBudget and deleteBudget write through the gate; delete of a missing budget is not an error', function () {
     var t = h.setup();
     var created = t.client.createBudget({ budget_scope: 'enterprise', budget_amount: 1000, prevent_further_usage: true }, h.REQ);
