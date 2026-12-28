@@ -1,0 +1,66 @@
+table 'Scope Grants'
+	isHidden
+
+	column principal_name
+		dataType: string
+		sourceColumn: principal_name
+		summarizeBy: none
+
+	column tenant_security_key
+		dataType: string
+		sourceColumn: tenant_security_key
+		summarizeBy: none
+
+	column cost_center_security_key
+		dataType: string
+		sourceColumn: cost_center_security_key
+		summarizeBy: none
+
+	column allow_unallocated
+		dataType: boolean
+		sourceColumn: allow_unallocated
+		summarizeBy: none
+
+	partition 'Scope Grants' = m
+		mode: import
+		source =
+				let
+				    Parameters = {AnalyticsServer, AnalyticsDatabase, GrantsTable},
+				    Output =
+				        if List.Contains(Parameters, "") then
+				            error "Grant connection parameters are required."
+				        else
+				            let
+				                Source = Sql.Database(AnalyticsServer, AnalyticsDatabase),
+				                Data = Source{[Schema="dbo", Item=GrantsTable]}[Data],
+				                Selected = Table.SelectColumns(
+				                    Data,
+				                    {"principal_name", "tenant_security_key", "cost_center_security_key", "allow_unallocated"}
+				                ),
+				                IsHex = (value as any) as logical =>
+				                    if not Value.Is(value, type text) then false
+				                    else Text.Length(value) > 0
+				                        and Text.Length(value) <= 2048
+				                        and Number.Mod(Text.Length(value), 2) = 0
+				                        and Text.Select(value, {"0".."9", "a".."f"}) = value,
+				                Invalid = Table.SelectRows(
+				                    Selected,
+				                    each
+				                        not Value.Is([principal_name], type text)
+				                        or Text.Trim([principal_name]) = ""
+				                        or Text.Trim([principal_name]) <> [principal_name]
+				                        or not IsHex([tenant_security_key])
+				                        or not Value.Is([allow_unallocated], type logical)
+				                        or (
+				                            if [allow_unallocated] then [cost_center_security_key] <> null
+				                            else not IsHex([cost_center_security_key])
+				                        )
+				                ),
+				                Checked =
+				                    if Table.RowCount(Invalid) > 0 then
+				                        error "Invalid reporting access grant."
+				                    else Selected
+				            in
+				                Checked
+				in
+				    Output

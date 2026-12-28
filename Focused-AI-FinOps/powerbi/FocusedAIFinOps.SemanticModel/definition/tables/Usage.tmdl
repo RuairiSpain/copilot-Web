@@ -1,0 +1,280 @@
+table Usage
+
+	column tenant_key
+		dataType: string
+		sourceColumn: tenant_key
+		summarizeBy: none
+
+	column tenant_security_key
+		dataType: string
+		sourceColumn: tenant_security_key
+		isHidden
+		summarizeBy: none
+
+	column resource_key
+		dataType: string
+		sourceColumn: resource_key
+		summarizeBy: none
+
+	column resource_identity_key
+		dataType: string
+		sourceColumn: resource_identity_key
+		isHidden
+		summarizeBy: none
+
+	column subscription_key
+		dataType: string
+		sourceColumn: subscription_key
+		summarizeBy: none
+
+	column subscription_identity_key
+		dataType: string
+		sourceColumn: subscription_identity_key
+		isHidden
+		summarizeBy: none
+
+	column resource_group_key
+		dataType: string
+		sourceColumn: resource_group_key
+		summarizeBy: none
+
+	column resource_group_identity_key
+		dataType: string
+		sourceColumn: resource_group_identity_key
+		isHidden
+		summarizeBy: none
+
+	column project_key
+		dataType: string
+		sourceColumn: project_key
+		summarizeBy: none
+
+	column project_identity_key
+		dataType: string
+		sourceColumn: project_identity_key
+		isHidden
+		summarizeBy: none
+
+	column owner_kind
+		dataType: string
+		sourceColumn: owner_kind
+		summarizeBy: none
+
+	column cost_center_key
+		dataType: string
+		sourceColumn: cost_center_key
+		summarizeBy: none
+
+	column cost_center_security_key
+		dataType: string
+		sourceColumn: cost_center_security_key
+		isHidden
+		summarizeBy: none
+
+	column allocation_status
+		dataType: string
+		sourceColumn: allocation_status
+		summarizeBy: none
+
+	column source
+		dataType: string
+		sourceColumn: source
+		summarizeBy: none
+
+	column series_key
+		dataType: string
+		sourceColumn: series_key
+		summarizeBy: none
+
+	column series_identity_key
+		dataType: string
+		sourceColumn: series_identity_key
+		isHidden
+		summarizeBy: none
+
+	column grain
+		dataType: string
+		sourceColumn: grain
+		summarizeBy: none
+
+	column grain_identity_key
+		dataType: string
+		sourceColumn: grain_identity_key
+		isHidden
+		summarizeBy: none
+
+	column usage_date
+		dataType: dateTime
+		sourceColumn: usage_date
+		formatString: Short Date
+		summarizeBy: none
+
+	column measure_kind
+		dataType: string
+		sourceColumn: measure_kind
+		summarizeBy: none
+
+	column measure_name
+		dataType: string
+		sourceColumn: measure
+		summarizeBy: none
+
+	column measure_identity_key
+		dataType: string
+		sourceColumn: measure_identity_key
+		isHidden
+		summarizeBy: none
+
+	column unit
+		dataType: string
+		sourceColumn: unit
+		summarizeBy: none
+
+	column currency
+		dataType: string
+		sourceColumn: currency
+		summarizeBy: none
+
+	column rate_snapshot_key
+		dataType: string
+		sourceColumn: rate_snapshot_key
+		summarizeBy: none
+
+	column rate_snapshot_identity_key
+		dataType: string
+		sourceColumn: rate_snapshot_identity_key
+		isHidden
+		summarizeBy: none
+
+	column pricing_method
+		dataType: string
+		sourceColumn: pricing_method
+		summarizeBy: none
+
+	column coverage_status
+		dataType: string
+		sourceColumn: coverage_status
+		summarizeBy: none
+
+	column precision_status
+		dataType: string
+		sourceColumn: precision_status
+		summarizeBy: none
+
+	column known_quantity_text
+		dataType: string
+		sourceColumn: known_quantity_text
+		summarizeBy: none
+
+	column row_count
+		dataType: int64
+		sourceColumn: row_count
+		summarizeBy: none
+
+	column known_count
+		dataType: int64
+		sourceColumn: known_count
+		summarizeBy: none
+
+	column missing_count
+		dataType: int64
+		sourceColumn: missing_count
+		summarizeBy: none
+
+	column complete_quantity
+		dataType: decimal
+		sourceColumn: complete_quantity
+		isHidden
+		summarizeBy: none
+
+	measure 'Complete quantity' =
+			VAR Kind = SELECTEDVALUE ( Usage[measure_kind] )
+			VAR OneSeries =
+			    HASONEVALUE ( Usage[tenant_security_key] )
+			        && HASONEVALUE ( Usage[source] )
+			        && HASONEVALUE ( Usage[series_identity_key] )
+			        && HASONEVALUE ( Usage[grain_identity_key] )
+			        && HASONEVALUE ( Usage[measure_kind] )
+			        && HASONEVALUE ( Usage[measure_identity_key] )
+			        && HASONEVALUE ( Usage[unit] )
+			VAR MoneyQualified =
+			    Kind = "usage"
+			        || (
+			            HASONEVALUE ( Usage[currency] )
+			                && (
+			                    Kind <> "retail_estimate"
+			                        || (
+			                            HASONEVALUE ( Usage[rate_snapshot_identity_key] )
+			                                && HASONEVALUE ( Usage[pricing_method] )
+			                        )
+			                )
+			        )
+			VAR ScopeQualified =
+			    ( NOT ISFILTERED ( Usage[resource_key] ) || HASONEVALUE ( Usage[resource_identity_key] ) )
+			        && ( NOT ISFILTERED ( Usage[subscription_key] ) || HASONEVALUE ( Usage[subscription_identity_key] ) )
+			        && ( NOT ISFILTERED ( Usage[resource_group_key] ) || HASONEVALUE ( Usage[resource_group_identity_key] ) )
+			        && ( NOT ISFILTERED ( Usage[project_key] ) || HASONEVALUE ( Usage[project_identity_key] ) )
+			        && ( NOT ISFILTERED ( Usage[cost_center_key] ) || HASONEVALUE ( Usage[cost_center_security_key] ) )
+			VAR InvalidRows =
+			    CALCULATE (
+			        COUNTROWS ( Usage ),
+			        FILTER (
+			            ALL ( Usage[coverage_status], Usage[precision_status] ),
+			            Usage[coverage_status] <> "complete"
+			                || Usage[precision_status] <> "exact"
+			        )
+			    )
+			RETURN
+			    IF (
+			        OneSeries && MoneyQualified && ScopeQualified && COUNTROWS ( Usage ) > 0 && InvalidRows = 0,
+			        SUM ( Usage[complete_quantity] ),
+			        BLANK ()
+			    )
+		formatString: 0.0000
+
+	partition Usage = m
+		mode: import
+		source =
+				let
+				    Parameters = {AnalyticsServer, AnalyticsDatabase, ReportingTable, ReportingBatch},
+				    Output =
+				        if List.Contains(Parameters, "") then
+				            error "Reporting connection and batch parameters are required."
+				        else
+				            let
+				                Source = Sql.Database(AnalyticsServer, AnalyticsDatabase),
+				                Data = Source{[Schema="dbo", Item=ReportingTable]}[Data],
+				                Lineage = Table.Distinct(
+				                    Table.SelectColumns(
+				                        Data,
+				                        {"batch_id", "input_snapshot_id", "input_delta_version", "aggregate_delta_version"}
+				                    )
+				                ),
+				                Checked =
+				                    if Table.RowCount(Lineage) <> 1 or Lineage{0}[batch_id] <> ReportingBatch then
+				                        error "Reporting table has missing or inconsistent batch lineage."
+				                    else Data,
+				                Selected = Table.SelectColumns(
+				                    Checked,
+				                    {
+				                        "tenant_key", "tenant_security_key", "resource_key", "resource_identity_key",
+				                        "subscription_key", "subscription_identity_key",
+				                        "resource_group_key", "resource_group_identity_key",
+				                        "project_key", "project_identity_key",
+				                        "owner_kind", "cost_center_key", "cost_center_security_key",
+				                        "allocation_status", "source", "series_key", "series_identity_key",
+				                        "grain", "grain_identity_key", "usage_date", "measure_kind",
+				                        "measure", "measure_identity_key", "unit", "currency",
+				                        "rate_snapshot_key", "rate_snapshot_identity_key", "pricing_method", "coverage_status",
+				                        "precision_status", "known_quantity_text", "row_count",
+				                        "known_count", "missing_count", "complete_quantity"
+				                    }
+				                ),
+				                Typed = Table.TransformColumnTypes(
+				                    Selected,
+				                    {{"usage_date", type date}, {"complete_quantity", Currency.Type}}
+				                )
+				            in
+				                Typed
+				in
+				    Output
