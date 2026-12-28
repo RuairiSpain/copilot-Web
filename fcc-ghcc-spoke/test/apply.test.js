@@ -49,6 +49,37 @@ test('changing a budget and re-applying updates it in place', function () {
     assert.equal(t.mock.state.budgets.length, 1);
 });
 
+test('a budget created after planning with different settings fails and requires re-planning', function () {
+    var t = h.setup({ supportTeams: true });
+    var p = planAgainstMock(t, f.desired());
+    var budgetOp = p.operations.filter(function (op) { return op.kind === 'create_budget'; })[0];
+    var competing = Object.assign({}, budgetOp.budget, { budget_amount: budgetOp.budget.budget_amount + 100 });
+    t.client.createBudget(competing, REQ);
+    p.operations.push({ id: 'later', kind: 'create_cost_center', costCenter: 'Later', description: 'Create Later' });
+
+    var result = lib.apply(p, t.client, REQ);
+    var failure = result.results[result.results.length - 2];
+    assert.equal(result.ok, false);
+    assert.equal(failure.id, budgetOp.id);
+    assert.equal(failure.status, 'failed');
+    assert.equal(failure.errorKind, 'precondition');
+    assert.match(failure.error, /re-plan/);
+    assert.equal(result.results[result.results.length - 1].status, 'skipped');
+    assert.equal(t.mock.state.budgets[0].budget_amount, competing.budget_amount);
+    assert.equal(t.client.listCostCenters().some(function (c) { return c.name === 'Later'; }), false);
+    assert.deepEqual(f.kinds(planAgainstMock(t, f.desired())), ['update_budget']);
+});
+
+test('a matching budget created after planning is accepted', function () {
+    var t = h.setup({ supportTeams: true });
+    var p = planAgainstMock(t, f.desired());
+    var budgetOp = p.operations.filter(function (op) { return op.kind === 'create_budget'; })[0];
+    t.client.createBudget(budgetOp.budget, REQ);
+
+    assert.equal(lib.apply(p, t.client, REQ).ok, true);
+    assert.deepEqual(planAgainstMock(t, f.desired()).operations, []);
+});
+
 test('an approved move is applied and GitHub does the move', function () {
     var t = h.setup({ supportTeams: true });
     var seed = f.desired();

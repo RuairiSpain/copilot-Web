@@ -67,7 +67,7 @@ function displayName(centers, lowerName) {
  *   desired   { orgs, costCenters, fundingTeams, teamMembers, users, repos, budgets, moves }
  *   observed  { costCenters: [{ id, name, state, resources: [{ type, name }] }], budgets: [...] }
  *   policy    see withDefaults
- *   today     'YYYY-MM-DD'; overrides with an earlier expiry are planned for deletion
+ *   today     'YYYY-MM-DD'; overrides expiring on or before today are planned for deletion
  *
  * Returns { operations, errors, warnings, blocked, summary }. When blocked is true
  * the operations show what would happen, but apply() refuses to run them.
@@ -75,7 +75,7 @@ function displayName(centers, lowerName) {
 function plan(desired, observed, policyIn, today) {
     var policy = withDefaults(policyIn);
     var centers = indexCenters(desired, observed);
-    var resolution = resolveMod.resolve(desired, policy);
+    var resolution = resolveMod.resolve(desired, policy, centers.observedActive);
     var check = validateMod.validate(desired, observed, policy, resolution, {
         today: today, known: centers.known, approved: centers.approved, retired: centers.retired, observedActive: centers.observedActive
     });
@@ -87,7 +87,9 @@ function plan(desired, observed, policyIn, today) {
     var adds = Object.create(null);
     var moves = Object.create(null);
     var removes = Object.create(null);
+    var outgoingApproved = Object.create(null);
     var observedBudgets = {};
+    var ambiguousBudgets = {};
     var seenBudget = {};
 
     /* Create approved cost centers that GitHub does not have yet. */
@@ -119,12 +121,13 @@ function plan(desired, observed, policyIn, today) {
             adds[target].push({ type: a.type, name: a.name });
         } else if (from !== target) {
             approved = (desired.moves || []).some(function (m) {
-                return key(m.type, m.name) === k && lower(m.to) === target && (m.from === undefined || lower(m.from) === from) &&
+                return key(m.type, m.name) === k && lower(m.to) === target && m.from !== undefined && lower(m.from) === from &&
                     m.approvals && m.approvals.from === true && m.approvals.to === true;
             });
             if (approved) {
                 moves[target] = moves[target] || [];
                 moves[target].push({ type: a.type, name: a.name, from: centers.observedActive[from].name });
+                outgoingApproved[k] = true;
             } else {
                 errors.push(util.issue('move_not_approved',
                     a.type + ' ' + a.name + ' is in "' + centers.observedActive[from].name + '" and would move to "' + displayName(centers, target) +
@@ -145,10 +148,11 @@ function plan(desired, observed, policyIn, today) {
     });
 
     /* Remove resources from managed cost centers when nothing desires them anywhere. */
-    util.sortBy(Object.keys(centers.approved), function (n) { return n; }).forEach(function (n) {
+    util.sortBy(Object.keys(centers.approved).concat(Object.keys(centers.retired)), function (n) { return n; }).forEach(function (n) {
         var obs = centers.observedActive[n];
+        var center = centers.approved[n] || centers.retired[n];
         var extra;
-        if (!obs || centers.approved[n].managed === false) {
+        if (!obs || center.managed !== true) {
             return;
         }
         extra = (obs.resources || []).filter(function (r) {
@@ -167,9 +171,25 @@ function plan(desired, observed, policyIn, today) {
 
     /* Budgets. */
     (observed.budgets || []).forEach(function (b) {
-        observedBudgets[budgetmap.identityOfObserved(b)] = b;
+        var observedId = budgetmap.identityOfObserved(b);
+        observedBudgets[observedId] = observedBudgets[observedId] || [];
+        observedBudgets[observedId].push(b);
     });
-    (desired.budgets || []).forEach(function (b) {
+    Object.keys(observedBudgets).forEach(function (observedId) {
+        if (observedBudgets[observedId].length > 1) {
+            ambiguousBudgets[observedId] = true;
+        }
+    });
+    var desiredBudgets = util.sortBy(desired.budgets || [], function (b) {
+        var s = util.stateOf(b);
+        var mapped = budgetmap.toGithub(b, policy.budgetScopeMap);
+        var expired = b.scope === 'override' && b.expiry && b.expiry <= today;
+        if (s !== 'draft' && s !== 'retired' && !expired) {
+            return '0-' + budgetmap.identityOfMapped(mapped);
+        }
+        return '1-' + budgetmap.identityOfMapped(mapped);
+    });
+    desiredBudgets.forEach(function (b) {
         var s = util.stateOf(b);
         var mapped, id, obs, expired, entityKnown;
         if (s === 'draft') {
@@ -180,12 +200,21 @@ function plan(desired, observed, policyIn, today) {
             return;
         }
         id = budgetmap.identityOfMapped(mapped);
+        obs = observedBudgets[id] && observedBudgets[id].length === 1 ? observedBudgets[id][0] : undefined;
+        expired = b.scope === 'override' && b.expiry && b.expiry <= today;
         if (seenBudget[id]) {
             return;
         }
         seenBudget[id] = true;
-        obs = observedBudgets[id];
-        expired = b.scope === 'override' && b.expiry && b.expiry < today;
+        if (ambiguousBudgets[id]) {
+            if (!ambiguousBudgets[id + ':reported']) {
+                ambiguousBudgets[id + ':reported'] = true;
+                errors.push(util.issue('ambiguous_budget_identity',
+                    'More than one observed budget matches scope, entity and user for this target; budget type or product identity must be disambiguated',
+                    'Budget:' + b.scope + ':' + (b.entity || b.user || 'all')));
+            }
+            return;
+        }
         if (s === 'retired' || expired) {
             if (obs) {
                 ops.push({ kind: 'delete_budget', githubId: obs.id, reason: expired ? 'expired' : 'retired', budget: mapped,
@@ -209,7 +238,24 @@ function plan(desired, observed, policyIn, today) {
 
     /* Retire cost centers last, after their resources and budgets are handled. */
     util.sortBy(Object.keys(centers.retired), function (n) { return n; }).forEach(function (n) {
-        if (centers.observedActive[n]) {
+        var obs = centers.observedActive[n];
+        var center = centers.retired[n];
+        var clearToRetire = true;
+        if (obs) {
+            (obs.resources || []).forEach(function (r) {
+                var k = key(r.type, r.name);
+                var removed = (removes[n] || []).some(function (extra) {
+                    return key(extra.type, extra.name) === k;
+                });
+                if (!outgoingApproved[k] && !removed) {
+                    clearToRetire = false;
+                    errors.push(util.issue('retired_cost_center_resources_remain',
+                        'Retired cost center "' + center.name + '" still contains ' + r.type + ' ' + r.name,
+                        r.type + ':' + r.name));
+                }
+            });
+        }
+        if (obs && clearToRetire) {
             ops.push({ kind: 'delete_cost_center', costCenter: centers.retired[n].name, githubId: centers.observedActive[n].id,
                 description: 'Delete cost center "' + centers.retired[n].name + '"' });
         }

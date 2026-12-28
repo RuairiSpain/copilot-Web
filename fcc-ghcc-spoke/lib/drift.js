@@ -93,7 +93,7 @@ function detectDrift(desired, observed, options) {
     var policy = planMod.withDefaults(opts.policy);
     var modes = opts.modes || {};
     var centers = planMod.indexCenters(desired, observed);
-    var resolution = resolveMod.resolve(desired, policy);
+    var resolution = resolveMod.resolve(desired, policy, centers.observedActive);
     var items = [];
     var location = {};
     var assigned = {};
@@ -244,23 +244,24 @@ function detectDrift(desired, observed, options) {
     /* Budgets: missing, changed, or not ours. */
     (desired.budgets || []).forEach(function (b) {
         var s = util.stateOf(b);
-        var mapped, id, obs, subject;
+        var mapped, id, obs, subject, matches;
         if (s === 'draft') { return; }
         mapped = budgetmap.toGithub(b, policy.budgetScopeMap);
         if (!mapped.budget_scope) {
             throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'budget scope "' + b.scope + '" has no valid GitHub scope mapping');
         }
-        if (s !== 'approved' || (b.scope === 'override' && b.expiry && b.expiry < opts.today)) {
+        if (s !== 'approved' || (b.scope === 'override' && validateMod.validDate(b.expiry) && b.expiry <= opts.today)) {
             desiredBudgetIds[budgetmap.identityOfMapped(mapped)] = true;
             return;
         }
         id = budgetmap.identityOfMapped(mapped);
         desiredBudgetIds[id] = true;
         subject = 'Budget:' + b.scope + ':' + (b.entity || b.user || 'all');
-        (observed.budgets || []).forEach(function (o) {
-            if (budgetmap.identityOfObserved(o) === id) { obs = o; }
-        });
-        if (!obs) {
+        matches = (observed.budgets || []).filter(function (o) { return budgetmap.identityOfObserved(o) === id; });
+        obs = matches[0];
+        if (matches.length > 1) {
+            add(TYPES.BUDGET_CHANGED, subject, budgetText(mapped.budget_amount, mapped.prevent_further_usage), 'multiple matching budgets in GitHub');
+        } else if (!obs) {
             add(TYPES.MISSING_OBJECT, subject, budgetText(mapped.budget_amount, mapped.prevent_further_usage), 'not found in GitHub',
                 { remediation: budgetmap.COST_CENTER_SCOPES[b.scope] && !centers.observedActive[lower(b.entity)] ? null :
                     remediation([{ kind: 'create_budget', budget: mapped, description: 'Create budget: ' + budgetText(mapped.budget_amount, mapped.prevent_further_usage) }], false) });
@@ -304,7 +305,7 @@ function detectDrift(desired, observed, options) {
     util.sortBy(Object.keys(centers.approved), function (n) { return n; }).forEach(function (n) {
         var obs = centers.observedActive[n];
         var name = centers.approved[n].name;
-        if (!obs || centers.approved[n].managed === false) { return; }
+        if (!obs || centers.approved[n].managed !== true) { return; }
         (obs.resources || []).forEach(function (r) {
             if (!assigned[key(r.type, r.name)] && resolution.implicitFallback[key(r.type, r.name)] !== n) {
                 add(TYPES.MEMBERSHIP_CHANGED, r.type + ':' + r.name, 'not in "' + name + '"', 'in "' + name + '"', {

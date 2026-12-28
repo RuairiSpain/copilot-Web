@@ -77,7 +77,11 @@ function apply(plan, client, meta) {
             } else if (op.kind === 'remove_resources') {
                 client.removeResources(idOf(op.costCenter), toResourceBody(op.resources), stepMeta(op));
             } else if (op.kind === 'create_budget') {
-                client.createBudget(op.budget, stepMeta(op));
+                res = client.createBudget(op.budget, stepMeta(op));
+                if (res.created === false && res.differs === true) {
+                    throw new errors.GHCCError(errors.KINDS.PRECONDITION,
+                        'an existing budget differs from the planned budget; re-plan before applying');
+                }
             } else if (op.kind === 'update_budget') {
                 client.updateBudget(op.githubId, op.changes, stepMeta(op));
             } else if (op.kind === 'delete_budget') {

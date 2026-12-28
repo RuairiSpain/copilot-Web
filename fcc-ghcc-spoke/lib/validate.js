@@ -6,6 +6,31 @@ var budgetmap = require('./budgetmap');
 var issue = util.issue;
 var lower = util.lower;
 
+function owns(object, property) {
+    return Object.prototype.hasOwnProperty.call(object, property);
+}
+
+function validDate(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    var year, month, day, daysInMonth;
+    if (!match || match[0] !== value) {
+        return false;
+    }
+    year = Number(match[1]);
+    month = Number(match[2]);
+    day = Number(match[3]);
+    if (month < 1 || month > 12) {
+        return false;
+    }
+    daysInMonth = [31, (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 29 : 28,
+        31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    return day >= 1 && day <= daysInMonth;
+}
+
+function expiredOverride(budget, today) {
+    return budget.scope === 'override' && validDate(budget.expiry) && budget.expiry <= today;
+}
+
 /*
  * Validation rules from PRD section 6, as pure functions.
  *
@@ -21,7 +46,7 @@ function validate(desired, observed, policy, resolution, context) {
     var errors = [];
     var warnings = [];
     var today = context.today;
-    var i, u, b, subject, seen, mapped, id, cap, role, total, byCenter, count;
+    var i, u, b, subject, seen, mapped, id, cap, role, total, byCenter, count, peakCount, createCount, fallbackCenters;
 
     /* Duplicate cost center names. */
     seen = Object.create(null);
@@ -36,6 +61,13 @@ function validate(desired, observed, policy, resolution, context) {
         seen[n] = true;
     });
 
+    fallbackCenters = Object.create(null);
+    (desired.orgs || []).forEach(function (org) {
+        if (org.state === undefined || org.state === 'active') {
+            fallbackCenters[lower(org.fallbackCostCenter || ('UNALLOCATED-' + org.login))] = true;
+        }
+    });
+
     /* R1: every active org has exactly one UNALLOCATED fallback cost center. */
     (desired.orgs || []).forEach(function (org) {
         var fallback;
@@ -43,7 +75,7 @@ function validate(desired, observed, policy, resolution, context) {
             return;
         }
         fallback = lower(org.fallbackCostCenter || ('UNALLOCATED-' + org.login));
-        if (!context.known[fallback]) {
+        if (!owns(context.known, fallback)) {
             errors.push(issue('org_without_fallback',
                 'Org ' + org.login + ' has no UNALLOCATED fallback cost center (expected "' + (org.fallbackCostCenter || ('UNALLOCATED-' + org.login)) + '")', 'Org:' + org.login));
         }
@@ -71,7 +103,7 @@ function validate(desired, observed, policy, resolution, context) {
             return;
         }
         center = resolution.userCenter[lower(user.login)];
-        isFallback = center && /^unallocated-/.test(lower(center));
+        isFallback = center && (/^unallocated-/.test(lower(center)) || owns(fallbackCenters, lower(center)));
         if (!center || isFallback) {
             problem = issue('licensed_user_unallocated',
                 'Licensed user ' + user.login + ' ' + (center ? 'would sit in the fallback cost center ' + center : 'resolves to no cost center'), 'User:' + user.login);
@@ -97,7 +129,7 @@ function validate(desired, observed, policy, resolution, context) {
     count = 0;
     seen = Object.create(null);
     Object.keys(context.known).forEach(function (n) {
-        if (!context.retired[n] && !seen[n]) {
+        if (!owns(context.retired, n) && !owns(seen, n)) {
             seen[n] = true;
             count++;
         }
@@ -105,6 +137,18 @@ function validate(desired, observed, policy, resolution, context) {
     if (count > policy.maxCostCenters) {
         errors.push(issue('too_many_cost_centers',
             'The apply set would leave ' + count + ' active cost centers; the limit is ' + policy.maxCostCenters, null));
+    }
+    peakCount = Object.keys(context.observedActive).length;
+    createCount = 0;
+    Object.keys(context.approved).forEach(function (n) {
+        if (!owns(context.observedActive, n)) {
+            peakCount++;
+            createCount++;
+        }
+    });
+    if (createCount > 0 && peakCount > policy.maxCostCenters && peakCount !== count) {
+        errors.push(issue('cost_center_peak_limit',
+            'The apply set would require ' + peakCount + ' active cost centers before retired centers are deleted; the limit is ' + policy.maxCostCenters, null));
     }
 
     /* Budgets. */
@@ -133,22 +177,32 @@ function validate(desired, observed, policy, resolution, context) {
         if (b.scope === 'override' && !b.user) {
             errors.push(issue('override_without_user', 'An individual override must name a user', subject));
         }
-        if (budgetmap.COST_CENTER_SCOPES[b.scope] && !context.known[lower(b.entity)]) {
-            errors.push(issue('budget_on_unknown_cost_center',
-                'Budget is on cost center "' + b.entity + '", which does not exist in GitHub and is not in this apply set', subject));
+        if (budgetmap.COST_CENTER_SCOPES[b.scope]) {
+            if (owns(context.retired, lower(b.entity))) {
+                errors.push(issue('budget_on_retired_cost_center',
+                    'Budget is on retired cost center "' + b.entity + '"', subject));
+            } else if (!owns(context.known, lower(b.entity))) {
+                errors.push(issue('budget_on_unknown_cost_center',
+                    'Budget is on cost center "' + b.entity + '", which does not exist in GitHub and is not in this apply set', subject));
+            }
         }
         id = budgetmap.identityOfMapped(mapped);
-        if (seen[id]) {
-            errors.push(issue('duplicate_budget', 'More than one desired budget targets the same scope and entity', subject));
+        if (!expiredOverride(b, today)) {
+            if (seen[id]) {
+                errors.push(issue('duplicate_budget', 'More than one desired budget targets the same scope and entity', subject));
+            }
+            seen[id] = true;
         }
-        seen[id] = true;
 
-        if (b.scope === 'override' && !(b.expiry && b.expiry < today)) {
+        if (b.scope === 'override' && !expiredOverride(b, today)) {
             if (!b.expiry) {
                 errors.push(issue('override_without_expiry', 'An individual override needs an expiry date', subject));
+            } else if (!validDate(b.expiry)) {
+                errors.push(issue('override_expiry_invalid', 'An individual override expiry must be a real date in YYYY-MM-DD format', subject));
             }
             role = b.requesterRole;
-            cap = policy.overrideCapByRole[role] !== undefined ? policy.overrideCapByRole[role] : policy.defaultOverrideCap;
+            cap = owns(policy.overrideCapByRole, role) && policy.overrideCapByRole[role] !== undefined ?
+                policy.overrideCapByRole[role] : policy.defaultOverrideCap;
             if (cap !== undefined && b.amount > cap) {
                 errors.push(issue('override_above_cap',
                     'Override of ' + util.money(b.amount) + ' is above the ' + util.money(cap) + ' cap for ' + (role || 'this role'), subject));
@@ -157,8 +211,17 @@ function validate(desired, observed, policy, resolution, context) {
                 errors.push(issue('second_approver_required',
                     'Override of ' + util.money(b.amount) + ' is above ' + util.money(policy.secondApproverThreshold) + ' and needs a second approver', subject));
             }
-            if (b.costCenter) {
-                byCenter[lower(b.costCenter)] = (byCenter[lower(b.costCenter)] || 0) + b.amount;
+            if (policy.totalOverrideCap !== undefined) {
+                var resolvedCenter = owns(resolution.userCenter, lower(b.user)) ? resolution.userCenter[lower(b.user)] : null;
+                if (!resolvedCenter) {
+                    errors.push(issue('override_user_unresolved',
+                        'Override for ' + b.user + ' cannot be included in a cost center total because the user has no resolved cost center', subject));
+                } else if (b.costCenter && lower(b.costCenter) !== lower(resolvedCenter)) {
+                    errors.push(issue('override_cost_center_mismatch',
+                        'Override cost center "' + b.costCenter + '" does not match ' + b.user + '\'s resolved cost center "' + resolvedCenter + '"', subject));
+                } else {
+                    byCenter[lower(resolvedCenter)] = (byCenter[lower(resolvedCenter)] || 0) + b.amount;
+                }
             }
         }
     }
@@ -175,4 +238,4 @@ function validate(desired, observed, policy, resolution, context) {
     return { errors: errors, warnings: warnings };
 }
 
-module.exports = { validate: validate };
+module.exports = { validate: validate, validDate: validDate };

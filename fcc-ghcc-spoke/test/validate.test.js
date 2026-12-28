@@ -102,12 +102,42 @@ test('the limit counts cost centers already in GitHub and ignores retired ones',
     var d = f.desired();
     d.costCenters.push({ name: 'Pilot', state: 'retired' });
     assert.equal(errorsOf(d, f.policy({ maxCostCenters: 2 }), observed).indexOf('too_many_cost_centers'), -1);
+    assert.ok(errorsOf(d, f.policy({ maxCostCenters: 2 }), observed).indexOf('cost_center_peak_limit') !== -1);
+});
+
+test('retirement-only plans remain possible when observed centers exceed the limit', function () {
+    var d = { orgs: [], costCenters: [{ name: 'Legacy', state: 'retired' }], users: [], budgets: [] };
+    var observed = { costCenters: [{ id: 'cc-1', name: 'Legacy', state: 'active', resources: [] }], budgets: [] };
+    var codes = errorsOf(d, f.policy({ maxCostCenters: 0 }), observed);
+    assert.equal(codes.indexOf('too_many_cost_centers'), -1);
+    assert.equal(codes.indexOf('cost_center_peak_limit'), -1);
+});
+
+test('creating a replacement before retiring a center must fit the peak limit', function () {
+    var d = f.desired();
+    var observed = { costCenters: [
+        { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [] },
+        { id: 'cc-2', name: 'Platform', state: 'active', resources: [] },
+        { id: 'cc-3', name: 'Legacy', state: 'active', resources: [] }
+    ], budgets: [] };
+    d.costCenters.push({ name: 'New' });
+    d.costCenters.push({ name: 'Legacy', state: 'retired' });
+    assert.ok(errorsOf(d, f.policy({ maxCostCenters: 3 }), observed).indexOf('cost_center_peak_limit') !== -1);
 });
 
 test('a budget on a cost center that is neither in GitHub nor in the apply set blocks the plan', function () {
     var d = f.desired();
     d.budgets.push({ scope: 'cost_center', entity: 'Nowhere', amount: 100, preventUsage: true });
     assert.deepEqual(errorsOf(d), ['budget_on_unknown_cost_center']);
+});
+
+test('a budget targeting a retired center blocks even when the center is still observed', function () {
+    var d = f.desired();
+    var observed = { costCenters: [
+        { id: 'cc-1', name: 'Platform', state: 'active', resources: [] }
+    ], budgets: [] };
+    d.costCenters[1].state = 'retired';
+    assert.ok(errorsOf(d, null, observed).indexOf('budget_on_retired_cost_center') !== -1);
 });
 
 test('a budget on a Draft cost center blocks, but one created in the same apply set does not', function () {
@@ -144,6 +174,24 @@ test('B5: an override above the role cap blocks, and a missing role falls back t
     assert.deepEqual(errorsOf(d), ['override_above_cap']);
 });
 
+test('an inherited requester-role property falls back to the default override cap', function () {
+    var d = f.desired();
+    d.budgets = [{ scope: 'override', user: 'ada', amount: 300, preventUsage: true, expiry: '2026-11-30', requesterRole: 'constructor' }];
+    assert.deepEqual(errorsOf(d), ['override_above_cap']);
+    assert.deepEqual(errorsOf(d, f.policy({ overrideCapByRole: { constructor: undefined } })), ['override_above_cap']);
+});
+
+test('override expiry must be a real YYYY-MM-DD date', function () {
+    ['never', '2026-99-99', '2026-02-29'].forEach(function (expiry) {
+        var d = f.desired();
+        d.budgets = [{ scope: 'override', user: 'ada', amount: 100, preventUsage: true, expiry: expiry }];
+        assert.deepEqual(errorsOf(d), ['override_expiry_invalid'], expiry);
+    });
+    var leapDay = f.desired();
+    leapDay.budgets = [{ scope: 'override', user: 'ada', amount: 100, preventUsage: true, expiry: '2028-02-29' }];
+    assert.deepEqual(errorsOf(leapDay), []);
+});
+
 test('B5: above the second-approver threshold needs a second approver', function () {
     var d = f.desired();
     d.budgets = [{ scope: 'override', user: 'ada', amount: 450, preventUsage: true, expiry: '2026-11-30', override: true, costCenter: 'Platform', requesterRole: 'cc_manager' }];
@@ -161,6 +209,40 @@ test('B5: overrides in one cost center are capped in total, counting only live o
     assert.equal(errorsOf(d, f.policy({ totalOverrideCap: 1000 })).filter(function (c) { return c === 'total_overrides_above_cap'; }).length, 1);
     d.budgets[2].expiry = '2026-10-01';
     assert.equal(errorsOf(d, f.policy({ totalOverrideCap: 1000 })).indexOf('total_overrides_above_cap'), -1);
+});
+
+test('expired overrides do not duplicate or contribute to live override totals', function () {
+    var d = f.desired();
+    d.budgets = [
+        { scope: 'override', user: 'ada', amount: 400, preventUsage: true, expiry: '2026-10-31', costCenter: 'Platform', requesterRole: 'cc_manager' },
+        { scope: 'override', user: 'ada', amount: 400, preventUsage: true, expiry: '2026-11-30', costCenter: 'Platform', requesterRole: 'cc_manager' },
+        { scope: 'override', user: 'grace', amount: 400, preventUsage: true, expiry: '2026-11-30', costCenter: 'Platform', requesterRole: 'cc_manager' }
+    ];
+    var codes = errorsOf(d, f.policy({ totalOverrideCap: 500 }));
+    assert.equal(codes.indexOf('duplicate_budget'), -1);
+    assert.ok(codes.indexOf('total_overrides_above_cap') !== -1);
+});
+
+test('total override caps use resolved centers and reject unresolved or mismatched users', function () {
+    var d = f.desired();
+    d.budgets = [
+        { scope: 'override', user: 'ada', amount: 300, preventUsage: true, expiry: '2026-11-30', requesterRole: 'cc_manager' },
+        { scope: 'override', user: 'grace', amount: 300, preventUsage: true, expiry: '2026-11-30', requesterRole: 'cc_manager' },
+        { scope: 'override', user: 'linus', amount: 100, preventUsage: true, expiry: '2026-11-30', costCenter: 'Elsewhere', requesterRole: 'cc_manager' },
+        { scope: 'override', user: 'nobody', amount: 100, preventUsage: true, expiry: '2026-11-30', requesterRole: 'cc_manager' }
+    ];
+    var codes = errorsOf(d, f.policy({ totalOverrideCap: 500 }));
+    assert.ok(codes.indexOf('override_cost_center_mismatch') !== -1);
+    assert.ok(codes.indexOf('override_user_unresolved') !== -1);
+    assert.ok(codes.indexOf('total_overrides_above_cap') !== -1);
+});
+
+test('licensed users assigned to an explicitly configured fallback still block', function () {
+    var d = f.desired();
+    d.orgs[0].fallbackCostCenter = 'Holding';
+    d.costCenters.push({ name: 'Holding' });
+    d.users.push({ login: 'parked', licensed: true, directCostCenter: 'Holding', requestId: 'R', owner: 'o', reviewDate: '2027-01-01' });
+    assert.ok(errorsOf(d).indexOf('licensed_user_unallocated') !== -1);
 });
 
 test('two desired budgets for the same target block the plan', function () {

@@ -96,6 +96,26 @@ test('extras in an unmanaged cost center are left alone', function () {
     var d = f.desired();
     d.costCenters[1].managed = false;
     assert.deepEqual(detect(o, {}, d), []);
+    delete d.costCenters[1].managed;
+    assert.deepEqual(detect(o, {}, d), []);
+});
+
+test('duplicate observed budgets are reported without an executable repair', function () {
+    var o = f.observedMatching();
+    o.budgets.push({ id: 'b-2', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 5000, prevent_further_usage: true });
+    var item = find(detect(o, { modes: { defaults: { budget_changed: 'auto' } } }), 'budget_changed');
+    assert.equal(item.observed, 'multiple matching budgets in GitHub');
+    assert.equal(item.remediation, null);
+    assert.equal(item.autoRemediate, false);
+});
+
+test('drift resolves repo properties to observed unmanaged cost centers like planning', function () {
+    var desired = f.desired();
+    desired.repos[0].costCenterValue = 'External';
+    var o = f.observedMatching();
+    o.costCenters[1].resources = o.costCenters[1].resources.filter(function (r) { return r.type !== 'Repo'; });
+    o.costCenters.push({ id: 'external', name: 'External', resources: [{ type: 'Repo', name: 'acme-platform/api' }] });
+    assert.equal(detect(o, {}, desired).some(function (item) { return item.subject === 'Repo:acme-platform/api' && item.type === 'membership_changed'; }), false);
 });
 
 test('a resource in another cost center is a move: alert, with a move request, never an automatic fix (R5)', function () {
@@ -215,6 +235,15 @@ test('prototype-named cost centers still participate in funding-team conflicts',
     assert.ok(plan.errors.some(function (e) { return e.code === 'user_in_teams_of_different_cost_centers'; }));
 });
 
+test('a prototype-named fallback still triggers licensed-user validation', function () {
+    var desired = f.desired();
+    desired.orgs[0].fallbackCostCenter = '__proto__';
+    desired.costCenters[0].name = '__proto__';
+    desired.users[2].directCostCenter = '__proto__';
+    var plan = lib.plan(desired, f.observedEmpty(), f.policy(), f.TODAY);
+    assert.ok(plan.errors.some(function (e) { return e.code === 'licensed_user_unallocated' && e.subject === 'User:linus'; }));
+});
+
 test('cost centers and budgets GitHub has but ServiceNow does not are unmanaged: adopt or accept, never removed', function () {
     var o = f.observedMatching();
     o.costCenters.push({ id: 'cc-9', name: 'Pilot', state: 'active', resources: [{ type: 'User', name: 'someone' }] });
@@ -274,7 +303,12 @@ test('override drift requires a comparison date and ignores expired overrides', 
     assert.throws(function () { lib.detectDrift(desired, f.observedMatching(), { policy: f.policy() }); }, function (e) { return e.kind === 'precondition'; });
     assert.throws(function () { detect(f.observedMatching(), { today: '2026-02-30' }, desired); }, function (e) { return e.kind === 'precondition'; });
     assert.equal(detect(f.observedMatching(), {}, desired).some(function (i) { return i.subject === 'Budget:override:linus'; }), false);
-    assert.ok(detect(f.observedMatching(), { today: '2026-10-01' }, desired).some(function (i) { return i.subject === 'Budget:override:linus'; }));
+    assert.equal(detect(f.observedMatching(), { today: '2026-10-01' }, desired).some(function (i) { return i.subject === 'Budget:override:linus'; }), false);
+    assert.ok(detect(f.observedMatching(), { today: '2026-09-30' }, desired).some(function (i) { return i.subject === 'Budget:override:linus'; }));
+    desired.budgets[1].expiry = '2026-02-30';
+    var invalid = detect(f.observedMatching(), {}, desired).filter(function (i) { return i.subject === 'Budget:override:linus'; })[0];
+    assert.ok(invalid.remediation.blocked);
+    assert.ok(invalid.remediation.errors.some(function (e) { return e.code === 'override_expiry_invalid'; }));
 });
 
 test('an org without the cost_center property defined is a baseline problem with no automatic fix', function () {
