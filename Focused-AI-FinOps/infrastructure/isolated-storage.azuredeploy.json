@@ -1,0 +1,129 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "namePrefix": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 10,
+      "metadata": {
+        "description": "Lowercase letters and digits only; used in storage and identity names."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "evidenceRetentionDays": {
+      "type": "int",
+      "minValue": 1,
+      "maxValue": 146000,
+      "metadata": {
+        "description": "Explicitly approved evidence retention interval; policy requires separate locking."
+      }
+    }
+  },
+  "variables": {
+    "suffix": "[uniqueString(resourceGroup().id, parameters('namePrefix'))]",
+    "accounts": [
+      "[format('{0}c{1}', parameters('namePrefix'), variables('suffix'))]",
+      "[format('{0}h{1}', parameters('namePrefix'), variables('suffix'))]",
+      "[format('{0}a{1}', parameters('namePrefix'), variables('suffix'))]"
+    ],
+    "identities": [
+      "collector",
+      "augmenter",
+      "mapper",
+      "publisher",
+      "approver",
+      "analytics"
+    ],
+    "containers": [
+      { "account": 0, "name": "evidence" },
+      { "account": 0, "name": "mappings" },
+      { "account": 0, "name": "candidates" },
+      { "account": 1, "name": "incoming" },
+      { "account": 2, "name": "approved" }
+    ],
+    "roles": {
+      "reader": "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+      "contributor": "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+    },
+    "grants": [
+      { "account": 0, "container": "evidence", "identity": 1, "role": "reader" },
+      { "account": 0, "container": "mappings", "identity": 1, "role": "reader" },
+      { "account": 0, "container": "mappings", "identity": 2, "role": "contributor" },
+      { "account": 0, "container": "candidates", "identity": 1, "role": "contributor" },
+      { "account": 0, "container": "candidates", "identity": 3, "role": "reader" },
+      { "account": 1, "container": "incoming", "identity": 3, "role": "contributor" },
+      { "account": 1, "container": "incoming", "identity": 4, "role": "reader" },
+      { "account": 2, "container": "approved", "identity": 4, "role": "contributor" },
+      { "account": 2, "container": "approved", "identity": 5, "role": "reader" }
+    ]
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-05-01",
+      "copy": { "name": "storageAccounts", "count": "[length(variables('accounts'))]" },
+      "name": "[variables('accounts')[copyIndex()]]",
+      "location": "[parameters('location')]",
+      "kind": "StorageV2",
+      "sku": { "name": "Standard_LRS" },
+      "properties": {
+        "isHnsEnabled": true,
+        "allowBlobPublicAccess": false,
+        "allowSharedKeyAccess": false,
+        "allowCrossTenantReplication": false,
+        "defaultToOAuthAuthentication": true,
+        "minimumTlsVersion": "TLS1_2",
+        "supportsHttpsTrafficOnly": true,
+        "publicNetworkAccess": "Disabled",
+        "networkAcls": { "bypass": "None", "defaultAction": "Deny" }
+      }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "copy": { "name": "storageContainers", "count": "[length(variables('containers'))]" },
+      "name": "[format('{0}/default/{1}', variables('accounts')[variables('containers')[copyIndex()].account], variables('containers')[copyIndex()].name)]",
+      "dependsOn": [ "storageAccounts" ],
+      "properties": { "publicAccess": "None" }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/default/evidence/default', variables('accounts')[0])]",
+      "dependsOn": [ "storageContainers" ],
+      "properties": {
+        "immutabilityPeriodSinceCreationInDays": "[parameters('evidenceRetentionDays')]",
+        "allowProtectedAppendWrites": false
+      }
+    },
+    {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "copy": { "name": "workloadIdentities", "count": "[length(variables('identities'))]" },
+      "name": "[format('{0}-finops-{1}', parameters('namePrefix'), variables('identities')[copyIndex()])]",
+      "location": "[parameters('location')]"
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "copy": { "name": "dataRoleAssignments", "count": "[length(variables('grants'))]" },
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('accounts')[variables('grants')[copyIndex()].account], 'default', variables('grants')[copyIndex()].container)]",
+      "name": "[guid(resourceGroup().id, variables('accounts')[variables('grants')[copyIndex()].account], variables('grants')[copyIndex()].container, variables('identities')[variables('grants')[copyIndex()].identity], variables('roles')[variables('grants')[copyIndex()].role])]",
+      "dependsOn": [ "storageAccounts", "storageContainers", "workloadIdentities", "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies', variables('accounts')[0], 'default', 'evidence', 'default')]" ],
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-finops-{1}', parameters('namePrefix'), variables('identities')[variables('grants')[copyIndex()].identity])), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles')[variables('grants')[copyIndex()].role])]"
+      }
+    }
+  ],
+  "outputs": {
+    "collectionAccount": { "type": "string", "value": "[variables('accounts')[0]]" },
+    "handoffAccount": { "type": "string", "value": "[variables('accounts')[1]]" },
+    "approvedAccount": { "type": "string", "value": "[variables('accounts')[2]]" }
+  }
+}
