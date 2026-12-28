@@ -190,6 +190,30 @@ function planFingerprint(plan) {
     return fingerprint({ version: 2, operations: plan.operations, errors: plan.errors, blocked: plan.blocked });
 }
 
+/*
+ * The repo property observations as one list of { org, repo, value }, or null when none were supplied.
+ * Rows come from observed.repoProperties (a row means the repo was read; an empty value means no property).
+ * Repos in observed.checkedRepos were read and have no row at all, so each becomes a row with an empty value
+ * unless a real row already covers it. Drift, anomalies and reconcile all use this, so they agree on which
+ * repos were read.
+ */
+function repoPropertyRows(observed) {
+    var rows = observed && Array.isArray(observed.repoProperties) ? observed.repoProperties.slice() : null;
+    var checked = observed && Array.isArray(observed.checkedRepos) ? observed.checkedRepos : null;
+    var have = dict();
+    if (!rows && !checked) { return null; }
+    rows = rows || [];
+    rows.forEach(function (r) { have[lower(r.org) + '/' + lower(r.repo)] = true; });
+    (checked || []).forEach(function (r) {
+        var k = lower(r.org) + '/' + lower(r.repo);
+        if (!have[k]) {
+            have[k] = true;
+            rows.push({ org: r.org, repo: r.repo, value: '' });
+        }
+    });
+    return rows;
+}
+
 /* Throws unless `today` is a real YYYY-MM-DD date. A missing date would silently skip expiry and review checks. */
 function requireToday(today, where) {
     var m, year, month, day, daysInMonth;
@@ -221,6 +245,7 @@ module.exports = {
     hash: hash,
     distance: distance,
     nearestName: nearestName,
+    repoPropertyRows: repoPropertyRows,
     stableStringify: stableStringify,
     sha256: sha256,
     fingerprint: fingerprint,

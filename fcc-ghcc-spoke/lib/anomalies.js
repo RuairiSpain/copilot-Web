@@ -63,7 +63,7 @@ function withDefaults(options) {
  * Looks for misconfigurations and unusual spend (PRD 4.6). Pure: no clock, no network.
  *
  *   desired   as for plan()
- *   observed  as for plan(); observed.repoProperties is optional
+ *   observed  as for plan(); observed.repoProperties and observed.checkedRepos are optional
  *   usage     { daily: [{ date, costCenter, usd }], userDaily: [{ date, login, usd }], pools: { costCenterName: limitUsd } }
  *             every part is optional; checks that need missing data are skipped
  *   options   { policy, today (YYYY-MM-DD, required), thresholds: [75, 90, 100],
@@ -209,7 +209,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     (function () {
         var desiredValue = util.dict();
         (desired.repos || []).forEach(function (r) { desiredValue[lower(r.org) + '/' + lower(r.repo)] = lower(r.costCenterValue); });
-        (observed.repoProperties || []).forEach(function (r) {
+        (util.repoPropertyRows(observed) || []).forEach(function (r) {
             var best, subject, wanted;
             /*
              * When ServiceNow has a record for the repo and GitHub differs from it, drift reports that
@@ -337,7 +337,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         return (100 + SEVERITY_RANK[i.severity]) + '|' + i.check + '|' + i.subject + '|' + i.key;
     });
     Object.defineProperty(result, 'availability', { value: {
-        repo: Array.isArray(observed.repoProperties),
+        repo: util.repoPropertyRows(observed) !== null,
         centerUsage: Array.isArray(u.daily),
         userUsage: Array.isArray(u.userDaily),
         pools: u.pools !== undefined && u.pools !== null

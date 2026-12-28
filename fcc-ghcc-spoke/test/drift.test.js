@@ -387,3 +387,25 @@ test('defence in depth: even if the mode cap were raised, a fix that needs appro
         lib.DRIFT_MAX_MODE.membership_changed = original;
     }
 });
+
+test('checkedRepos alone is enough to compare a tracked repo, and to resolve its old finding', function () {
+    var before = f.observedMatching();
+    before.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Data' }];
+    var records = detect(before).filter(function (i) { return i.type === 'repo_property_drift'; }).map(function (i) { return { key: i.key, state: 'open' }; });
+
+    var read = f.observedMatching();
+    read.checkedRepos = [{ org: 'acme-platform', repo: 'api' }];
+    var found = detect(read).filter(function (i) { return i.type === 'repo_property_drift'; });
+    assert.equal(found.length, 1, 'a tracked repo expecting Platform with no property is drift, with no repoProperties list at all');
+    assert.equal(found[0].observed, 'no cost_center property');
+    var result = lib.reconcileDrift(found, records, read);
+    assert.equal(result.create.length, 1);
+    assert.deepEqual(result.resolve, [records[0].key]);
+});
+
+test('a repo listed both as a row and as checked is compared once', function () {
+    var o = f.observedMatching();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Data' }];
+    o.checkedRepos = [{ org: 'ACME-platform', repo: 'API' }];
+    assert.equal(detect(o).filter(function (i) { return i.type === 'repo_property_drift'; }).length, 1);
+});

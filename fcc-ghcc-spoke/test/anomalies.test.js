@@ -508,3 +508,23 @@ test('usage series safely accept prototype-named logins', function () {
     var spikes = detect(clean(), { userDaily: rows }).filter(function (i) { return i.check === 'spend_spike'; });
     assert.deepEqual(spikes.map(function (i) { return i.subject; }), ['User:__proto__', 'User:constructor']);
 });
+
+test('a repo that was read and has no property row is a missing-property anomaly when drift is silent', function () {
+    var o = clean();
+    var d = f.desired();
+    d.repos = [{ org: 'acme-platform', repo: 'api', costCenterValue: '' }];
+    o.checkedRepos = [{ org: 'acme-platform', repo: 'api' }, { org: 'acme-platform', repo: 'stray' }];
+    var items = detect(o, {}, undefined, d).filter(function (i) { return i.check === 'repo_property'; });
+    assert.deepEqual(items.map(function (i) { return i.subject; }).sort(), ['Repo:acme-platform/api', 'Repo:acme-platform/stray']);
+    assert.equal(items[0].details.value, null);
+    assert.equal(detect(o, {}, undefined, d).availability.repo, true, 'the repo check counts as run, so reconcile can resolve its findings');
+});
+
+test('a repo listed both as a row and as checked is reported once', function () {
+    var o = clean();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'stray', value: 'Nowhere' }];
+    o.checkedRepos = [{ org: 'acme-platform', repo: 'stray' }];
+    var items = detect(o).filter(function (i) { return i.check === 'repo_property'; });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].details.value, 'Nowhere');
+});

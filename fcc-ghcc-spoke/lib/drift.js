@@ -55,15 +55,10 @@ function budgetText(amount, prevent) {
     return util.money(amount) + ', stop usage ' + (prevent ? 'on' : 'off');
 }
 
-/*
- * The repos whose property was actually read: every row in repoProperties, plus those listed in checkedRepos
- * (read, and found to have no property). Detection and reconcile share this, so a finding is raised and
- * resolved for exactly the same repos, and an unread repo is never mistaken for one with no property.
- */
+/* The repos whose property was actually read: see util.repoPropertyRows. */
 function checkedRepos(observed) {
     var out = util.dict();
-    ((observed && observed.repoProperties) || []).forEach(function (r) { out[lower(r.org) + '/' + lower(r.repo)] = true; });
-    ((observed && observed.checkedRepos) || []).forEach(function (r) { out[lower(r.org) + '/' + lower(r.repo)] = true; });
+    (util.repoPropertyRows(observed) || []).forEach(function (r) { out[lower(r.org) + '/' + lower(r.repo)] = true; });
     return out;
 }
 
@@ -281,17 +276,16 @@ function detectDrift(desired, observed, options) {
      * or matches no cost center, with no ServiceNow record, is an anomaly (repo_property), not drift,
      * so the same condition is not raised twice.
      */
-    if (observed.repoProperties) {
+    if (util.repoPropertyRows(observed)) {
         (function () {
             var observedByRepo = util.dict();
-            var checked = checkedRepos(observed);
-            observed.repoProperties.forEach(function (o) { observedByRepo[lower(o.org) + '/' + lower(o.repo)] = o; });
+            util.repoPropertyRows(observed).forEach(function (o) { observedByRepo[lower(o.org) + '/' + lower(o.repo)] = o; });
             (desired.repos || []).forEach(function (r) {
                 var o = observedByRepo[lower(r.org) + '/' + lower(r.repo)];
                 var observedValue = o ? (o.value || '') : '';
                 var best;
-                /* No row and not listed as checked: the repo was not read, so there is nothing to compare. */
-                if (!o && !checked[lower(r.org) + '/' + lower(r.repo)]) { return; }
+                /* No row, and not listed as checked: the repo was not read, so there is nothing to compare. */
+                if (!o) { return; }
                 if (lower(observedValue) !== lower(r.costCenterValue)) {
                     best = observedValue && !knownValues[lower(observedValue)] ? util.nearestName(observedValue, knownValues) : null;
                     add(TYPES.REPO_PROPERTY_DRIFT, 'Repo:' + r.org + '/' + r.repo, 'cost_center "' + (r.costCenterValue || '') + '"',
