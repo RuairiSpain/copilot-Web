@@ -22,7 +22,9 @@ TEXT_FIELDS = frozenset({"product", "sku", "model", "unitType"})
 DECIMAL_FIELDS = FIELDS - TEXT_FIELDS - TOKEN_FIELDS
 
 
-def _validate_result(result: GitHubFeedResult) -> GitHubFeedResult:
+def _validate_result(
+    result: GitHubFeedResult, *, require_completed_window: bool = True
+) -> GitHubFeedResult:
     if result.status != "complete":
         raise ValueError("only complete GitHub feed results can be recorded")
     if not isinstance(result.feed, GitHubFeed):
@@ -30,7 +32,11 @@ def _validate_result(result: GitHubFeedResult) -> GitHubFeedResult:
     feed = GitHubFeed.model_validate(
         {name: getattr(result.feed, name) for name in GitHubFeed.model_fields}
     )
-    if type(result.day) is not date or not feed.effective_from <= result.day < feed.effective_to:
+    if (
+        type(result.day) is not date
+        or (require_completed_window and result.day >= datetime.now(UTC).date())
+        or not feed.effective_from <= result.day < feed.effective_to
+    ):
         raise ValueError("GitHub report day must be within the feed interval")
     if len(result.rows) > MAX_ROWS:
         raise ValueError("GitHub result exceeds row limit")
@@ -89,10 +95,9 @@ def _encode_result(validated: GitHubFeedResult) -> bytes:
     )
 
 
-def read_github_feed(ledger: SnapshotLedger, artifact_id: str) -> GitHubFeedResult:
-    """Read and revalidate a stored feed without converting decimals to floats."""
+def _decode_result(payload: bytes) -> GitHubFeedResult:
     try:
-        envelope = json.loads(ledger.read_inline(artifact_id))
+        envelope = json.loads(payload)
         if (
             not isinstance(envelope, dict)
             or set(envelope) != {"schema", "feed", "day", "rows"}
@@ -106,7 +111,12 @@ def read_github_feed(ledger: SnapshotLedger, artifact_id: str) -> GitHubFeedResu
         rows = decode_decimal_rows(envelope["rows"], DECIMAL_FIELDS)
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError, KeyError, InvalidOperation):
         raise ValueError("invalid GitHub snapshot envelope") from None
-    result = _validate_result(GitHubFeedResult(feed, day, "complete", tuple(rows)))
+    return _validate_result(GitHubFeedResult(feed, day, "complete", tuple(rows)))
+
+
+def read_github_feed(ledger: SnapshotLedger, artifact_id: str) -> GitHubFeedResult:
+    """Read and revalidate a stored feed without converting decimals to floats."""
+    result = _decode_result(ledger.read_inline(artifact_id))
     snapshot = ledger.get(artifact_id)
     if snapshot != _snapshot_for(result, artifact_id, snapshot.revision):
         raise ValueError("GitHub snapshot metadata does not match artifact")
@@ -134,7 +144,10 @@ def record_github_outcome(
     else:
         if result.rows or artifact_id is not None:
             raise ValueError("noncomplete outcomes cannot contain rows or an artifact")
-        validated = _validate_result(GitHubFeedResult(result.feed, result.day, "complete", ()))
+        validated = _validate_result(
+            GitHubFeedResult(result.feed, result.day, "complete", ()),
+            require_completed_window=False,
+        )
         snapshot = _snapshot_for(validated, attempt, 1)
         payload = None
     return store_outcome(

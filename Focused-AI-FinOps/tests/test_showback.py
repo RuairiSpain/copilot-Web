@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, localcontext
+from decimal import Decimal, Inexact, localcontext
 
 import pytest
 
@@ -122,3 +122,30 @@ def test_estimation_does_not_inherit_the_callers_decimal_precision():
             rates=rates,
         )
     assert result.known_amount_usd == Decimal("2.5358024679")
+
+
+def test_repeating_rates_ignore_caller_decimal_traps_and_exponent_range():
+    item = observation(
+        input_tokens=1,
+        cache_read_tokens=0,
+        cache_write_tokens=0,
+        output_tokens=1,
+    )
+    rates = [
+        rate(category, "0.1").model_copy(update={"tokens_per_unit": 3})
+        for category in ("input", "output")
+    ]
+    with localcontext() as context:
+        context.prec = 2
+        context.Emax = 2
+        context.traps[Inexact] = True
+        result = estimate(
+            item,
+            mode="inclusive",
+            skus={"input": SKUS["input"], "output": SKUS["output"]},
+            rates=rates,
+        )
+    assert result.complete
+    assert result.known_amount_usd == Decimal(
+        "0.066666666666666666666666666666666666666666666666666"
+    )

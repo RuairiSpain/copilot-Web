@@ -219,7 +219,15 @@ table Usage
 			    CALCULATE (
 			        COUNTROWS ( Usage ),
 			        FILTER (
-			            ALL ( Usage[coverage_status], Usage[precision_status] ),
+			            ALL (
+			                Usage[coverage_status],
+			                Usage[precision_status],
+			                Usage[row_count],
+			                Usage[known_count],
+			                Usage[missing_count],
+			                Usage[complete_quantity],
+			                Usage[known_quantity_text]
+			            ),
 			            Usage[coverage_status] <> "complete"
 			                || Usage[precision_status] <> "exact"
 			        )

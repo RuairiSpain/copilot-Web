@@ -250,6 +250,8 @@ def normalize_m365_credit(
         type(quantity) not in (int, Decimal) or not Decimal(quantity).is_finite()
     ):
         raise ValueError("invalid consumedQuantity")
+    if quantity is not None and Decimal(quantity) < 0:
+        raise ValueError("consumedQuantity must be nonnegative")
     return M365CreditUsage(
         reporting_day=reporting_day,
         identity=IdentityRef(tenant_id=tenant, namespace="entra", kind="user", subject_id=user),

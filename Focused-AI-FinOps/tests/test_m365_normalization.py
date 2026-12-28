@@ -35,6 +35,7 @@ def test_credit_is_qualified_by_tenant_and_keeps_native_unit():
         {"userId": USER, "unit": "credits"},
         {"userId": "user@example.invalid", "unit": "copilotCredit"},
         {"userId": USER, "unit": "copilotCredit", "consumedQuantity": 0.1},
+        {"userId": USER, "unit": "copilotCredit", "consumedQuantity": Decimal("-0.1")},
         {"userId": USER, "unit": "copilotCredit", "sessionCount": True},
     ],
 )

@@ -110,3 +110,28 @@ def test_storage_template_defaults_to_private_entra_access():
     assert template["parameters"]["evidenceRetentionDays"]["minValue"] == 1
     assert template["parameters"]["evidenceRetentionDays"]["maxValue"] == 146000
     assert "defaultValue" not in template["parameters"]["evidenceRetentionDays"]
+
+
+def test_complete_powerbi_measure_ignores_coverage_and_quantity_filters():
+    path = (
+        Path(__file__).parents[1]
+        / "powerbi"
+        / "FocusedAIFinOps.SemanticModel"
+        / "definition"
+        / "tables"
+        / "Usage.tmdl"
+    )
+    text = path.read_text(encoding="utf-8")
+    measure = text.split("measure 'Complete quantity' =", 1)[1].split("\n\t\tformatString:", 1)[0]
+    guard = measure.split("VAR InvalidRows =", 1)[1].split("RETURN", 1)[0]
+    for column in (
+        "coverage_status",
+        "precision_status",
+        "row_count",
+        "known_count",
+        "missing_count",
+        "complete_quantity",
+        "known_quantity_text",
+    ):
+        assert f"Usage[{column}]" in guard
+    assert "ALL (" in guard

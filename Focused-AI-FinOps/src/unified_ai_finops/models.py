@@ -110,6 +110,8 @@ class M365CreditUsage(StrictModel):
     def validate_identity(self) -> "M365CreditUsage":
         if self.identity.namespace != "entra" or self.identity.kind != "user":
             raise ValueError("M365 user credits require an Entra user identity")
+        if self.quantity is not None and self.quantity < 0:
+            raise ValueError("M365 credit quantity must be nonnegative")
         return self
 
 

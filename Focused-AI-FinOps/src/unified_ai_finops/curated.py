@@ -1,12 +1,13 @@
 """Build token measures for an independently authorized analytics boundary."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Context, Decimal, Inexact, InvalidOperation
 from typing import Literal, cast
 
 from .attribution import resolve_cost_center
+from .deduplication import DeduplicationResult, deduplicate_verified_source_observations
 from .models import (
     CostCenterAssignment,
     IdentityRef,
@@ -65,6 +66,12 @@ class CuratedMeasure:
     rate_snapshot_key: str | None
     pricing_method: InputMetering | None
     quantity: Decimal | None
+
+
+@dataclass(frozen=True)
+class CuratedObservationBatch:
+    deduplication: DeduplicationResult
+    measures: tuple[CuratedMeasure, ...]
 
 
 @dataclass(frozen=True)
@@ -153,8 +160,10 @@ def curate_token_observation(
 ) -> tuple[CuratedMeasure, ...]:
     """Produce separately labeled token measures, never an authorization decision.
 
-    The caller must independently verify the input, deduplicate it, select one
-    owner, approve all reporting keys, and enforce the publication boundary.
+    The caller must independently verify the input and source-event identity,
+    deduplicate before projection, select one owner, approve all reporting keys,
+    and enforce the publication boundary. Prefer curate_token_observations for
+    batches so native IDs are still available to the deduplicator.
     """
     item = _validate_observation(observation)
     _validate_context(context)
@@ -193,6 +202,26 @@ def curate_token_observation(
             )
         )
     return tuple(result)
+
+
+def curate_token_observations(
+    observations: Iterable[UsageObservation],
+    *,
+    context_for: Callable[[UsageObservation], ReportingContext],
+) -> CuratedObservationBatch:
+    """Deduplicate externally verified source events before dropping native IDs."""
+    validated = []
+    for observation in observations:
+        if not isinstance(observation, UsageObservation):
+            raise TypeError("observations must contain UsageObservation values")
+        validated.append(UsageObservation.model_validate_json(observation.model_dump_json()))
+    deduplication = deduplicate_verified_source_observations(tuple(validated))
+    measures = tuple(
+        measure
+        for observation in deduplication.observations
+        for measure in curate_token_observation(observation, context_for(observation))
+    )
+    return CuratedObservationBatch(deduplication, measures)
 
 
 def curate_foundry_showback(

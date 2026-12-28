@@ -13,6 +13,7 @@ from unified_ai_finops.publication import (
     PublicationError,
     PublicationOutcomeUnknown,
     TableVersion,
+    load_pinned_tables,
     publish_manifest,
     read_manifest,
 )
@@ -126,6 +127,40 @@ def test_precondition_failure_is_a_conflict(monkeypatch):
         )
 
 
+def test_create_only_blob_already_exists_is_a_publication_conflict(monkeypatch):
+    class Opener:
+        def open(self, request, timeout):
+            raise HTTPError(
+                request.full_url, 409, "private", {"x-ms-error-code": "BlobAlreadyExists"}, None
+            )
+
+    monkeypatch.setattr(publication, "build_opener", lambda *_args: Opener())
+    with pytest.raises(PublicationConflict, match="already exists"):
+        publish_manifest(
+            account="abc123",
+            container="curated",
+            token="synthetic-token",
+            manifest=manifest(),
+            previous_etag=None,
+        )
+
+
+def test_unrelated_http_409_is_not_misclassified_as_blob_conflict(monkeypatch):
+    class Opener:
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 409, "private", {}, None)
+
+    monkeypatch.setattr(publication, "build_opener", lambda *_args: Opener())
+    with pytest.raises(PublicationError, match="HTTP 409"):
+        publish_manifest(
+            account="abc123",
+            container="curated",
+            token="synthetic-token",
+            manifest=manifest(),
+            previous_etag=None,
+        )
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -189,4 +224,36 @@ def test_unusable_read_etag_is_an_explicit_failure():
             container="curated",
             token="synthetic-token",
             request=lambda *_: ManifestResponse(manifest().model_dump_json().encode(), "*"),
+        )
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        {},
+        {"usage": TABLE + "/other"},
+        {"usage": TABLE.replace("/gold", "/Gold")},
+        {"usage": TABLE, "other": TABLE},
+    ],
+)
+def test_manifest_paths_are_checked_before_spark_access(paths):
+    with pytest.raises(ValueError, match="independently configured paths"):
+        load_pinned_tables(
+            spark=None,
+            manifest=manifest(),
+            expected_schemas={"usage": (1, None)},
+            expected_paths=paths,
+        )
+
+
+def test_all_manifest_paths_are_checked_before_any_table_is_read():
+    first = manifest().tables[0]
+    second = first.model_copy(update={"name": "other", "path": TABLE + "-other"})
+    multiple = manifest().model_copy(update={"tables": (first, second)})
+    with pytest.raises(ValueError, match="independently configured paths"):
+        load_pinned_tables(
+            spark=None,
+            manifest=multiple,
+            expected_schemas={"usage": (1, None), "other": (1, None)},
+            expected_paths={"usage": TABLE, "other": TABLE + "-wrong"},
         )

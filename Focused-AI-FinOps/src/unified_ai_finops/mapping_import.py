@@ -41,27 +41,35 @@ def _text(value: object, name: str) -> str:
     return value
 
 
-def _rows(content: str, fields: tuple[str, ...]) -> Iterator[dict[str, str]]:
+def _rows(
+    content: str, fields: tuple[str, ...], *, document: str = "mapping"
+) -> Iterator[dict[str, str]]:
     if not isinstance(content, str):
-        raise TypeError("mapping content must be text")
-    if len(content.encode("utf-8")) > MAX_BYTES:
-        raise ValueError("mapping content exceeds the size limit")
+        raise TypeError(f"{document} content must be text")
+    if len(content) > MAX_BYTES:
+        raise ValueError(f"{document} content exceeds the size limit")
+    try:
+        byte_length = len(content.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise ValueError(f"{document} content must be valid UTF-8 text") from None
+    if byte_length > MAX_BYTES:
+        raise ValueError(f"{document} content exceeds the size limit")
     reader = csv.DictReader(io.StringIO(content, newline=""), strict=True)
     try:
         fieldnames = reader.fieldnames
     except csv.Error:
-        raise ValueError("mapping CSV is malformed") from None
+        raise ValueError(f"{document} CSV is malformed") from None
     if fieldnames != list(fields):
-        raise ValueError("mapping CSV must have the exact expected columns")
+        raise ValueError(f"{document} CSV must have the exact expected columns")
     try:
         for index, row in enumerate(reader):
             if index >= MAX_ROWS:
-                raise ValueError("mapping CSV exceeds the row limit")
+                raise ValueError(f"{document} CSV exceeds the row limit")
             if None in row or any(value is None for value in row.values()):
-                raise ValueError("mapping CSV row has the wrong number of columns")
+                raise ValueError(f"{document} CSV row has the wrong number of columns")
             yield row
     except csv.Error:
-        raise ValueError("mapping CSV is malformed") from None
+        raise ValueError(f"{document} CSV is malformed") from None
 
 
 def _priority(value: object) -> int:

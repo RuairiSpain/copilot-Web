@@ -63,8 +63,36 @@ def test_github_rate_limit_without_reset_is_deferred(monkeypatch):
 
 def test_invalid_retry_headers_fail_closed():
     assert retry_after_seconds("0003", source="test") == 3
-    with pytest.raises(SourceError, match="invalid Retry-After"):
-        retry_after_seconds("invalid", source="test")
+    assert retry_after_seconds("3600", source="test") == 3600
+    assert retry_after_seconds("3601", source="test") == 3601
+    for header in ("invalid", "9" * 129):
+        with pytest.raises(SourceError, match="Retry-After"):
+            retry_after_seconds(header, source="test")
+    with pytest.raises(SourceError, match="excessive Retry-After"):
+        retry_after_seconds("1000000001", source="test")
+
+
+def test_retry_after_is_never_shortened_to_the_local_retry_budget():
+    delay = retry_after_seconds("100", source="test")
+    assert delay == 100
+    error = SourceTransientError("throttled", retry_after=delay)
+    with pytest.raises(SourceTransientError) as raised:
+        retry_transient(
+            lambda: (_ for _ in ()).throw(error),
+            max_attempts=2,
+            sleep=lambda _: pytest.fail("must not retry before Retry-After"),
+            jitter=lambda _a, _b: 0.0,
+        )
+    assert raised.value.retry_after == 100
+
+
+def test_excessive_retry_after_http_date_is_rejected():
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    future = datetime.now(UTC) + timedelta(days=36525)
+    with pytest.raises(SourceError, match="excessive Retry-After"):
+        retry_after_seconds(format_datetime(future, usegmt=True), source="test")
 
 
 @pytest.mark.parametrize("module", [directory, github, m365, retail])

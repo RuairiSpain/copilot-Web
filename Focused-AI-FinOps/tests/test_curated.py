@@ -14,6 +14,7 @@ from unified_ai_finops.curated import (
     curate_github_report_row,
     curate_m365_user_credit,
     curate_token_observation,
+    curate_token_observations,
 )
 from unified_ai_finops.models import (
     CostCenterAssignment,
@@ -67,6 +68,41 @@ def test_curated_rows_preserve_missing_zero_and_utc_date_without_native_ids():
     }
     assert all(row.usage_date == datetime(2026, 12, 2, tzinfo=UTC).date() for row in rows)
     assert all(not hasattr(row, "native_id") for row in rows)
+
+
+def test_source_event_dedup_precedes_projection_and_preserves_distinct_requests():
+    first = observation(native_id="request-1")
+    second = observation(native_id="request-2", input_tokens=12)
+    missing = observation(native_id="request-3", input_tokens=None)
+    result = curate_token_observations(
+        [first, first, second, missing],
+        context_for=lambda _: CONTEXT,
+    )
+
+    input_rows = [measure for measure in result.measures if measure.measure == "input_tokens"]
+    assert [measure.quantity for measure in input_rows] == [
+        Decimal(10),
+        Decimal(12),
+        None,
+    ]
+    assert result.deduplication.duplicate_count == 1
+    assert result.deduplication.conflicts == ()
+    assert all(not hasattr(measure, "native_id") for measure in result.measures)
+
+
+def test_conflicting_source_event_identity_is_quarantined_before_projection():
+    original = observation(native_id="request-1")
+    conflict = observation(native_id="request-1", input_tokens=11)
+    distinct = observation(native_id="request-2")
+    result = curate_token_observations(
+        [original, conflict, distinct],
+        context_for=lambda _: CONTEXT,
+    )
+
+    assert len(result.deduplication.conflicts) == 1
+    assert {
+        measure.quantity for measure in result.measures if measure.measure == "input_tokens"
+    } == {Decimal(10)}
 
 
 def test_resolved_owner_and_allocation_are_retained_without_inferring_them():
