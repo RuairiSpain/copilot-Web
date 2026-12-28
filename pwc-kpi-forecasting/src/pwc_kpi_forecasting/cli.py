@@ -288,10 +288,7 @@ def _build_pipeline(args: argparse.Namespace) -> None:
 
 
 def _require_promotion_enabled(environment) -> None:
-    if not (
-        environment.governance.promotion_enabled
-        and environment.workflows.promotion_enabled
-    ):
+    if not (environment.governance.promotion_enabled and environment.workflows.promotion_enabled):
         raise pipeline_steps.StepError("Promotion switches must both be enabled")
 
 

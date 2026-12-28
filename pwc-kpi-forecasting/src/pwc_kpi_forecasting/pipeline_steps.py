@@ -487,9 +487,7 @@ def financial_year_projection(
     data = data[data["fiscal_year"].between(first, last.year if last.month >= 5 else last.year - 1)]
     index = ["node_id", "fiscal_year", "part"]
     wide = data.pivot(index=[*index, "month_start"], columns="kpi", values="value")
-    wide = wide.reindex(
-        columns=[*KPIS, "PositiveRevenueWeight", "DebtorNumerator"]
-    )
+    wide = wide.reindex(columns=[*KPIS, "PositiveRevenueWeight", "DebtorNumerator"])
     additive = wide[sorted(ADDITIVE_KPIS)].groupby(level=index).sum().unstack("part", fill_value=0)
     additive = additive.stack("kpi", future_stack=True).reindex(
         columns=["ytd", "remaining"], fill_value=0
