@@ -326,4 +326,4 @@ function validateOverrideTotals(desired, observed, policy, resolution, today, er
     });
 }
 
-module.exports = { validate: validate };
+module.exports = { validate: validate, validDate: validDate };
