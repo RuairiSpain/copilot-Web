@@ -8,6 +8,7 @@ from typing import Literal
 
 from .cloud_checkpoint import CloudCheckpoint, _validated_snapshot
 from .cloud_ingestion import (
+    CloudCheckpointUncertain,
     CloudEvidenceUncertain,
     CloudInitializationUncertain,
     CloudStore,
@@ -241,7 +242,12 @@ def run_collection_batch(
                 artifact_request=marked(artifact_request),
                 checkpoint_request=marked(checkpoint_request),
             )
-        except (PublicationOutcomeUnknown, CloudInitializationUncertain, CloudEvidenceUncertain):
+        except (
+            PublicationOutcomeUnknown,
+            CloudInitializationUncertain,
+            CloudCheckpointUncertain,
+            CloudEvidenceUncertain,
+        ):
             return JobOutcome(job, "reconciliation_required")
         except PublicationConflict:
             return JobOutcome(

@@ -230,6 +230,17 @@ def partitioned(request, **changes):
     return fetch_partitioned_diagnostics(**(options | changes))
 
 
+@pytest.mark.parametrize("collector", [fetch, partitioned])
+def test_direct_foundry_collectors_reject_future_window_before_transport(collector):
+    current = datetime.now(UTC)
+    with pytest.raises(ValueError, match="complete before collection"):
+        collector(
+            lambda *_: pytest.fail("must not request an unfinished window"),
+            start=current - timedelta(hours=1),
+            end=current + timedelta(hours=1),
+        )
+
+
 def test_partial_window_splits_and_preserves_exclusive_boundaries():
     requested = []
 

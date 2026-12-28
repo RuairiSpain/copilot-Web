@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 
 from ..models import StrictModel
 from .errors import SourceDeniedError, SourceError, SourceIncompleteError, SourceTransientError
-from .github import SLUG, ReportKind, ScopeKind, fetch_usage
+from .github import SLUG, ReportKind, ScopeKind, _validate_completed_day, fetch_usage
 
 
 class GitHubFeed(StrictModel):
@@ -110,6 +110,7 @@ def collect_feeds(
 ) -> tuple[GitHubFeedResult, ...]:
     """Validate all feed overlaps before collecting each active feed independently."""
     validated = _validated_feeds(feeds)
+    _validate_completed_day(day)
     results: list[GitHubFeedResult] = []
     for feed in validated:
         if not feed.effective_from <= day < feed.effective_to:

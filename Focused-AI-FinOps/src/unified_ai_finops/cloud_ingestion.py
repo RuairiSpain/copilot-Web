@@ -26,6 +26,7 @@ from .publication import (
 )
 from .sources import foundry_checkpoint, github_checkpoint, m365_checkpoint
 from .sources._checkpoint import encode_envelope
+from .sources.errors import SourceError
 from .sources.foundry_scopes import ScopeResult
 from .sources.github_config import GitHubFeedResult
 from .sources.m365_checkpoint import M365UserFeedResult
@@ -42,7 +43,11 @@ class CloudInitializationUncertain(PublicationError):
 
 
 class CloudEvidenceUncertain(PublicationError):
-    """A checkpoint references source evidence that is missing and needs recovery."""
+    """A checkpoint references missing or invalid evidence that needs recovery."""
+
+
+class CloudCheckpointUncertain(PublicationError):
+    """Stored checkpoint state is invalid and requires independent recovery."""
 
 
 def _artifact_request(
@@ -96,6 +101,12 @@ def read_cloud_source_snapshot(
     url = _artifact_url(evidence, snapshot)
     _token(evidence_token)
     response = artifact_request("GET", url, evidence_token, None, None)
+    return _validate_cloud_source_response(snapshot, response)
+
+
+def _validate_cloud_source_response(
+    snapshot: Snapshot, response: ManifestResponse
+) -> ScopeResult | GitHubFeedResult | M365UserFeedResult:
     _etag(response.etag)
     if not isinstance(response.data, bytes) or len(response.data) > MAX_INLINE_ARTIFACT_BYTES:
         raise ValueError("invalid cloud source artifact")
@@ -231,6 +242,10 @@ def store_cloud_snapshot(
         )
     except PublicationNotFound:
         previous = None
+    except ValueError:
+        raise CloudCheckpointUncertain(
+            "stored checkpoint is invalid; independent recovery required"
+        ) from None
     replay = _validate_transition(previous, snapshot, expected_initial_start)
     try:
         marker_response = artifact_request("GET", marker_url, evidence_token, None, None)
@@ -244,7 +259,12 @@ def store_cloud_snapshot(
             raise CloudInitializationUncertain(
                 "initialization marker exists; independent checkpoint recovery required"
             )
-        _etag(marker_response.etag)
+        try:
+            _etag(marker_response.etag)
+        except ValueError:
+            raise CloudInitializationUncertain(
+                "initialization marker is invalid; independent checkpoint recovery required"
+            ) from None
         _validate_initialization_marker(marker_response.data, previous.snapshot)
     if previous is not None and not replay:
         try:
@@ -258,6 +278,10 @@ def store_cloud_snapshot(
             raise CloudEvidenceUncertain(
                 "checkpoint references missing source evidence; independent recovery required"
             ) from None
+        except (ValueError, SourceError):
+            raise CloudEvidenceUncertain(
+                "checkpoint references invalid source evidence; independent recovery required"
+            ) from None
     if replay:
         try:
             stored = artifact_request("GET", artifact_url, evidence_token, None, None)
@@ -265,7 +289,12 @@ def store_cloud_snapshot(
             raise CloudEvidenceUncertain(
                 "checkpoint references missing source evidence; independent recovery required"
             ) from None
-        _etag(stored.etag)
+        try:
+            _validate_cloud_source_response(snapshot, stored)
+        except (ValueError, SourceError):
+            raise CloudEvidenceUncertain(
+                "checkpoint references invalid source evidence; independent recovery required"
+            ) from None
         if stored.data != data:
             raise PublicationConflict("source artifact conflicts with existing evidence") from None
     else:

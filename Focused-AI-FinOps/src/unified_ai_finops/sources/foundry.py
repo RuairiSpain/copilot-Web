@@ -64,6 +64,17 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def _completed_window(start: datetime, end: datetime) -> tuple[datetime, datetime]:
+    if start.utcoffset() is None or end.utcoffset() is None:
+        raise ValueError("the query window must be timezone-aware and nonempty")
+    start, end = start.astimezone(UTC), end.astimezone(UTC)
+    if start >= end:
+        raise ValueError("the query window must be timezone-aware and nonempty")
+    if end > datetime.now(UTC):
+        raise ValueError("the query window must be complete before collection")
+    return start, end
+
+
 def _retry_after_seconds(value: str | None) -> float | None:
     return retry_after_seconds(value, source="Azure Monitor")
 
@@ -114,11 +125,7 @@ def fetch_diagnostics(
         raise ValueError("workspace_id must be a UUID") from None
     if not resource_ids or any(not RESOURCE_ID.fullmatch(item) for item in resource_ids):
         raise ValueError("at least one valid Foundry resource ID is required")
-    if start.utcoffset() is None or end.utcoffset() is None:
-        raise ValueError("the query window must be timezone-aware and nonempty")
-    start, end = start.astimezone(UTC), end.astimezone(UTC)
-    if start >= end:
-        raise ValueError("the query window must be timezone-aware and nonempty")
+    start, end = _completed_window(start, end)
     if not token or "\n" in token or "\r" in token:
         raise ValueError("a valid Azure Monitor token is required")
     if type(include_caller_object_id) is not bool:
@@ -276,11 +283,7 @@ def fetch_partitioned_diagnostics(
     jitter: Callable[[float, float], float] = random.uniform,
 ) -> list[dict[str, object]]:
     """Return all bounded windows or fail without exposing a partial result."""
-    if start.utcoffset() is None or end.utcoffset() is None:
-        raise ValueError("the query window must be timezone-aware and nonempty")
-    start, end = start.astimezone(UTC), end.astimezone(UTC)
-    if start >= end:
-        raise ValueError("the query window must be timezone-aware and nonempty")
+    start, end = _completed_window(start, end)
     if min_window <= timedelta(0) or max_window < min_window:
         raise ValueError("window bounds must be positive and ordered")
     if any(type(n) is not int or n < 1 for n in (max_windows, max_attempts, max_rows)):

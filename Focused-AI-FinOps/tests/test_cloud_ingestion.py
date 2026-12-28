@@ -249,8 +249,7 @@ def test_next_window_requires_valid_prior_evidence(corrupt):
     start = original.end
     row = dict(original.rows[0], TimeGenerated=start.isoformat())
     later = replace(original, start=start, end=start + timedelta(days=1), rows=(row,))
-    error = ValueError if corrupt else CloudEvidenceUncertain
-    with pytest.raises(error):
+    with pytest.raises(CloudEvidenceUncertain):
         store(later, blobs, artifact_id=TENANT, expected_initial_start=None)
     assert blobs.versions == 3
     checkpoint_url = next(url for url in blobs.blobs if "/checkpoints/" in url)
@@ -628,6 +627,54 @@ def test_collection_runner_requires_reconciliation_when_replay_evidence_is_missi
     )[0]
     assert outcome.status == "reconciliation_required"
     assert outcome.checkpoint is None
+
+
+@pytest.mark.parametrize(
+    "corruption",
+    ["checkpoint", "checkpoint_etag", "evidence", "evidence_row", "marker_etag", "replay_evidence"],
+)
+def test_collection_runner_requires_reconciliation_for_corrupt_stored_state(corruption):
+    blobs = Blobs()
+    original = foundry_result()
+    store(original, blobs)
+    if corruption.startswith("checkpoint"):
+        url = next(url for url in blobs.blobs if "/checkpoints/" in url)
+    elif corruption == "marker_etag":
+        url = next(url for url in blobs.blobs if "/initializations/" in url)
+    else:
+        url = next(url for url in blobs.blobs if "/snapshots/" in url)
+    data, etag = blobs.blobs[url]
+    if corruption.endswith("etag"):
+        etag = ""
+    elif corruption == "evidence_row":
+        envelope = json.loads(data)
+        envelope["source_payload"]["rows"][0]["PromptTokens"] = -1
+        data = json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()
+    else:
+        data = b"{}"
+    blobs.blobs[url] = (data, etag)
+
+    if corruption == "replay_evidence":
+        result = original
+        job = collection_job(result, ARTIFACT)
+    else:
+        start = original.end
+        row = dict(original.rows[0], TimeGenerated=start.isoformat())
+        result = replace(original, start=start, end=start + timedelta(days=1), rows=(row,))
+        job = replace(collection_job(result, TENANT), initialize=False)
+    access = StorageAccess(
+        OPTIONS["evidence"], "evidence-token", OPTIONS["checkpoints"], "checkpoint-token"
+    )
+    outcome = run_collection_batch(
+        jobs=(job,),
+        collect=lambda _: result,
+        storage_for=lambda _: access,
+        artifact_request=blobs.request,
+        checkpoint_request=blobs.request,
+    )[0]
+    assert outcome.status == "reconciliation_required"
+    assert outcome.checkpoint is None
+    assert blobs.versions == 3
 
 
 def test_collection_runner_isolates_incomplete_and_mismatched_results():

@@ -3,12 +3,17 @@
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from .errors import SourceDeniedError, SourceError, SourceIncompleteError, SourceTransientError
-from .foundry import RESOURCE_ID, DiagnosticCategory, fetch_partitioned_diagnostics
+from .foundry import (
+    RESOURCE_ID,
+    DiagnosticCategory,
+    _completed_window,
+    fetch_partitioned_diagnostics,
+)
 
 
 @dataclass(frozen=True)
@@ -75,11 +80,7 @@ def collect_scopes(
                 scope.category,
             )
         )
-    if start.utcoffset() is None or end.utcoffset() is None:
-        raise ValueError("the query window must be timezone-aware and nonempty")
-    if start.astimezone(UTC) >= end.astimezone(UTC):
-        raise ValueError("the query window must be timezone-aware and nonempty")
-    start, end = start.astimezone(UTC), end.astimezone(UTC)
+    start, end = _completed_window(start, end)
 
     def collect_one(scope: FoundryScope) -> ScopeResult:
         try:
