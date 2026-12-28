@@ -1314,7 +1314,7 @@
     },
     {
       "id": "FND-COST-004",
-      "version": 4,
+      "version": 5,
       "group": "COST",
       "title": "Informational monthly fixed-capacity estimate",
       "status": "product-opinion",
@@ -2696,7 +2696,7 @@
     },
     {
       "id": "FND-IDN-002",
-      "version": 2,
+      "version": 3,
       "group": "IDN",
       "title": "Project identity has required data roles",
       "status": "verified",
