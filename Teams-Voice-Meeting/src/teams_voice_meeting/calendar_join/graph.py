@@ -15,7 +15,9 @@ EVENT_FIELDS = "id,subject,start,end,isCancelled,isOnlineMeeting,onlineMeetingPr
 
 
 class GraphError(RuntimeError):
-    pass
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def iso_utc(dt: datetime) -> str:
@@ -44,7 +46,7 @@ class GraphClient:
             with self._open(req, timeout=30) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as exc:
-            raise GraphError(f"{method} {url} -> {exc.code}: {exc.read()[:500]!r}") from exc
+            raise GraphError(f"{method} {url} -> {exc.code}: {exc.read()[:500]!r}", exc.code) from exc
         return json.loads(raw) if raw else {}
 
     def calendar_view(self, mailbox: str, start: datetime, end: datetime) -> Iterator[dict]:

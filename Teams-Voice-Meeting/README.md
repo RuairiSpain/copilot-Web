@@ -46,9 +46,11 @@ therefore does **not** grant admin consent unless you pass `--grant-consent`. Fi
 to the agent mailbox (application access policy or RBAC for Applications) and sets the mailbox to auto-accept
 invites. Only then should a tenant admin grant consent.
 
-**Meetings from other tenants are skipped** (anyone who can invite the mailbox could otherwise send the agent into any
-meeting). Set `ALLOW_EXTERNAL_MEETINGS=true` to allow them. The check reads the tenant ID from long join URLs; a short
-`/meet/` URL carries none, so it cannot be checked.
+**The scheduler skips meetings whose tenant cannot be verified as local** (anyone who can invite the mailbox could
+otherwise send the agent into any meeting). It compares the tenant ID in long join URLs with `GRAPH_TENANT_ID`;
+short `/meet/` URLs carry no tenant ID and are skipped too. Set `ALLOW_EXTERNAL_MEETINGS=true` to allow both external
+and unverifiable meetings. This is a URL-based guard, not authenticated proof of organizer identity. The manual
+`calendar join-url` command bypasses this scheduler guard.
 
 What `teams-voice calendar run` does, every `POLL_SECONDS`:
 
@@ -56,8 +58,9 @@ What `teams-voice calendar run` does, every `POLL_SECONDS`:
 2. Keeps Teams meetings that are not cancelled and not declined.
 3. Parses the join URL (long `meetup-join` or short `/meet/<id>?p=` form, the two forms the Microsoft EchoBot sample accepts)
    and posts a join request to Graph.
-4. Leaves `LEAVE_AFTER_END_SECONDS` after the scheduled end. State is kept in `.calendar-state.json`, so a restart
-   neither rejoins nor forgets to leave.
+4. Attempts to leave `LEAVE_AFTER_END_SECONDS` after the scheduled end; failed requests are retried on later ticks.
+   State is kept in `.calendar-state.json` so a normal restart neither rejoins nor forgets to leave. A crash between
+   a successful join and saving the state can still cause a duplicate join.
 
 Other commands: `teams-voice calendar list` shows the meetings it sees; `teams-voice calendar join-url <url>` joins one now.
 

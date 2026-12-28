@@ -155,8 +155,9 @@ def test_graph_client_paging_headers_and_errors():
 
     def failing(req, timeout):
         raise urllib.error.HTTPError(req.full_url, 403, "no", {}, io.BytesIO(b"denied"))
-    with pytest.raises(GraphError, match="403"):
+    with pytest.raises(GraphError, match="403") as error:
         GraphClient(credential=NS(get_token=lambda s: NS(token="t")), opener=failing).join_call({})
+    assert error.value.status == 403
 
 
 def test_modes_do_not_import_each_other():
@@ -194,6 +195,41 @@ def test_meeting_from_another_tenant_is_skipped_unless_allowed(tmp_path):
     other.mkdir()
     scheduler(other, g, clock, tenant_id="our-tenant", allow_external_meetings=True).tick()
     assert len(g.joined) == 1
+
+
+def test_short_url_is_skipped_unless_unverifiable_meetings_are_allowed(tmp_path):
+    g, clock = FakeGraph([event(onlineMeeting={"joinUrl": SHORT})]), [T0]
+    scheduler(tmp_path, g, clock).tick()
+    assert g.joined == []
+    other = tmp_path / "allowed"
+    other.mkdir()
+    scheduler(other, g, clock, allow_external_meetings=True).tick()
+    assert len(g.joined) == 1
+
+
+@pytest.mark.parametrize("failure,expected_status", [
+    (RuntimeError("network down"), "joined"),
+    (503, "joined"),
+    (404, "left"),
+    (410, "left"),
+])
+def test_leave_failures_are_retried_except_missing_calls(tmp_path, failure, expected_status):
+    from teams_voice_meeting.calendar_join.graph import GraphError
+
+    g, clock = FakeGraph([event()]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    sch.tick()
+    def fail_delete(call_id):
+        raise GraphError("delete failed", failure) if isinstance(failure, int) else failure
+    g.delete_call = fail_delete
+    clock[0] = T0 + timedelta(hours=2)
+    sch.tick()
+    assert next(iter(StateStore(str(tmp_path / "state.json")).data.values()))["status"] == expected_status
+    if expected_status == "joined":
+        g.delete_call = lambda call_id: g.deleted.append(call_id)
+        scheduler(tmp_path, g, clock).tick()
+        assert g.deleted == ["call-1"]
+        assert next(iter(StateStore(str(tmp_path / "state.json")).data.values()))["status"] == "left"
 
 
 def test_callback_bad_content_length_is_400():

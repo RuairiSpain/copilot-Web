@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from . import joiner
-from .graph import GraphClient
+from .graph import GraphClient, GraphError
 from .meetings import Meeting, meetings_from_events, parse_join_url
 from .settings import CalendarSettings
 
@@ -66,10 +66,12 @@ class CalendarScheduler:
             raise RuntimeError("CALLBACK_URL is required to join: Graph posts call notifications to it")
         try:
             target = parse_join_url(m.join_url, self.s.tenant_id)
-            if not self.s.allow_external_meetings and target.tenant_id != self.s.tenant_id:
+            if not self.s.allow_external_meetings and (
+                target.chat_info is None or not self.s.tenant_id or target.tenant_id != self.s.tenant_id
+            ):
                 self.store.data[m.key] = {"status": "skipped", "attempts": attempts, "subject": m.subject,
-                                          "end": m.end.isoformat(), "reason": "meeting is outside our tenant"}
-                log.warning("skipped %r: organised in another tenant (set ALLOW_EXTERNAL_MEETINGS=true to join)", m.subject)
+                                          "end": m.end.isoformat(), "reason": "meeting tenant cannot be verified as local"}
+                log.warning("skipped %r: meeting tenant cannot be verified as local", m.subject)
                 return
             call_id = joiner.join(self.graph, m.join_url, self.s.callback_url, self.s.tenant_id)
             self.store.data[m.key] = {"status": "joined", "call_id": call_id, "subject": m.subject,
@@ -86,8 +88,13 @@ class CalendarScheduler:
             if e["status"] == "joined" and now >= datetime.fromisoformat(e["end"]) + grace:
                 try:
                     self.graph.delete_call(e["call_id"])
-                except Exception as exc:  # already ended is fine
+                except GraphError as exc:
+                    if exc.status not in (404, 410):
+                        log.warning("leave %s failed; will retry: %s", e["call_id"], exc)
+                        continue
+                except Exception as exc:
                     log.warning("leave %s: %s", e["call_id"], exc)
+                    continue
                 e["status"] = "left"
                 log.info("left %r", e.get("subject"))
 
