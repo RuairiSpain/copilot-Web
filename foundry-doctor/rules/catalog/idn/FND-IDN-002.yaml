@@ -1,5 +1,5 @@
 id: FND-IDN-002
-version: 2
+version: 3
 group: IDN
 title: "Project identity has required data roles"
 description: >-
@@ -166,6 +166,8 @@ tests:
   - role granted to another project does not count
   - role on a different store does not count
   - literal principal GUID cannot be a system-assigned identity
+  - custom role of another principal does not hide the missing roles
+  - reader does not hide either missing role
   negative:
   - system-assigned identity holds both search roles
   - user-assigned identity holds both search roles
@@ -211,5 +213,11 @@ notes: >-
   rules; before this the check was not registered and reported not-implemented. The live leg (effective permissions, custom
   roles, deny assignments, group membership, SQL role definitions) stays with preflight and runtime. Unverified and therefore
   not checked statically: the Cosmos DB Built-in Data Contributor SQL role GUID, the Foundry Agent Consumer role, any Key
-  Vault role for the project identity, and the hosted-agent roles. Equivalent custom roles and role supersets (for example
+  Vault role for the project identity, and the hosted-agent roles. Equivalent custom roles and role supersets are not resolved: another role of the same principal at a covering scope makes the required roles uncertain, not missing.
+  Version 3 (2026-12-28, behaviour change): a role assignment of the project identity at a covering scope with a role outside this
+  rule's table is classified. Reader never substitutes. Owner and Contributor carry no data actions, so they never hide a missing
+  data role; for a management role (Search Service Contributor, Cosmos DB Operator) they may satisfy it, which is uncertain
+  (the classification of internal/runtime/rbac). Any other role (a custom role or an unlisted built-in role) makes the required
+  roles uncertain, because the template cannot show its actions. Before, such an assignment was ignored and the required roles
+  were reported missing. Fingerprints include the rule version, so version 3 changes every fingerprint of this rule.
   Owner-type roles) are not recognised and a role other than the listed GUID is not accepted.

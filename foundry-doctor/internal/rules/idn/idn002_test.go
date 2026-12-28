@@ -334,3 +334,41 @@ func TestIDN002CompiledBicep(t *testing.T) {
 		}
 	})
 }
+
+// Reader grants no data or management write actions. Owner and Contributor carry no data actions, so they
+// never hide a missing data role; for a management role they may satisfy it, which is uncertain (the
+// classification internal/runtime/rbac applies).
+func TestIDN002ReaderOwnerContributorClassification(t *testing.T) {
+	const (
+		reader      = "acdd72a7-3385-48ef-bd42-f606fba81ae7"
+		owner       = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635"
+		contributor = "b24988ac-6180-42a0-ab88-20f7382dd24c"
+	)
+	base := []sdk.ARMResource{
+		{Type: typeAccounts, Name: "acct", Kind: "AIServices", Properties: props{}},
+		proj("proj", sysID()), conn("proj", searchHost), target(typeSearch, "srch"),
+	}
+	rgScope := func(role string) sdk.ARMResource {
+		return sdk.ARMResource{Type: typeRoleAssign, Name: "rg-" + role[:4], Scope: "[resourceGroup().id]", Properties: props{
+			"principalId":      sysPrincipal,
+			"roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '" + role + "')]",
+		}}
+	}
+	t.Run("reader does not hide either missing role", func(t *testing.T) {
+		out := run(t, "FND-IDN-002", &sdk.Input{ARM: model002(append(append([]sdk.ARMResource{}, base...), rgScope(reader)))})
+		if len(out.Findings) != 2 || out.Skipped != nil || len(out.Skips) != 0 {
+			t.Fatalf("want two findings and no uncertainty, got %+v", out)
+		}
+	})
+	for name, role := range map[string]string{"owner": owner, "contributor": contributor} {
+		t.Run(name+" hides the management role only", func(t *testing.T) {
+			out := run(t, "FND-IDN-002", &sdk.Input{ARM: model002(append(append([]sdk.ARMResource{}, base...), rgScope(role)))})
+			if len(out.Findings) != 1 || !strings.Contains(out.Findings[0].Evidence, "Search Index Data Contributor") {
+				t.Fatalf("the data role must stay missing: %+v", out)
+			}
+			if len(out.Skips) == 0 {
+				t.Fatalf("Search Service Contributor must be uncertain: %+v", out)
+			}
+		})
+	}
+}

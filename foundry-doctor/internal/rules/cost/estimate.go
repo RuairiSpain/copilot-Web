@@ -2,7 +2,10 @@ package cost
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 
@@ -56,11 +59,40 @@ type Providers struct {
 	Estimate Estimator
 }
 
+// maxPriceCacheBytes bounds the price cache read by doctor. The cache normally lives in the scanned project
+// (.foundry-doctor/cache/prices.json), so it is untrusted input.
+const maxPriceCacheBytes = 16 << 20
+
+// checkCacheFile refuses a price cache that is not a regular file within the size bound, so a project cannot
+// point it at a device, a pipe or a huge file. A missing file is fine: the engine reports it as an empty cache.
+func checkCacheFile(path string) error {
+	if path == "" {
+		return nil
+	}
+	fi, err := os.Lstat(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("price cache is not readable: %w", err)
+	}
+	if !fi.Mode().IsRegular() {
+		return errors.New("price cache is not a regular file (symbolic links and special files are refused)")
+	}
+	if fi.Size() > maxPriceCacheBytes {
+		return fmt.Errorf("price cache is larger than %d bytes", maxPriceCacheBytes)
+	}
+	return nil
+}
+
 // CachedEstimator prices the plan with internal/cost in offline mode from the
 // price cache at cachePath ("" selects the default cache path). No price is
 // invented: a component without a cached price is returned as Unpriced.
 func CachedEstimator(cachePath string) Estimator {
 	return func(ctx context.Context, plan sdk.ARMModel, profile string) (Estimate, error) {
+		if err := checkCacheFile(cachePath); err != nil {
+			return Estimate{}, err
+		}
 		doc, err := costengine.Engine{}.Estimate(ctx, costengine.Request{
 			Environments:   []costengine.Environment{{Name: "plan", Profile: profile, ARM: plan}},
 			Offline:        true,

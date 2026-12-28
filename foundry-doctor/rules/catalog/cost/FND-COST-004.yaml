@@ -1,5 +1,5 @@
 id: FND-COST-004
-version: 4
+version: 5
 group: COST
 title: "Informational monthly fixed-capacity estimate"
 description: >-
@@ -176,6 +176,12 @@ testability: >-
   retrieval date, as the PRD testing strategy states. The rule tests inject a fake estimator and also run the real offline
   estimator over a cache populated from a local test server.
 notes: >-
+  Version 5 (2026-12-28, behaviour change): doctor now reads the price cache of the scanned project,
+  <--dir>/.foundry-doctor/cache/prices.json, the file the cost command writes, instead of a cache relative to the process working
+  directory. A run from another directory therefore prices the plan (an estimate finding) where version 4 skipped with
+  price-cache-missing-and-offline. The cache is untrusted project content: only a regular file of at most 16 MiB is read; a
+  symbolic link, a directory, a special file or a larger file makes the rule skip with input-unavailable. Fingerprints include the
+  rule version, so version 5 changes every fingerprint of this rule.
   Version 4 (behaviour change): the rule only listed what made the estimate incomplete; it now also reports the estimate
   itself, so a plan with fixed-capacity components gains an info finding (key estimate). Fingerprints include the rule version,
   so version 4 changes every fingerprint of this rule. Findings carry a Finding.Key per sub-check so fingerprints are stable
