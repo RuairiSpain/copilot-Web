@@ -192,6 +192,7 @@ def _fit(
                 *_step(step, environment),
                 "--dataset ${{inputs.dataset}} --cutoff",
                 cutoff,
+                f"--config-fingerprint {config.fingerprint()}",
                 "--output ${{outputs.prepared}}",
                 *(f"--training {name}=${{{{outputs.train_{_snake(name)}}}}}" for name in names),
             ],
@@ -289,6 +290,7 @@ def build_training(
         "--prepared ${{inputs.prepared}} --predictions ${{inputs.predictions}}",
         "--output ${{outputs.forecasts}} --bundle-output ${{outputs.bundle}}",
         f"--forecast-origin {forecast_origin} --model-version {name}:{version}",
+        f"--config-fingerprint {forecasting.fingerprint()}",
         *model_arguments,
     ]
     finalise_inputs = {

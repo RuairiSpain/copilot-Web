@@ -1,6 +1,7 @@
 import io
 import json
 import urllib.error
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
@@ -96,3 +97,18 @@ def test_unpinned_or_unsafe_values_are_refused():
         ScoringTarget(*list(TARGET.__dict__.values())[:-1], "latest")
     with pytest.raises(ValueError, match="run_id"):
         _run(run_id="../truth")
+
+
+def test_scoring_versions_match_pipeline_versions():
+    from pwc_kpi_forecasting.pipelines import _version
+
+    for version in ("1.2.3", "v2_rc-1", "9" * 256):
+        assert _version(version) == version
+        assert replace(TARGET, component_version=version, model_version=version)
+    for version in ("latest", "LATEST", "../x", "a..b", "v/1", ""):
+        with pytest.raises(ValueError):
+            _version(version)
+        with pytest.raises(ValueError):
+            replace(TARGET, component_version=version)
+        with pytest.raises(ValueError):
+            replace(TARGET, model_version=version)

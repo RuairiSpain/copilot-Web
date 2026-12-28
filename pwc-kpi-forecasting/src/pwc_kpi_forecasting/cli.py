@@ -233,6 +233,8 @@ def _add_pipeline_commands(subparsers: argparse._SubParsersAction) -> None:
     )
     steps["prepare"].add_argument("--training", action="append", type=_kpi_path, metavar="KPI=PATH")
     steps["finalise"].add_argument("--model", action="append", type=_kpi_path, metavar="KPI=PATH")
+    for name in ("prepare", "prepare-comparison", "finalise"):
+        steps[name].add_argument("--config-fingerprint")
     steps["finalise"].add_argument("--forecast-origin", required=True)
     steps["finalise"].add_argument("--model-version", required=True)
     steps["release"].add_argument("--digest", required=True)
@@ -294,6 +296,9 @@ def _require_promotion_enabled(environment) -> None:
 
 def _run_step(args: argparse.Namespace) -> None:
     forecasting = load_config(args.config_root / "forecasting.yaml")
+    expected = getattr(args, "config_fingerprint", None)
+    if expected is not None and expected != forecasting.fingerprint():
+        raise StepError("The job and image use different forecasting configurations")
     environment = load_environment(args.config_root / "environments" / f"{args.environment}.yaml")
     if args.command == "step-intake":
         pipeline_steps.intake(

@@ -253,6 +253,11 @@ zones the hub also needs `privatelink.azurewebsites.net`.
 `governance.acceptance_tolerance` and `governance.bias_limits` are empty. **Stage and Prod
 training fails until the business sets them in the YAML.** Dev only reports these gates.
 Coverage and reconciliation must pass everywhere.
+Comparison and training definitions carry a fingerprint of the checkout's forecasting settings;
+the steps image must contain the same settings. Evaluation fails if an otherwise measurable
+observation has no seasonal-naive baseline, rather than silently excluding it from the gates.
+Full-year projections and variances are undefined when required year-to-date actual months
+are missing; weighted KPIs also require the actual months of their underlying weights.
 
 The dataset is not cut into a fixed FY2025 validation file. AutoML validates with rolling
 origins before the cutoff, so FY2025 is used to select the model and FY2026 stays unseen.

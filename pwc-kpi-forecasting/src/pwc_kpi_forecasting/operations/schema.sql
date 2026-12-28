@@ -256,7 +256,15 @@ BEGIN
               SELECT 1 FROM kpi.notification AS item
               WHERE item.notification_id = entry.notification_id);
     DECLARE @logs int = @@ROWCOUNT;
-    DELETE FROM kpi.audit_log WHERE logged_at < @audit_before;
+    DELETE entry FROM kpi.audit_log AS entry
+        WHERE entry.logged_at < @audit_before
+          AND NOT EXISTS (
+              SELECT 1 FROM kpi.notification AS item
+              JOIN kpi.anomaly AS event ON event.anomaly_id = item.anomaly_id
+              WHERE entry.action IN ('dead_letter_retry', 'dead_letter_discard')
+                AND item.notification_id = TRY_CONVERT(uniqueidentifier, entry.target)
+                AND EXISTS (SELECT 1 FROM @hold WHERE id IN (event.load_id, event.run_id))
+          );
     SET @logs += @@ROWCOUNT;
     COMMIT;
     SELECT @notifications AS notifications, @anomalies AS anomalies, @logs AS logs;

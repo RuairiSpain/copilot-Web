@@ -630,6 +630,38 @@ def financial_year_projection(
         on=["node_id", "kpi", "fiscal_year"],
         how="left",
     )
+    keys = ["node_id", "kpi", "fiscal_year"]
+    first_forecast = (
+        ahead.assign(fiscal_year=year(ahead["month_start"]))
+        .groupby(keys)["month_start"]
+        .min()
+        .rename("first_forecast")
+        .reset_index()
+    )
+    closed = history[np.isfinite(history["actual_value"])].copy()
+    closed["fiscal_year"] = year(closed["month_start"])
+    closed = closed.merge(first_forecast, on=keys, how="inner")
+    closed = closed[closed["month_start"] < closed["first_forecast"]]
+    counts = closed.groupby(keys)["month_start"].nunique().rename("actual_months").reset_index()
+    coverage = first_forecast.merge(counts, on=keys, how="left")
+    expected = (coverage["first_forecast"].dt.year - (coverage["fiscal_year"] - 1)) * 12
+    expected += coverage["first_forecast"].dt.month - 6
+    coverage["incomplete"] = coverage["actual_months"].fillna(0) < expected
+    result = result.merge(coverage[keys + ["incomplete"]], on=keys, how="left")
+    dependencies = coverage[coverage["kpi"].isin(["Revenue", "ChargeableHours"])].copy()
+    dependencies["kpi"] = dependencies["kpi"].map(
+        {"Revenue": "DebtorDays", "ChargeableHours": "Utilisation"}
+    )
+    dependencies = dependencies[keys + ["incomplete"]].rename(
+        columns={"incomplete": "dependency_incomplete"}
+    )
+    result = result.merge(dependencies, on=keys, how="left")
+    weighted = result["kpi"].isin(["DebtorDays", "Utilisation"])
+    incomplete = result["incomplete"].fillna(True) | (
+        weighted & result["dependency_incomplete"].fillna(True)
+    )
+    result.loc[incomplete, ["ytd", "projected"]] = np.nan
+    result = result.drop(columns=["incomplete", "dependency_incomplete"])
     result["projected_variance"] = result["projected"] - result["annual_budget"]
     return result.rename(
         columns={
@@ -656,6 +688,13 @@ def evaluate_forecasts(
         naive=seasonal_naive_forecast(history, monthly), level=monthly["node_id"].map(levels)
     )
     columns = ["actual_value", "forecast_value", "budget_value", "naive"]
+    measurable = (
+        np.isfinite(frame[columns[:3]]).all(axis=1)
+        & frame["kpi"].isin(kpis)
+        & frame["level"].isin(LEVELS)
+    )
+    if (measurable & ~np.isfinite(frame["naive"])).any():
+        raise StepError("Seasonal-naive baseline is missing for evaluated observations")
     frame = frame[np.isfinite(frame[columns]).all(axis=1)]
     rows = []
     for kpi in kpis:
@@ -702,7 +741,7 @@ def evaluate_forecasts(
 def _gate_settings(
     environment: EnvironmentConfig,
 ) -> tuple[bool, float, tuple[float, float] | None]:
-    """Dev reports gates; Stage and Prod enforce limits the business has approved in YAML."""
+    """Dev reports business gates; Stage and Prod enforce approved business limits."""
     governance = environment.governance
     enforced = environment.environment != "dev"
     if enforced and (governance.acceptance_tolerance is None or governance.bias_limits is None):
@@ -777,6 +816,7 @@ def finalise(
     failures = [f"coverage:{kpi}" for kpi in coverage.index[coverage.lt(minimum)]]
     if not _check_additivity(monthly, levels):
         failures.append("reconciliation")
+    operational_failures = bool(failures)
 
     evaluated = monthly["actual_value"].notna().any()
     if training and evaluated:
@@ -833,7 +873,7 @@ def finalise(
     }
     if failures:
         print("Failed gates: " + ", ".join(failures))
-    if failures and enforced:
+    if failures and (enforced or operational_failures):
         _write_json(output / "rejected.json", run)
         raise GateFailure(f"{len(failures)} quality gates failed")
     if models is not None and bundle_output is not None:

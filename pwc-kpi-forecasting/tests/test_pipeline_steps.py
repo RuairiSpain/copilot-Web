@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from pwc_kpi_forecasting import cli, pipelines
 from pwc_kpi_forecasting import pipeline_steps as steps
 from pwc_kpi_forecasting.cli import _require_promotion_enabled
 from pwc_kpi_forecasting.config import load_config
@@ -92,6 +93,138 @@ def _train(data, root, cutoff, environment=None, approved=None, factor=1.0):
 DEV = _environment("dev")
 
 
+def test_training_definitions_pin_forecasting_configuration():
+    image = "registry.azurecr.io/steps@sha256:" + "a" * 64
+    common = dict(
+        environment="dev",
+        image=image,
+        classification="synthetic",
+        dataset_version="d1",
+        cutoff=CANDIDATE,
+        version="1",
+        forecasting=FORECASTING,
+    )
+    train = pipelines.build_training(**common, forecast_origin="2026-12-03T00:00:00Z")
+    comparison = pipelines.build_comparison(**common)
+    option = f"--config-fingerprint {FORECASTING.fingerprint()}"
+    assert option in train["jobs"]["prepare"]["command"]
+    assert option in train["jobs"]["finalise"]["command"]
+    assert option in comparison["jobs"]["prepare"]["command"]
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("prepare", ["--dataset", "dataset", "--output", "out", "--cutoff", CANDIDATE]),
+        (
+            "prepare-comparison",
+            [
+                "--dataset",
+                "dataset",
+                "--output",
+                "out",
+                "--cutoff",
+                CANDIDATE,
+                "--training",
+                "Revenue-L1=train",
+            ],
+        ),
+        (
+            "finalise",
+            [
+                "--prepared",
+                "prepared",
+                "--predictions",
+                "predictions",
+                "--output",
+                "out",
+                "--forecast-origin",
+                "2026-12-03T00:00:00Z",
+                "--model-version",
+                "test:1",
+            ],
+        ),
+    ],
+)
+def test_step_rejects_mismatched_submission_configuration(monkeypatch, name, extra):
+    changed = FORECASTING.model_copy(
+        update={"training": FORECASTING.training.model_copy(update={"cv_folds": 4})}
+    )
+    monkeypatch.setattr(cli, "load_config", lambda path: changed)
+    args = cli._parser().parse_args(
+        [
+            f"step-{name}",
+            "--environment",
+            "dev",
+            "--config-fingerprint",
+            FORECASTING.fingerprint(),
+            *extra,
+        ]
+    )
+    with pytest.raises(StepError, match="different forecasting configurations"):
+        cli._run_step(args)
+
+
+def test_evaluation_rejects_missing_cold_start_baseline(monkeypatch):
+    monthly = pd.DataFrame(
+        {
+            "node_id": ["new"],
+            "kpi": ["Revenue"],
+            "actual_value": [100.0],
+            "forecast_value": [90.0],
+            "budget_value": [95.0],
+        }
+    )
+    monkeypatch.setattr(steps, "seasonal_naive_forecast", lambda history, frame: [float("nan")])
+    with pytest.raises(StepError, match="baseline is missing"):
+        steps.evaluate_forecasts(
+            monthly,
+            pd.DataFrame(),
+            pd.Series({"new": "L4"}),
+            model="candidate",
+            window="holdout",
+            tolerance=0.0,
+            bias_limits=None,
+        )
+
+
+@pytest.mark.parametrize("missing", ["2026-10-01", "all"])
+def test_fiscal_projection_does_not_publish_incomplete_actuals(missing):
+    history = pd.DataFrame(
+        [
+            {
+                "node_id": "customer",
+                "kpi": kpi,
+                "month_start": month,
+                "actual_value": 1.0,
+                "budget_fy_total": 12.0,
+            }
+            for kpi in KPIS
+            for month in pd.date_range("2026-06-01", "2026-11-01", freq="MS")
+        ]
+    )
+    monthly = pd.DataFrame(
+        [
+            {"node_id": "customer", "kpi": kpi, "month_start": month, "forecast_value": 1.0}
+            for kpi in KPIS
+            for month in pd.date_range("2026-12-01", "2027-05-01", freq="MS")
+        ]
+    )
+    future = monthly.assign(budget_fy_total=12.0)
+    if missing == "all":
+        history = history[history["kpi"] != "Revenue"]
+    else:
+        history = history[
+            ~((history["kpi"] == "Revenue") & (history["month_start"] == pd.Timestamp(missing)))
+        ]
+    result = steps.financial_year_projection(history, monthly, future).set_index("kpi")
+    for kpi in ("Revenue", "DebtorDays"):
+        assert pd.isna(result.loc[kpi, "ytd_actual"])
+        assert pd.isna(result.loc[kpi, "projected_fy_actual"])
+        assert pd.isna(result.loc[kpi, "projected_variance"])
+    assert result.loc["Billings", "projected_fy_actual"] == 12.0
+
+
 @pytest.fixture(scope="module")
 def candidate(data, tmp_path_factory):
     return _train(data, tmp_path_factory.mktemp("candidate"), CANDIDATE)
@@ -174,6 +307,16 @@ def test_missing_model_output_falls_back_and_low_coverage_blocks_publication(dat
     monthly = pd.read_parquet(tmp_path / "forecasts" / "monthly_kpi_forecast.parquet")
     assert "seasonal_naive" in set(monthly["forecast_source"])
     assert monthly["forecast_value"].notna().all()
+
+
+def test_dev_training_rejects_reconciliation_failure(data, tmp_path, monkeypatch):
+    monkeypatch.setattr(steps, "_check_additivity", lambda monthly, levels: False)
+    with pytest.raises(GateFailure):
+        _train(data, tmp_path, CANDIDATE)
+    assert not (tmp_path / "bundle").exists()
+    assert not (tmp_path / "forecasts" / "run.json").exists()
+    rejected = json.loads((tmp_path / "forecasts" / "rejected.json").read_text())
+    assert "reconciliation" in rejected["gate_failures"]
 
 
 def test_a_customer_that_leaves_during_the_horizon_is_reconciled(data, refit, tmp_path):

@@ -681,6 +681,29 @@ def test_purge_keeps_held_recent_and_unfinished_evidence(world):
         )
 
 
+@pytest.mark.parametrize("held", ["load-1", "run-1"])
+def test_purge_preserves_operator_audit_for_held_notifications(world, held):
+    world.person()
+    world.detect()
+    notification = str(world.admin.query("SELECT notification_id FROM kpi.notification")[0][0])
+    other = str(uuid4())
+    with world.admin.transaction() as cursor:
+        for target in (notification, other):
+            for action in ("dead_letter_retry", "dead_letter_discard"):
+                cursor.execute(
+                    "INSERT kpi.audit_log (logged_at, actor, action, target) VALUES "
+                    "('2020-01-01', 'ops', ?, ?)",
+                    (action, target),
+                )
+    old = pd.Timestamp.now("UTC").to_pydatetime() - timedelta(days=2)
+    world.store.purge(notifications_before=old, audit_before=old, held=[held])
+    rows = world.admin.query("SELECT action, target FROM kpi.audit_log ORDER BY action")
+    assert [(row[0], row[1]) for row in rows] == [
+        ("dead_letter_discard", notification),
+        ("dead_letter_retry", notification),
+    ]
+
+
 def test_the_notebook_role_cannot_rewrite_history(world):
     world.person()
     world.detect()

@@ -18,6 +18,7 @@ from uuid import UUID
 ARM = "https://management.azure.com"
 API_VERSION = "2026-03-01"
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
+VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 RETRYABLE = {408, 429, 500, 502, 503, 504}
 FAILED = {"Failed", "Canceled", "NotResponding"}
 
@@ -39,7 +40,7 @@ class ScoringTarget:
     def __post_init__(self) -> None:
         UUID(self.subscription_id)
         for value in (self.component_version, self.model_version):
-            if not NAME.fullmatch(value) or value.lower() == "latest":
+            if not VERSION.fullmatch(value) or ".." in value or value.lower() == "latest":
                 raise ValueError("Component and model versions must be pinned")
         for value in (self.workspace_name, self.model_name, self.environment):
             if not NAME.fullmatch(value):
