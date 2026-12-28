@@ -336,8 +336,12 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     var result = util.sortBy(items, function (i) {
         return (100 + SEVERITY_RANK[i.severity]) + '|' + i.check + '|' + i.subject + '|' + i.key;
     });
+    /* repos: the repos whose property was read, so a repo that was not read keeps its open finding (as drift reconcile does). */
+    var readRepos = util.dict();
+    (util.repoPropertyRows(observed) || []).forEach(function (r) { readRepos[lower(r.org) + '/' + lower(r.repo)] = true; });
     Object.defineProperty(result, 'availability', { value: {
         repo: util.repoPropertyRows(observed) !== null,
+        repos: readRepos,
         centerUsage: Array.isArray(u.daily),
         userUsage: Array.isArray(u.userDaily),
         pools: u.pools !== undefined && u.pools !== null
@@ -360,7 +364,10 @@ function reconcileAnomalies(detected, existing, availability) {
     });
     var result = reconcileMod.reconcileRecords(detected, records, ['open', 'dismissed', 'accepted'], ['open']);
     result.resolve = result.resolve.filter(function (k) {
-        if (k.indexOf(CHECKS.REPO_PROPERTY + ':') === 0) { return available.repo === true; }
+        if (k.indexOf(CHECKS.REPO_PROPERTY + ':') === 0) {
+            /* key is repo_property:Repo:<org>/<repo>:<hash>; only a repo that was read can have its finding resolved */
+            return available.repos ? available.repos[lower(k.slice((CHECKS.REPO_PROPERTY + ':Repo:').length, k.lastIndexOf(':')))] === true : available.repo === true;
+        }
         if (k.indexOf(CHECKS.BUDGET_THRESHOLD + ':') === 0) { return available.centerUsage === true; }
         if (k.indexOf(CHECKS.POOL_THRESHOLD + ':') === 0) { return available.centerUsage === true && available.pools === true; }
         if (k.indexOf(CHECKS.SPEND_SPIKE + ':CostCenter:') === 0) { return available.centerUsage === true; }

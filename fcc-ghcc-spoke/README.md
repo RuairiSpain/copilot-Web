@@ -65,7 +65,7 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 
 ## Anomaly checks
 
-`lib.detectAnomalies(desired, observed, usage, options)` looks for misconfigurations and unusual spend (PRD 4.6) and returns items with a stable `key`, a `check`, a `subject`, a `severity` and a plain-language `message`. `options.today` is required, because the engine never reads a clock. `lib.reconcileAnomalies(detected, existing)` keeps the anomaly table free of duplicates: open, dismissed and accepted anomalies are not raised again. Resolved threshold alerts remain tracked for their month and level; other resolved anomalies can recur.
+`lib.detectAnomalies(desired, observed, usage, options)` looks for misconfigurations and unusual spend (PRD 4.6) and returns items with a stable `key`, a `check`, a `subject`, a `severity` and a plain-language `message`. `options.today` is required, because the engine never reads a clock. `lib.reconcileAnomalies(detected, existing)` keeps the anomaly table free of duplicates: open, dismissed and accepted anomalies are not raised again. Resolved threshold alerts remain tracked for their month and level; other resolved anomalies can recur. An open finding resolves only when the data that would show it was read: usage findings need their usage input, and a `repo_property` finding needs that repo to have been read (a row in `observed.repoProperties` or an entry in `observed.checkedRepos`), so a sync that reads only some repos leaves the others' findings open.
 
 | Check | Severity | What it looks at |
 | --- | --- | --- |

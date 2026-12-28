@@ -528,3 +528,18 @@ test('a repo listed both as a row and as checked is reported once', function () 
     assert.equal(items.length, 1);
     assert.equal(items[0].details.value, 'Nowhere');
 });
+
+test('a repo property finding resolves only for a repo that was read in the later sync', function () {
+    var first = clean();
+    first.repoProperties = [{ org: 'acme-platform', repo: 'a', value: 'Nowhere' }, { org: 'acme-platform', repo: 'b', value: 'Elsewhere' }];
+    var open = detect(first).filter(function (i) { return i.check === 'repo_property'; }).map(function (i) { return { key: i.key, state: 'open' }; });
+    assert.equal(open.length, 2);
+
+    var later = clean();
+    later.checkedRepos = [{ org: 'acme-platform', repo: 'b' }];
+    var result = lib.reconcileAnomalies(detect(later), open);
+    var resolved = result.resolve.filter(function (k) { return k.indexOf('repo_property:') === 0; });
+    assert.equal(resolved.length, 1, 'b was read and now has no property row, so its old finding resolves (a new missing-property one is raised)');
+    assert.match(resolved[0], /^repo_property:Repo:acme-platform\/b:/);
+    assert.ok(result.resolve.every(function (k) { return k.indexOf('Repo:acme-platform/a:') === -1; }), 'a was never read, so its finding stays open');
+});
