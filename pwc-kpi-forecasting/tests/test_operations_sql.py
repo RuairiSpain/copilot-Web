@@ -113,13 +113,13 @@ class World:
         return self.answers.pop(0) if self.answers else SendResult("accepted", "http_202")
 
     def status(self, operation_id):
-        return self.statuses.get(operation_id, "delivered")
+        return self.statuses.get(operation_id, "submitted")
 
     def sleep(self, seconds):
         assert seconds > 0
         self.now += timedelta(seconds=seconds)
 
-    def courier(self, explainer=None, budget=600, policy=POLICY, **kwargs):
+    def courier(self, explainer=None, budget=600, policy=POLICY):
         return Courier(
             self.store,
             policy,
@@ -194,7 +194,7 @@ def test_a_restated_actual_replaces_the_alert_and_respects_the_cooldown(world):
     assert world.sent == [] and world.states() == ["suppressed", "suppressed"]
 
 
-def test_email_is_delivered_with_table_and_shared_text(world):
+def test_email_is_submitted_with_table_and_shared_text(world):
     world.person()
     world.person()
     world.detect()
@@ -205,12 +205,12 @@ def test_email_is_delivered_with_table_and_shared_text(world):
         return "One unit explains most of it."
 
     counts = world.courier(explainer).run()
-    assert counts == {"accepted": 2, "delivered": 2}
+    assert counts == {"accepted": 2, "submitted": 2}
     assert len(facts) == 1 and facts[0].level == "profit centre" and facts[0].children == 2
     email = world.sent[0][2]
     assert "One unit explains most of it." in email.text_body and "<table>" in email.html_body
     assert "Your threshold: 5% (either)" in email.text_body and "Mine" in email.html_body
-    assert world.log().count("delivered") == 2
+    assert world.log().count("submitted") == 2
     assert world.courier(explainer).run() == {}
 
 
@@ -222,7 +222,7 @@ def test_a_broken_language_model_does_not_stop_the_alert(world):
         raise RuntimeError("no model")
 
     counts = world.courier(explainer).run()
-    assert counts == {"without_llm_text": 1, "accepted": 1, "delivered": 1}
+    assert counts == {"without_llm_text": 1, "accepted": 1, "submitted": 1}
     assert world.parent in world.sent[0][2].text_body
 
 
@@ -234,7 +234,7 @@ def test_permission_is_checked_again_when_sending(world):
         cursor.execute("DELETE kpi.access_role_member WHERE user_id = ?", (moved,))
         cursor.execute("UPDATE kpi.app_user SET active = 0 WHERE user_id = ?", (left,))
     counts = world.courier().run()
-    assert counts == {"suppressed": 3, "accepted": 1, "delivered": 1}
+    assert counts == {"suppressed": 3, "accepted": 1, "submitted": 1}
     assert len(world.sent) == 1 and world.sent[0][1] != "a@other.com"
     assert foreign
 
@@ -267,7 +267,7 @@ def test_an_unknown_outcome_that_arrived_is_never_repeated(world):
     world.answers = [SendResult("unknown", "http_504")]
     world.courier().run()
     world.now += timedelta(minutes=5)
-    assert world.courier().run() == {"delivered": 1}
+    assert world.courier().run() == {"submitted": 1}
     assert len(world.sent) == 1
 
 
@@ -283,7 +283,7 @@ def test_a_dead_worker_does_not_lose_or_repeat_an_email(world):
     world.courier().run()
     world.now += timedelta(minutes=2)
     world.courier().run()
-    assert world.states() == ["delivered"] and len(world.sent) == 1
+    assert world.states() == ["submitted"] and len(world.sent) == 1
     with pytest.raises(StoreConflict):
         world.store.move(
             message,
@@ -300,7 +300,7 @@ def test_a_rate_limit_pauses_everything_and_costs_no_attempt(world):
     world.detect()
     world.answers = [SendResult("throttled", "http_429", 30)] * 3
     counts = world.courier().run()
-    assert counts["queued"] == 3 and counts["delivered"] == 2
+    assert counts["queued"] == 3 and counts["submitted"] == 2
     assert world.now - NOW >= timedelta(seconds=90)
     attempts = world.admin.query("SELECT MAX(attempts) FROM kpi.notification")[0][0]
     assert attempts == 1
@@ -353,7 +353,7 @@ def test_dead_letters_alert_once_and_can_be_retried_or_discarded(world):
     assert resolve(letters[0], DeliveryState.QUEUED) == 0
     assert resolve(letters[1], DeliveryState.DISCARDED) == 1
     world.courier().run()
-    assert world.states() == ["delivered", "discarded"]
+    assert world.states() == ["submitted", "discarded"]
     audit = world.admin.query("SELECT action, details FROM kpi.audit_log ORDER BY log_id")
     assert [row[0] for row in audit] == ["dead_letter_retry", "dead_letter_discard"]
     assert world.parent in audit[1][1] and "2026-11" in audit[1][1]
@@ -385,7 +385,7 @@ def test_purge_keeps_held_recent_and_unfinished_evidence(world):
     assert result["notifications"] == result["log_entries"] == 0 and result["anomalies"] > 0
     assert world.admin.query("SELECT COUNT(*) FROM kpi.anomaly")[0][0] == 1
     with world.admin.transaction() as cursor:
-        cursor.execute("UPDATE kpi.notification SET state = 'delivered'")
+        cursor.execute("UPDATE kpi.notification SET state = 'submitted'")
     assert purge(["load-1"])["notifications"] == 0
     assert purge() == {"notifications": 1, "anomalies": 1, "log_entries": 1}
     with pytest.raises(Exception, match="too short"):

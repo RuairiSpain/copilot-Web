@@ -549,23 +549,6 @@ class Store:
                 _naive(updated_before),
             )
 
-    def find_operation(self, operation_id: UUID) -> Message | None:
-        """Return the notification for an ACS delivery report operation, if known."""
-        with self.transaction() as cursor:
-            rows = self._messages(
-                cursor,
-                "item.operation_id = ?",
-                str(operation_id),
-            )
-            return rows[0] if rows else None
-
-    def operation_state(self, operation_id: UUID) -> DeliveryState | None:
-        row = self.query(
-            "SELECT state FROM kpi.notification WHERE operation_id = ?",
-            str(operation_id),
-        )
-        return DeliveryState(row[0][0]) if row else None
-
     @staticmethod
     def _messages(cursor: Any, condition: str, *parameters: Any) -> list[Message]:
         # ``condition`` comes from this module only.

@@ -75,74 +75,6 @@ resource communication 'Microsoft.Communication/communicationServices@2025-05-01
   }
 }
 
-resource deliveryReportStorage 'Microsoft.Storage/storageAccounts@2024-01-01' = {
-  name: 'st${take(uniqueString(resourceGroup().id, prefix, 'email-reports'), 18)}'
-  location: location
-  tags: tags
-  kind: 'StorageV2'
-  sku: { name: 'Standard_LRS' }
-  properties: {
-    publicNetworkAccess: 'Disabled'
-    allowSharedKeyAccess: false
-    allowBlobPublicAccess: false
-    defaultToOAuthAuthentication: true
-    minimumTlsVersion: 'TLS1_2'
-    supportsHttpsTrafficOnly: true
-  }
-}
-
-resource deliveryReportQueueService 'Microsoft.Storage/storageAccounts/queueServices@2024-01-01' = {
-  parent: deliveryReportStorage
-  name: 'default'
-}
-
-resource deliveryReportQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2024-01-01' = {
-  parent: deliveryReportQueueService
-  name: 'email-delivery-reports'
-  properties: {}
-}
-
-resource deliveryReportTopic 'Microsoft.EventGrid/systemTopics@2023-12-15-preview' = {
-  name: 'evgt-${prefix}-email-reports'
-  location: 'global'
-  tags: tags
-  properties: {
-    source: communication.id
-    topicType: 'Microsoft.Communication.CommunicationServices'
-  }
-}
-
-resource deliveryReportSubscription 'Microsoft.EventGrid/systemTopics/eventSubscriptions@2023-12-15-preview' = {
-  parent: deliveryReportTopic
-  name: 'email-delivery-reports'
-  properties: {
-    destination: {
-      endpointType: 'StorageQueue'
-      properties: {
-        resourceId: deliveryReportStorage.id
-        queueName: deliveryReportQueue.name
-      }
-    }
-    filter: {
-      includedEventTypes: ['Microsoft.Communication.EmailDeliveryReportReceived']
-    }
-    eventDeliverySchema: 'EventGridSchema'
-  }
-}
-
-resource readDeliveryReports 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(deliveryReportQueue.id, appPrincipalId, 'storage-queue-data-contributor')
-  scope: deliveryReportQueue
-  properties: {
-    principalId: appPrincipalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId(
-      'Microsoft.Authorization/roleDefinitions',
-      '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
-    )
-  }
-}
-
 resource sendEmail 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(communication.id, appPrincipalId, 'email-sender')
   scope: communication
@@ -294,7 +226,6 @@ output settings object = union(
       ? '${senderName}@${emailDomain}'
       : 'DoNotReply@${domain.properties.mailFromSenderDomain}'
     NOTIFICATIONS_INDEPENDENT_ACTION_GROUP_ID: actionGroupId
-    NOTIFICATIONS_DELIVERY_REPORT_QUEUE_URL: '${deliveryReportStorage.properties.primaryEndpoints.queue}${deliveryReportQueue.name}'
     FABRIC_KEY_VAULT_URL: vault.properties.vaultUri
   },
   useLlm

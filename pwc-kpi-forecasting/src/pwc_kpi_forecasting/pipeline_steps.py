@@ -503,6 +503,7 @@ def financial_year_projection(
     monthly: pd.DataFrame,
     future: pd.DataFrame,
     debt_components: pd.DataFrame | None = None,
+    hierarchy: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Project each financial year the forecast completes, for every node and KPI."""
     columns = [*KEYS, "value", "part"]
@@ -512,18 +513,52 @@ def financial_year_projection(
     actual_wide = history.pivot(
         index=["node_id", "month_start"], columns="kpi", values="actual_value"
     ).reindex(columns=list(KPIS))
-    actual_weight = actual_wide["Revenue"].clip(lower=0).where(actual_wide["DebtorDays"].notna())
-    actual_components = pd.concat(
-        [
-            actual_weight.rename("PositiveRevenueWeight"),
-            (actual_wide["DebtorDays"] * actual_weight).rename("DebtorNumerator"),
-        ],
-        axis=1,
-    ).stack(future_stack=True)
-    actual_components = actual_components.rename("value").reset_index()
-    if "kpi" not in actual_components.columns and "level_2" in actual_components.columns:
-        actual_components = actual_components.rename(columns={"level_2": "kpi"})
-    actual_components = actual_components.assign(part="ytd")[columns]
+    actual_component_rows = []
+    for month, group in actual_wide.groupby("month_start"):
+        current = group[["Revenue", "DebtorDays"]].copy()
+        current["_weight"] = current["Revenue"].clip(lower=0).where(current["DebtorDays"].notna())
+        current["_debt"] = current["DebtorDays"].fillna(0) * current["_weight"]
+        current = current.reset_index()[["node_id", "_weight", "_debt"]]
+        if hierarchy is not None:
+            parents = hierarchy.set_index("node_id")["parent_node_id"]
+            aggregated = current.copy()
+            for depth in ("L4", "L3", "L2", "L1"):
+                if depth == "L4":
+                    eligible = hierarchy[hierarchy["level"].eq(depth)]["node_id"]
+                    part = aggregated[aggregated["node_id"].isin(eligible)].copy()
+                else:
+                    aggregated = aggregated.copy()
+                    aggregated["node_id"] = aggregated["node_id"].map(parents)
+                    aggregated = aggregated.groupby("node_id", as_index=False)[
+                        ["_weight", "_debt"]
+                    ].sum()
+                    eligible = hierarchy[hierarchy["level"].eq(depth)]["node_id"]
+                    part = aggregated[aggregated["node_id"].isin(eligible)].copy()
+                for kpi, column in (
+                    ("PositiveRevenueWeight", "_weight"),
+                    ("DebtorNumerator", "_debt"),
+                ):
+                    actual_component_rows.append(
+                        part.assign(month_start=month, kpi=kpi, value=part[column])[
+                            ["node_id", "kpi", "month_start", "value"]
+                        ]
+                    )
+        else:
+            part = current.copy()
+            for kpi, column in (
+                ("PositiveRevenueWeight", "_weight"),
+                ("DebtorNumerator", "_debt"),
+            ):
+                actual_component_rows.append(
+                    part.assign(month_start=month, kpi=kpi, value=part[column])[
+                        ["node_id", "kpi", "month_start", "value"]
+                    ]
+                )
+    actual_components = (
+        pd.concat(actual_component_rows, ignore_index=True)
+        if actual_component_rows
+        else pd.DataFrame(columns=["node_id", "kpi", "month_start", "value"])
+    ).assign(part="ytd")[columns]
     data = pd.concat([data, actual_components], ignore_index=True)
     if debt_components is not None and not debt_components.empty:
         components = debt_components.rename(columns={"value": "value"}).assign(part="remaining")[
@@ -775,9 +810,9 @@ def finalise(
     monthly[[*MONTHLY_FORECAST_COLUMNS, "forecast_source"]].to_parquet(
         output / "monthly_kpi_forecast.parquet", index=False, coerce_timestamps="us"
     )
-    projection = financial_year_projection(history, monthly, future, debt_components).assign(
-        forecast_origin=forecast_origin, model_version=model_version
-    )
+    projection = financial_year_projection(
+        history, monthly, future, debt_components, hierarchy
+    ).assign(forecast_origin=forecast_origin, model_version=model_version)
     projection[FY_PROJECTION_COLUMNS].to_parquet(
         output / "financial_year_projection.parquet", index=False, coerce_timestamps="us"
     )

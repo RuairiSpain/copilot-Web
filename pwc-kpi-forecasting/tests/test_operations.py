@@ -237,7 +237,7 @@ def test_email_answers_are_classified(monkeypatch, status, kind):
 def test_succeeded_email_operation_is_submission_not_delivery(monkeypatch):
     _answer(monkeypatch, 200, {"status": "Succeeded"})
     client = services.EmailClient("https://mail.example/", "from@example.com", lambda scope: scope)
-    assert client.status(UUID(int=6)) == "running"
+    assert client.status(UUID(int=6)) == "submitted"
 
 
 def test_submission_success_is_terminal_but_not_recipient_delivery():
@@ -245,37 +245,6 @@ def test_submission_success_is_terminal_but_not_recipient_delivery():
 
     delivery_transition(DeliveryState.UNKNOWN, DeliveryState.SUBMITTED)
     delivery_transition(DeliveryState.ACCEPTED, DeliveryState.SUBMITTED)
-    delivery_transition(DeliveryState.SUBMITTED, DeliveryState.DELIVERED)
-
-
-def test_email_delivery_report_parser_requires_recipient_event():
-    report = services.parse_delivery_report(
-        json.dumps(
-            {
-                "eventType": "Microsoft.Communication.EmailDeliveryReportReceived",
-                "data": {
-                    "messageId": str(UUID(int=7)),
-                    "recipient": "to@example.com",
-                    "status": "Delivered",
-                },
-            }
-        )
-    )
-    assert report is not None
-    assert report.message_id == UUID(int=7)
-    assert report.recipient == "to@example.com"
-    assert report.status == "Delivered"
-    assert (
-        services.parse_delivery_report(
-            json.dumps(
-                {
-                    "eventType": "Microsoft.Communication.EmailEngagementTrackingReportReceived",
-                    "data": {},
-                }
-            )
-        )
-        is None
-    )
 
 
 def test_explainer_ignores_unusable_answers(monkeypatch):

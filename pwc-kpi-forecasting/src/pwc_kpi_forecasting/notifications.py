@@ -225,10 +225,7 @@ def delivery_transition(
             DeliveryState.SUBMITTED,
             DeliveryState.PERMANENT_FAILURE,
         },
-        DeliveryState.SUBMITTED: {
-            DeliveryState.DELIVERED,
-            DeliveryState.PERMANENT_FAILURE,
-        },
+        DeliveryState.SUBMITTED: set(),
         DeliveryState.TRANSIENT_FAILURE: {DeliveryState.QUEUED, DeliveryState.DEAD_LETTERED},
         DeliveryState.PERMANENT_FAILURE: {DeliveryState.DEAD_LETTERED},
         DeliveryState.DEAD_LETTERED: {DeliveryState.QUEUED, DeliveryState.DISCARDED},
