@@ -168,7 +168,7 @@ function searchBox(kpi) {
           go(boardPath(text, kpi));
         } else if (text) {
           timer = setTimeout(() => attempt(async () => {
-            const found = await api("/api/search?" + new URLSearchParams({ text }));
+            const found = await api("/api/search?" + new URLSearchParams({ text, kpi }));
             results.replaceChildren(...found.map((item) => h("option", { value: item.node }, LEVELS[item.level])));
           }), 250);
         }

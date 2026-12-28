@@ -287,6 +287,14 @@ def _build_pipeline(args: argparse.Namespace) -> None:
     print(args.output)
 
 
+def _require_promotion_enabled(environment) -> None:
+    if not (
+        environment.governance.promotion_enabled
+        and environment.workflows.promotion_enabled
+    ):
+        raise pipeline_steps.StepError("Promotion switches must both be enabled")
+
+
 def _run_step(args: argparse.Namespace) -> None:
     forecasting = load_config(args.config_root / "forecasting.yaml")
     environment = load_environment(args.config_root / "environments" / f"{args.environment}.yaml")
@@ -348,6 +356,7 @@ def _run_step(args: argparse.Namespace) -> None:
             environment=environment,
         )
     else:
+        _require_promotion_enabled(environment)
         pipeline_steps.copy_release(
             source=args.source,
             output=args.output,

@@ -487,7 +487,9 @@ def financial_year_projection(
     data = data[data["fiscal_year"].between(first, last.year if last.month >= 5 else last.year - 1)]
     index = ["node_id", "fiscal_year", "part"]
     wide = data.pivot(index=[*index, "month_start"], columns="kpi", values="value")
-    wide = wide.reindex(columns=list(KPIS))
+    wide = wide.reindex(
+        columns=[*KPIS, "PositiveRevenueWeight", "DebtorNumerator"]
+    )
     additive = wide[sorted(ADDITIVE_KPIS)].groupby(level=index).sum().unstack("part", fill_value=0)
     additive = additive.stack("kpi", future_stack=True).reindex(
         columns=["ytd", "remaining"], fill_value=0
@@ -500,8 +502,16 @@ def financial_year_projection(
     weights["available"] = weights["hours"] / wide["Utilisation"].where(usable)
     unknown_utilisation = wide["ChargeableHours"].eq(0) & wide["Utilisation"].eq(0)
     weights["unknown_utilisation"] = unknown_utilisation.astype(int)
-    weights["revenue"] = wide["Revenue"].clip(lower=0).where(wide["DebtorDays"].notna())
-    weights["debt"] = wide["DebtorDays"] * weights["revenue"]
+    if (
+        "PositiveRevenueWeight" in wide.columns
+        and "DebtorNumerator" in wide.columns
+        and wide["PositiveRevenueWeight"].notna().any()
+    ):
+        weights["revenue"] = wide["PositiveRevenueWeight"]
+        weights["debt"] = wide["DebtorNumerator"]
+    else:
+        weights["revenue"] = wide["Revenue"].clip(lower=0).where(wide["DebtorDays"].notna())
+        weights["debt"] = wide["DebtorDays"] * weights["revenue"]
     parts = weights.groupby(level=index).sum()
     total = weights.groupby(level=["node_id", "fiscal_year"]).sum()
 

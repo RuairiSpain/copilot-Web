@@ -219,10 +219,13 @@ module lake 'modules/storage.bicep' = {
           ]
         : []
     )
-    accountAccess: [
-      { principalId: workspaceIdentity.properties.principalId, role: 'networkConnectionApprover' }
-      { principalId: evaluatorWorkspaceIdentity.properties.principalId, role: 'networkConnectionApprover' }
-    ]
+    accountAccess: concat(
+      [
+        { principalId: workspaceIdentity.properties.principalId, role: 'networkConnectionApprover' }
+        { principalId: evaluatorWorkspaceIdentity.properties.principalId, role: 'networkConnectionApprover' }
+      ],
+      useFabric ? [{ principalId: fabricPrincipalId, role: 'blobDelegator' }] : []
+    )
   }
 }
 

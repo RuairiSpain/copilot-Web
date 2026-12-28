@@ -4,6 +4,7 @@ var roles = {
   acrPull: '7f951dda-4ed3-4680-a7ca-43fe172d538d'
   acrImporter: '577a9874-89fd-4f24-9dbd-b5034d0ad23a'
   blobContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+  blobDelegator: 'db58b8e5-c6ad-4a2a-8342-4190687cbf4a'
   blobReader: '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
   fileContributor: '69566ab7-960f-475b-8e7c-b3118f30c6bd'
   keyVaultAdministrator: '00482a5a-887f-4fb3-b363-3b7fe8e74483'
@@ -30,6 +31,7 @@ var assignable = [
   roles.acrPull
   roles.acrImporter
   roles.blobContributor
+  roles.blobDelegator
   roles.blobReader
   roles.fileContributor
   roles.keyVaultAdministrator

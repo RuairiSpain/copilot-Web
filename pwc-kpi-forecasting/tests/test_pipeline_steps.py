@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from pwc_kpi_forecasting import pipeline_steps as steps
+from pwc_kpi_forecasting.cli import _require_promotion_enabled
 from pwc_kpi_forecasting.config import load_config
 from pwc_kpi_forecasting.environment import load_environment
 from pwc_kpi_forecasting.ingestion import ingest_workbook
@@ -234,6 +235,21 @@ def test_only_the_approved_bundle_is_released(refit, tmp_path):
         source=source, output=tmp_path / "c", environment="prod", expected_digest=digest
     )
     assert steps.bundle_digest(tmp_path / "c") == digest
+
+
+def test_release_requires_both_promotion_switches():
+    environment = load_environment(
+        "config/environments/dev.yaml",
+        overrides={},
+    )
+    blocked = environment.model_copy(
+        update={
+            "governance": environment.governance.model_copy(update={"promotion_enabled": True}),
+            "workflows": environment.workflows.model_copy(update={"promotion_enabled": False}),
+        }
+    )
+    with pytest.raises(StepError, match="Promotion switches"):
+        _require_promotion_enabled(blocked)
 
 
 def test_an_incomplete_or_wrong_class_dataset_is_refused(data, tmp_path):

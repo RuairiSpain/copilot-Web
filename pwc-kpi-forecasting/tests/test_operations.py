@@ -234,6 +234,12 @@ def test_email_answers_are_classified(monkeypatch, status, kind):
     assert sent[0][3]["body"]["recipients"] == {"to": [{"address": "to@example.com"}]}
 
 
+def test_succeeded_email_operation_is_submission_not_delivery(monkeypatch):
+    _answer(monkeypatch, 200, {"status": "Succeeded"})
+    client = services.EmailClient("https://mail.example/", "from@example.com", lambda scope: scope)
+    assert client.status(UUID(int=6)) == "running"
+
+
 def test_explainer_ignores_unusable_answers(monkeypatch):
     explain = services.Explainer("https://ai.example", "gpt", 5, lambda scope: "token")
     choice = {"finish_reason": "stop", "message": {"content": "Revenue was well below plan."}}

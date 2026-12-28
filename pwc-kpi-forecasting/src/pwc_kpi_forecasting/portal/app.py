@@ -241,8 +241,12 @@ def create_app(settings: PortalSettings, open_store: Callable[[], Store]) -> Fas
         }
 
     @app.get("/api/search")
-    def search(data: Reader, text: Annotated[str, Query(min_length=1, max_length=100)]) -> list:
-        return data.search(text)
+    def search(
+        data: Reader,
+        text: Annotated[str, Query(min_length=1, max_length=100)],
+        kpi: Annotated[str, Query(min_length=1, max_length=100)],
+    ) -> list:
+        return data.search(text, kpi)
 
     @app.get("/api/series")
     def series(

@@ -128,8 +128,10 @@ def test_people_see_only_their_buckets(world, portal):
         hidden = portal.get("/api/series", headers=who, params={"node": node, "kpi": "Revenue"})
         assert hidden.status_code == 404
         assert hidden.json()["detail"] == "Not found, or not shared with you"
-    found = portal.get("/api/search", headers=who, params={"text": "_"}).json()
-    found += portal.get("/api/search", headers=who, params={"text": world.parent}).json()
+    found = portal.get("/api/search", headers=who, params={"text": "_", "kpi": "Billings"}).json()
+    found += portal.get(
+        "/api/search", headers=who, params={"text": world.parent, "kpi": "Billings"}
+    ).json()
     assert firm not in {item["node"] for item in found}
 
     other = next(

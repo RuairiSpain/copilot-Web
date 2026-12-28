@@ -99,16 +99,20 @@ class PortalData:
         )
         return {"node": rows[0][0], "kpi": rows[0][1]} if rows else None
 
-    def search(self, text: str) -> list[dict[str, str]]:
+    def search(self, text: str, kpi: str) -> list[dict[str, str]]:
         rows = self.store.query(
             """
             SELECT TOP (25) node.node_id, node.level FROM kpi.node AS node
             WHERE CHARINDEX(LOWER(?), LOWER(node.node_id)) > 0
-              AND EXISTS (SELECT 1 FROM kpi.visible(?) AS seen WHERE seen.node_id = node.node_id)
+              AND EXISTS (
+                SELECT 1 FROM kpi.visible(?) AS seen
+                WHERE seen.node_id = node.node_id AND seen.kpi = ?
+              )
             ORDER BY node.level, node.node_id
             """,
             text,
             self.user,
+            kpi,
         )
         return [{"node": row[0], "level": row[1]} for row in rows]
 

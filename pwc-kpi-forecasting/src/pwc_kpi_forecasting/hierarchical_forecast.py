@@ -161,6 +161,12 @@ def reconcile_customer_forecasts(
                 value_name="forecast",
             )
         )
+        # Retain positive-revenue weight and debt components.  Parent Revenue remains
+        # additive/net, while these hidden components preserve the intended DebtorDays
+        # weighted average instead of recomputing it from net Revenue.
+        positive = current[KEYS].assign(kpi="PositiveRevenueWeight", forecast=current["_weight"])
+        debt = current[KEYS].assign(kpi="DebtorNumerator", forecast=current["_debt"])
+        results.append(pd.concat([positive, debt], ignore_index=True))
         if depth == "L1":
             break
         current["node_id"] = current["node_id"].map(parent_map)

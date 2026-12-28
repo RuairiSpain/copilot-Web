@@ -23,7 +23,7 @@ from pwc_kpi_forecasting.notifications import (
 )
 from pwc_kpi_forecasting.operations.detection import to_decimal
 from pwc_kpi_forecasting.operations.services import AnomalyFacts, EmailClient, Explainer
-from pwc_kpi_forecasting.operations.store import Message, Store
+from pwc_kpi_forecasting.operations.store import Message, Store, StoreConflict
 from pwc_kpi_forecasting.schema import ADDITIVE_KPIS
 
 LOGGER = logging.getLogger(__name__)
@@ -250,16 +250,25 @@ class Courier:
         """Ask the provider about every submission whose end is not known."""
         state = DeliveryState
         now = self.now()
+
+        def finish_if_current(message: Message, *states: DeliveryState, **details: object) -> bool:
+            try:
+                self._finish(message, *states, **details)
+                return True
+            except StoreConflict:
+                # A concurrent weekly/hourly worker changed this notification first.
+                return False
+
         for message in self.store.in_state(state.UNKNOWN, updated_before=now - UNKNOWN_GRACE):
             status = self.email.status(message.operation_id)
             if status == "missing":
                 if message.attempts >= self.policy.max_attempts:
-                    self._finish(
+                    finish_if_current(
                         message, state.UNKNOWN, state.DEAD_LETTERED, reason="attempts_exhausted"
                     )
                     continue
                 delay = retry_delay(message.attempts, self.policy, random=self.random)
-                self._finish(
+                finish_if_current(
                     message,
                     state.UNKNOWN,
                     state.QUEUED,
@@ -268,22 +277,24 @@ class Courier:
                     confirmed_not_received=True,
                 )
             elif status == "delivered":
-                self._finish(message, state.UNKNOWN, state.ACCEPTED, state.DELIVERED)
+                finish_if_current(message, state.UNKNOWN, state.ACCEPTED, state.DELIVERED)
             elif status == "failed":
-                self._finish(
+                finish_if_current(
                     message, state.UNKNOWN, state.DEAD_LETTERED, reason="provider_reported_failure"
                 )
             elif status == "running":
-                self._finish(message, state.UNKNOWN, state.ACCEPTED)
+                finish_if_current(message, state.UNKNOWN, state.ACCEPTED)
             elif now - message.updated_at > UNKNOWN_LIMIT:
-                self._finish(message, state.UNKNOWN, state.DEAD_LETTERED, reason="outcome_unknown")
+                finish_if_current(
+                    message, state.UNKNOWN, state.DEAD_LETTERED, reason="outcome_unknown"
+                )
         for message in self.store.in_state(state.ACCEPTED, updated_before=now):
             status = self.email.status(message.operation_id)
             late = now - message.updated_at > CONFIRMATION_LIMIT
             if status == "delivered":
-                self._finish(message, state.ACCEPTED, state.DELIVERED)
+                finish_if_current(message, state.ACCEPTED, state.DELIVERED)
             elif status == "failed" or late:
-                self._finish(
+                finish_if_current(
                     message,
                     state.ACCEPTED,
                     state.PERMANENT_FAILURE,

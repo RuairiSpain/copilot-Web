@@ -37,7 +37,7 @@ param access { principalId: string, container: string, role: 'blobReader' | 'blo
 @description('Account-level access, for workspace identities and the workspace default account.')
 param accountAccess {
   principalId: string
-  role: 'blobContributor' | 'fileContributor' | 'contributor' | 'networkConnectionApprover'
+  role: 'blobContributor' | 'blobDelegator' | 'fileContributor' | 'contributor' | 'networkConnectionApprover'
 }[] = []
 
 var immutable = immutabilityDays > 0

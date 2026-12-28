@@ -153,7 +153,7 @@ class EmailClient:
         if answer.status != 200:
             return "unavailable"
         return {
-            "Succeeded": "delivered",
+            "Succeeded": "running",
             "Failed": "failed",
             "Canceled": "failed",
         }.get(str(answer.content.get("status")), "running")
