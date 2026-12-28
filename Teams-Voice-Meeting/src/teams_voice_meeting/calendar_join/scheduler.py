@@ -108,7 +108,7 @@ class CalendarScheduler:
     def _maintain_calls(self, now: datetime) -> None:
         """Confirm new calls, and ping the others so Graph does not drop them (45 minute limit)."""
         for e in self.store.data.values():
-            if e["status"] != "joined":
+            if e["status"] != "joined" or e.get("leaving"):
                 continue
             if not e.get("confirmed"):
                 try:
@@ -146,6 +146,7 @@ class CalendarScheduler:
 
     def _end_call(self, e: dict, reason: str) -> bool:
         """Leave now. True when the call is gone (also when Graph says it already was)."""
+        e["leaving"] = reason
         try:
             self.graph.delete_call(e["call_id"])
         except GraphError as exc:
@@ -156,6 +157,7 @@ class CalendarScheduler:
             log.warning("leave %s: %s", e["call_id"], exc)
             return False
         e["status"] = "left"
+        e.pop("leaving", None)
         e["reason"] = reason
         log.info("left %r (%s)", e.get("subject"), reason)
         return True
@@ -180,14 +182,20 @@ class CalendarScheduler:
             except Exception as exc:
                 log.warning("could not refresh %r: %s", e.get("subject"), exc)
                 continue
-            meetings = meetings_from_events(events)
+            try:
+                meetings = meetings_from_events(events)
+            except (KeyError, TypeError, ValueError) as exc:
+                log.warning("could not parse refreshed meeting %r: %s", e.get("subject"), exc)
+                continue
             if not meetings:
                 self._end_call(e, "meeting cancelled, declined or deleted")
-            elif meetings[0].start - lead > now:
-                if self._end_call(e, "meeting postponed"):
-                    del self.store.data[key]
             else:
                 e["end"], e["subject"] = meetings[0].end.isoformat(), meetings[0].subject
+                if meetings[0].start - lead > now:
+                    if self._end_call(e, "meeting postponed"):
+                        del self.store.data[key]
+                else:
+                    e.pop("leaving", None)
 
     def _leave_finished(self, now: datetime) -> None:
         grace = timedelta(seconds=self.s.leave_after_end_seconds)
@@ -215,7 +223,9 @@ class CalendarScheduler:
                     next_poll = now + timedelta(seconds=self.s.poll_seconds)
                     self.tick()
                 elif now >= next_maintenance:
+                    self._reconcile_tracked(now)
                     self._maintain_calls(now)
+                    self._leave_finished(now)
                     self.store.save()
             except Exception as exc:
                 log.error("tick failed: %s", exc)

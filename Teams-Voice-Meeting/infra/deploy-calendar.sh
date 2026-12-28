@@ -62,18 +62,129 @@ JOIN_ROLE="$(role_id Calls.JoinGroupCall.All)"
 [[ -n "$JOIN_ROLE" ]] || { echo "Could not find the Graph app role Calls.JoinGroupCall.All; check you can read service principals" >&2; exit 1; }
 PERMS=("$JOIN_ROLE=Role")
 SP_OID="$(az ad sp show --id "$APP_ID" --query id -o tsv)"
+[[ -n "$SP_OID" ]] || { echo "Could not find the app service principal; refusing to inspect existing grants" >&2; exit 1; }
 CAL_ROLE="$(role_id Calendars.Read)"
-if [[ "$ENTRA_CAL" != true && -n "$CAL_ROLE" ]]; then
-  # `az ad app permission add` keeps what is already requested, so an app made earlier with --entra-calendar-read
-  # still asks for (and may hold) tenant-wide calendar read. Refuse to treat it as mailbox-scoped.
-  GRANTED="$(az rest --method get --url "https://graph.microsoft.com/v1.0/servicePrincipals/$SP_OID/appRoleAssignments" \
-             --query "value[?appRoleId=='$CAL_ROLE'].id | [0]" -o tsv 2>/dev/null || true)"
-  if [[ -n "$GRANTED" ]]; then
-    echo "This app already holds a tenant-wide Calendars.Read grant, which makes mailbox-scoped RBAC meaningless." >&2
-    echo "Revoke it, then re-run:  az rest --method delete --url https://graph.microsoft.com/v1.0/servicePrincipals/$SP_OID/appRoleAssignments/$GRANTED" >&2
+if [[ "$ENTRA_CAL" != true ]]; then
+  # Never silently remove or overlook an existing calendar permission: it would make Exchange RBAC scoping ineffective.
+  GRAPH_SP_JSON="$(az ad sp show --id "$GRAPH_APP" -o json)" || {
+    echo "Could not inspect Microsoft Graph application-role metadata; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  GRAPH_SP_ID="$(python3 -c '
+import json, sys
+service_principal = json.load(sys.stdin)
+object_id = service_principal.get("id")
+if not isinstance(object_id, str) or not object_id:
+    print("Microsoft Graph service principal has no object ID", file=sys.stderr)
+    raise SystemExit(2)
+print(object_id)
+' <<<"$GRAPH_SP_JSON")" || {
+    echo "Could not parse Microsoft Graph service-principal metadata; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  CALENDAR_ROLE_MAP="$(python3 -c '
+import json, sys
+service_principal = json.load(sys.stdin)
+app_roles = service_principal.get("appRoles")
+if not isinstance(app_roles, list):
+    print("Microsoft Graph app-role metadata is missing", file=sys.stderr)
+    raise SystemExit(2)
+calendar_roles = {}
+for role in app_roles:
+    if not isinstance(role, dict):
+        continue
+    value = role.get("value")
+    if not isinstance(value, str) or not value.lower().startswith("calendars."):
+        continue
+    if "Application" not in role.get("allowedMemberTypes", []):
+        continue
+    role_id = role.get("id")
+    if not isinstance(role_id, str) or not role_id:
+        print("A calendar application role has no ID", file=sys.stderr)
+        raise SystemExit(2)
+    calendar_roles[role_id.lower()] = value
+if not calendar_roles:
+    print("No Microsoft Graph Calendars.* application roles were found", file=sys.stderr)
+    raise SystemExit(2)
+print(json.dumps(calendar_roles))
+' <<<"$GRAPH_SP_JSON")" || {
+    echo "Could not identify Graph Calendars.* application roles; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  APP_PERMISSIONS="$(az ad app permission list --id "$APP_ID" -o json)" || {
+    echo "Could not inspect requested Entra permissions; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  APP_ROLE_ASSIGNMENTS="$(az rest --method get \
+    --url "https://graph.microsoft.com/v1.0/servicePrincipals/$SP_OID/appRoleAssignments" -o json)" || {
+    echo "Could not inspect existing Entra application grants; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  REQUESTED_CALENDAR_ROLES="$(python3 -c '
+import json, sys
+graph_app_id, role_map_json = sys.argv[1:]
+calendar_roles = json.loads(role_map_json)
+permissions = json.load(sys.stdin)
+if not isinstance(permissions, list):
+    print("Requested-permission response is not a list", file=sys.stderr)
+    raise SystemExit(2)
+found = set()
+for permission in permissions:
+    if not isinstance(permission, dict):
+        print("Requested-permission response contains an invalid entry", file=sys.stderr)
+        raise SystemExit(2)
+    if (permission.get("resourceAppId") or "").lower() != graph_app_id.lower():
+        continue
+    accesses = permission.get("resourceAccess")
+    if not isinstance(accesses, list):
+        print("Graph requested-permission entry has no resourceAccess list", file=sys.stderr)
+        raise SystemExit(2)
+    for access in accesses:
+        if not isinstance(access, dict) or not isinstance(access.get("id"), str):
+            print("Graph requested-permission entry contains an invalid resource access", file=sys.stderr)
+            raise SystemExit(2)
+        role_name = calendar_roles.get(access["id"].lower())
+        if role_name:
+            found.add(role_name)
+print(json.dumps(sorted(found)))
+' "$GRAPH_APP" "$CALENDAR_ROLE_MAP" <<<"$APP_PERMISSIONS")" || {
+    echo "Could not parse requested Entra permissions; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  GRANTED_CALENDAR_ROLES="$(python3 -c '
+import json, sys
+graph_sp_id, role_map_json = sys.argv[1:]
+calendar_roles = json.loads(role_map_json)
+response = json.load(sys.stdin)
+if not isinstance(response, dict) or not isinstance(response.get("value"), list):
+    print("Graph app-role assignment response is missing its value list", file=sys.stderr)
+    raise SystemExit(2)
+if response.get("@odata.nextLink"):
+    print("Graph app-role assignments are paginated; refusing to inspect only the first page", file=sys.stderr)
+    raise SystemExit(2)
+found = set()
+for assignment in response["value"]:
+    if not isinstance(assignment, dict):
+        print("Graph app-role assignment response contains an invalid entry", file=sys.stderr)
+        raise SystemExit(2)
+    resource_id, role_id = assignment.get("resourceId"), assignment.get("appRoleId")
+    if not isinstance(resource_id, str) or not isinstance(role_id, str):
+        print("Graph app-role assignment is missing resourceId or appRoleId", file=sys.stderr)
+        raise SystemExit(2)
+    role_name = calendar_roles.get(role_id.lower())
+    if resource_id.lower() == graph_sp_id.lower() and role_name:
+        found.add(role_name)
+print(json.dumps(sorted(found)))
+' "$GRAPH_SP_ID" "$CALENDAR_ROLE_MAP" <<<"$APP_ROLE_ASSIGNMENTS")" || {
+    echo "Could not parse existing Entra application grants; refusing default Exchange RBAC setup" >&2
+    exit 1
+  }
+  if [[ "$REQUESTED_CALENDAR_ROLES" != "[]" || "$GRANTED_CALENDAR_ROLES" != "[]" ]]; then
+    echo "This app already requests or holds Graph calendar application permission(s)." >&2
+    echo "Requested: $REQUESTED_CALENDAR_ROLES; granted: $GRANTED_CALENDAR_ROLES" >&2
+    echo "No permission was changed. Explicitly remove the stale request and grant, review the impact, then retry." >&2
     exit 1
   fi
-  az ad app permission delete --id "$APP_ID" --api "$GRAPH_APP" --api-permissions "$CAL_ROLE" >/dev/null 2>&1 || true  # drop a leftover request
 fi
 # Calendar read. Exchange RBAC for Applications is ADDITIVE with Entra consent, so an Entra Calendars.Read grant
 # would make every mailbox readable whatever RBAC scope you set. The default therefore requests no Entra calendar

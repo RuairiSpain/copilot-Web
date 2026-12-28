@@ -49,8 +49,10 @@ leaves the RBAC scope with no effect. The script therefore requests **no** calen
 [RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), and sets the mailbox to
 auto-accept invites. With `--entra-calendar-read`, create an application access policy for the mailbox before anyone grants
 consent. Consent is never granted unless you pass `--grant-consent`, and `--entra-calendar-read` cannot be combined with it:
-grant calendar consent as a separate step once the policy exists. Re-running the script on an app that earlier
-requested `Calendars.Read` removes that request, and stops if a grant already exists (it prints the command to revoke it).
+grant calendar consent as a separate step once the policy exists. Default RBAC deployments stop if the app already
+requests or holds any Graph calendar application permission. Explicitly remove the stale requests and grants
+after reviewing their impact before reusing that app with mailbox-scoped RBAC. Permission inspection errors or
+incomplete grant listings also stop deployment rather than assuming the app is scoped.
 `.env.calendar` is created owner-only (mode 600) before the secret is written. A saved secret is reused only while it is
 under 300 days old; `--rotate-secret` forces a new one.
 
@@ -69,9 +71,10 @@ What `teams-voice calendar run` does:
 4. Confirms the call reached `established` (a call ID only means Graph accepted the request; a call that ends first is
    retried up to `MAX_JOIN_ATTEMPTS`), and sends Graph a `keepAlive` every 15 minutes, because Graph drops a call that has had
    no request for 45 minutes. Both continue when the calendar read fails.
-5. Re-reads each joined meeting by event ID, because the short discovery window cannot see it change: a cancelled, declined
+5. Re-reads each joined meeting by event ID before call maintenance, including between long calendar polls, because the
+   short discovery window cannot see it change: a cancelled, declined
    or deleted meeting is left at once; one postponed beyond the join lead is left and forgotten so it is joined at its new
-   start; an extended end time is honoured. A call that disappears after it was established is final (the organizer
+   start; updated end times are honoured even while a failed leave is retried. A call that disappears after it was established is final (the organizer
    removed the agent), so it is not rejoined; retries are only for calls that never established.
 6. Attempts to leave `LEAVE_AFTER_END_SECONDS` after the scheduled end; failed requests are retried on later ticks. A meeting
    is tracked by its calendar event ID, so rescheduling does not cause a second join, and an extended end time is picked up.
