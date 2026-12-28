@@ -50,13 +50,28 @@ percentages and no names. Text with new numbers, links or markup is discarded, a
 | State | Meaning |
 |---|---|
 | Queued, temporary failure | Waiting. Repeated up to `max_attempts` with growing delays |
-| Delivered | The provider handed the email over. It does not prove that somebody read it |
+| Submitted | The provider accepted the send operation; recipient delivery is not confirmed |
+| Reconciliation required | Delivery remains unconfirmed; retained without automatic resend or resolution |
 | Suppressed | The person lost access or was deactivated before sending |
 | Dead letter | All attempts failed, or the address was refused |
 | Discarded | An administrator gave up. The missed notification stays in the log |
 
-Administrators are warned when there are more dead letters than `dlq_count_threshold`, or older ones
-than `dlq_oldest_age_minutes`.
+Administrators are emailed when the combined dead-letter and reconciliation backlog exceeds
+`dlq_count_threshold`, or its oldest item reaches `dlq_oldest_age_minutes`. This email uses the
+same provider and is not an independent failure alert; an independent Fabric pipeline-failure
+monitor is not implemented.
+
+The operator-only *Dead letters* page lists unconfirmed submissions and their provider operation
+IDs. The displayed address is the user's current address, not a recorded submitted recipient.
+The system has no verified recipient-delivery reports or evidence-backed resolution workflow:
+do not treat submission as delivery or retry an ambiguous submission. Preserve externally obtained
+provider evidence for future investigation; neither submitted nor reconciliation records are
+purged by notification retention. A missing provider operation does not prove that the original
+send did not occur and is escalated without resending. Provider-operation polling is bounded and
+may defer items to a later run; no recipient-delivery status can be obtained from that polling.
+Any future resolution needs authenticated provider delivery evidence, correlation to the
+immutable submitted recipient and operation, an auditable operator decision, and deployed
+end-to-end validation. None of these is currently provided by this workflow.
 
 **Retry or discard.** Use the page *Dead letters* in the portal (role `Kpi.Operator`), or run
 `KpiDeadLetters` with `action` (`list`, `retry` or `discard`), `reason`, `requested_by` and, if you

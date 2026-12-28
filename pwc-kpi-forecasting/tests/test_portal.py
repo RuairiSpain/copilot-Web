@@ -1,5 +1,6 @@
 import base64
 import json
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -265,3 +266,28 @@ def test_operators_retry_or_discard_dead_letters(world, portal):
         "SELECT actor, reason FROM kpi.notification_log WHERE new_state = 'discarded'"
     )
     assert [tuple(row) for row in missed] == [(operator, "Mailbox repaired")]
+
+
+def test_unconfirmed_backlog_is_operator_only_and_cannot_be_resolved(world, portal):
+    recipient = world.person(email="original@example.com")
+    world.detect()
+    world.courier().run()
+    operation = world.sent[0][0]
+    with world.admin.transaction() as cursor:
+        cursor.execute(
+            "UPDATE kpi.app_user SET email = ? WHERE user_id = ?", ("new@example.com", recipient)
+        )
+    world.now += timedelta(hours=25)
+    world.courier().run()
+    assert portal.get("/api/delivery", headers=_header(recipient)).status_code == 403
+    who = {**_header(str(uuid4()), OPERATOR), **WRITE}
+    item = portal.get("/api/delivery", headers=who).json()["reconciliations"][0]
+    assert item["operation_id"] == str(operation)
+    assert item["current_recipient"] == "new@example.com"
+    response = portal.post(
+        "/api/reconciliations",
+        headers=who,
+        json={"action": "submitted", "ids": [item["id"]], "reason": "confirmed"},
+    )
+    assert response.status_code in (404, 405)
+    assert world.states() == ["reconciliation_required"]

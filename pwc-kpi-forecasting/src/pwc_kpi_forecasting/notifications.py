@@ -202,10 +202,8 @@ def should_alert_dlq(
     )
 
 
-def delivery_transition(
-    current: DeliveryState, target: DeliveryState, *, confirmed_not_received: bool = False
-) -> None:
-    """An unknown submission may be repeated only when the provider confirms it has none."""
+def delivery_transition(current: DeliveryState, target: DeliveryState) -> None:
+    """Validate a notification state transition."""
     allowed = {
         DeliveryState.PENDING: {DeliveryState.QUEUED, DeliveryState.SUPPRESSED},
         DeliveryState.QUEUED: {DeliveryState.PROCESSING, DeliveryState.SUPPRESSED},
@@ -232,11 +230,7 @@ def delivery_transition(
             DeliveryState.PERMANENT_FAILURE,
             DeliveryState.RECONCILIATION_REQUIRED,
         },
-        DeliveryState.RECONCILIATION_REQUIRED: {
-            DeliveryState.SUBMITTED,
-            DeliveryState.DEAD_LETTERED,
-            DeliveryState.DISCARDED,
-        },
+        DeliveryState.RECONCILIATION_REQUIRED: set(),
         DeliveryState.TRANSIENT_FAILURE: {DeliveryState.QUEUED, DeliveryState.DEAD_LETTERED},
         DeliveryState.PERMANENT_FAILURE: {DeliveryState.DEAD_LETTERED},
         DeliveryState.DEAD_LETTERED: {DeliveryState.QUEUED, DeliveryState.DISCARDED},
@@ -244,7 +238,5 @@ def delivery_transition(
         DeliveryState.SUPPRESSED: set(),
         DeliveryState.DISCARDED: set(),
     }
-    if confirmed_not_received:
-        allowed[DeliveryState.UNKNOWN].add(DeliveryState.QUEUED)
     if target not in allowed[current]:
         raise ValueError(f"Invalid delivery transition: {current} -> {target}")

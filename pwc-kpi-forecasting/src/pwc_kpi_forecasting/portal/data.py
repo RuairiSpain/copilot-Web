@@ -360,7 +360,8 @@ class PortalData:
         states = self.store.query(
             """
             SELECT state, COUNT(*) FROM kpi.notification
-            WHERE created_at > DATEADD(day, -30, SYSUTCDATETIME()) OR state = 'dead_lettered'
+            WHERE created_at > DATEADD(day, -30, SYSUTCDATETIME())
+                OR state IN ('dead_lettered', 'reconciliation_required')
             GROUP BY state ORDER BY state
             """
         )
@@ -371,8 +372,10 @@ class PortalData:
             "reconciliations": [
                 {
                     "id": str(item.notification_id),
+                    "operation_id": str(item.operation_id) if item.operation_id else None,
+                    "current_recipient": item.recipient,
                     "error": item.last_error,
-                    "since": item.since,
+                    "since": item.since.isoformat(timespec="seconds"),
                 }
                 for item in reconciliations
             ],

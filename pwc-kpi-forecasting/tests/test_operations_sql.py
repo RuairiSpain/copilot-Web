@@ -249,10 +249,10 @@ def test_permission_is_checked_again_when_sending(world):
     assert foreign
 
 
-def test_an_unknown_outcome_is_repeated_only_after_the_provider_denies_it(world):
+def test_missing_unknown_operation_is_not_resent(world):
     world.person()
     world.detect()
-    world.answers = [SendResult("unknown", "http_0")] * 2
+    world.answers = [SendResult("unknown", "http_0")]
     world.courier().run()
     assert world.states() == ["provider_submission_unknown"] and len(world.sent) == 1
     first = world.sent[0][0]
@@ -263,12 +263,11 @@ def test_an_unknown_outcome_is_repeated_only_after_the_provider_denies_it(world)
     world.statuses[first] = "missing"
     world.now += timedelta(minutes=5)
     world.courier().run()
-    # A new operation, because the provider may still hold the old identifier.
-    assert len(world.sent) == 2 and world.sent[1][0] != first
-    world.statuses[world.sent[1][0]] = "missing"
+    assert world.states() == ["reconciliation_required"]
     world.now += timedelta(minutes=5)
     world.courier().run()
-    assert world.states() == ["dead_lettered"]
+    assert world.states() == ["reconciliation_required"]
+    assert sum(address != "admin@example.com" for _, address, _ in world.sent) == 1
 
 
 def test_aged_ambiguous_submission_is_escalated_without_resend(world):
@@ -279,28 +278,26 @@ def test_aged_ambiguous_submission_is_escalated_without_resend(world):
     assert len(world.sent) == 1
 
 
-def test_reconciliation_backlog_is_listed_and_resolved_audibly(world):
-    world.person()
+def test_reconciliation_backlog_is_retained_without_unsafe_resolution(world):
+    user = world.person(email="original@example.com")
     world.detect()
     world.courier().run()
     world.now += timedelta(hours=25)
     world.courier().run()
     item = world.store.reconciliations(10)[0]
-    assert item.notification_id
+    assert item.operation_id == world.sent[0][0]
+    with world.admin.transaction() as cursor:
+        cursor.execute(
+            "UPDATE kpi.app_user SET email = ? WHERE user_id = ?", ("new@example.com", user)
+        )
+    assert world.store.reconciliations(10)[0].recipient == "new@example.com"
     assert world.store.reconciliation_backlog()[0] == 1
-    done = world.store.resolve_reconciliation(
-        [item.notification_id],
-        target=DeliveryState.SUBMITTED,
-        actor="operator",
-        reason="Provider submission confirmed by support record",
-        now=world.now,
-    )
-    assert done == 1
-    assert world.states() == ["submitted"]
-    assert sum(address != "admin@example.com" for _, address, _ in world.sent) == 1
+    with pytest.raises(ValueError):
+        from pwc_kpi_forecasting.notifications import delivery_transition
+
+        delivery_transition(DeliveryState.RECONCILIATION_REQUIRED, DeliveryState.SUBMITTED)
     world.now += timedelta(hours=25)
-    result = world.courier().run()
-    assert "reconciliation_required" in result
+    world.courier().run()
     assert world.states() == ["reconciliation_required"]
     assert sum(address != "admin@example.com" for _, address, _ in world.sent) == 1
 
@@ -341,7 +338,8 @@ def test_a_dead_worker_does_not_lose_or_repeat_an_email(world):
     world.courier().run()
     world.now += timedelta(minutes=2)
     world.courier().run()
-    assert world.states() == ["submitted"] and len(world.sent) == 1
+    assert world.states() == ["reconciliation_required"]
+    assert all(address == "admin@example.com" for _, address, _ in world.sent)
     with pytest.raises(StoreConflict):
         world.store.move(
             message,

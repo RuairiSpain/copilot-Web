@@ -147,6 +147,7 @@ class EmailClient:
             "GET",
             f"{self.endpoint}/emails/operations/{operation_id}?api-version={EMAIL_API}",
             self.get_token(EMAIL_AUDIENCE),
+            timeout=5,
         )
         if answer.status == 404:
             return "missing"

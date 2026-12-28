@@ -18,7 +18,6 @@ from pwc_kpi_forecasting.notifications import (
     Recipient,
     RenderedEmail,
     render_email,
-    retry_delay,
     should_alert_dlq,
 )
 from pwc_kpi_forecasting.operations.detection import to_decimal
@@ -37,6 +36,8 @@ UNKNOWN_GRACE = timedelta(seconds=60)
 UNKNOWN_LIMIT = timedelta(hours=6)
 SUBMISSION_CONFIRMATION_LIMIT = timedelta(hours=24)
 QUEUE_LIMIT = timedelta(hours=24)
+POLL_LIMIT = 10
+POLL_REQUEST_SECONDS = 5
 
 Clock = Callable[[], datetime]
 
@@ -129,8 +130,8 @@ class Courier:
     def run(self) -> dict[str, int]:
         """Work until the queue is empty or the time is used; the next run continues."""
         self.store.expire_leases(now=self.now(), actor=self.actor)
-        self.confirm()
         try:
+            self.confirm()
             self._send_queued()
             self.confirm()
         finally:
@@ -255,6 +256,17 @@ class Courier:
         """Ask the provider about every submission whose end is not known."""
         state = DeliveryState
         now = self.now()
+        poll_deadline = min(
+            self.deadline,
+            now + min((self.deadline - now) / 2, timedelta(seconds=50)),
+        )
+        polls = 0
+
+        def can_poll() -> bool:
+            return (
+                polls < POLL_LIMIT
+                and self.now() + timedelta(seconds=POLL_REQUEST_SECONDS) <= poll_deadline
+            )
 
         def report_unconfirmed(message: Message) -> None:
             identifier = message.notification_id
@@ -279,22 +291,19 @@ class Courier:
                 # A concurrent weekly/hourly worker changed this notification first.
                 return False
 
-        for message in self.store.in_state(state.UNKNOWN, updated_before=now - UNKNOWN_GRACE):
+        for message in self.store.in_state(
+            state.UNKNOWN, updated_before=now - UNKNOWN_GRACE, limit=POLL_LIMIT
+        ):
+            if not can_poll():
+                break
+            polls += 1
             status = self.email.status(message.operation_id)
             if status == "missing":
-                if message.attempts >= self.policy.max_attempts:
-                    finish_if_current(
-                        message, state.UNKNOWN, state.DEAD_LETTERED, reason="attempts_exhausted"
-                    )
-                    continue
-                delay = retry_delay(message.attempts, self.policy, random=self.random)
                 finish_if_current(
                     message,
                     state.UNKNOWN,
-                    state.QUEUED,
-                    reason="not_received",
-                    retry_at=self.now() + timedelta(seconds=delay),
-                    confirmed_not_received=True,
+                    state.RECONCILIATION_REQUIRED,
+                    reason="provider_operation_missing",
                 )
             elif status == "failed":
                 finish_if_current(
@@ -322,7 +331,10 @@ class Courier:
                     )
                 else:
                     report_unconfirmed(message)
-        for message in self.store.in_state(state.ACCEPTED, updated_before=now):
+        for message in self.store.in_state(state.ACCEPTED, updated_before=now, limit=POLL_LIMIT):
+            if not can_poll():
+                break
+            polls += 1
             status = self.email.status(message.operation_id)
             if status == "failed":
                 finish_if_current(
@@ -345,38 +357,16 @@ class Courier:
                 else:
                     report_unconfirmed(message)
         for message in self.store.in_state(
-            state.SUBMITTED, updated_before=now - SUBMISSION_CONFIRMATION_LIMIT
+            state.SUBMITTED, updated_before=now - SUBMISSION_CONFIRMATION_LIMIT, limit=POLL_LIMIT
         ):
-            status = self.email.status(message.operation_id)
-            if status == "failed":
-                finish_if_current(
-                    message,
-                    state.SUBMITTED,
-                    state.PERMANENT_FAILURE,
-                    state.DEAD_LETTERED,
-                    reason="provider_reported_failure",
-                )
-            else:
-                finish_if_current(
-                    message,
-                    state.SUBMITTED,
-                    state.RECONCILIATION_REQUIRED,
-                    reason="recipient_delivery_unconfirmed",
-                )
-        for message in self.store.in_state(state.SUBMITTED, updated_before=now):
+            finish_if_current(
+                message,
+                state.SUBMITTED,
+                state.RECONCILIATION_REQUIRED,
+                reason="recipient_delivery_unconfirmed",
+            )
+        for message in self.store.in_state(state.SUBMITTED, updated_before=now, limit=POLL_LIMIT):
             report_unconfirmed(message)
-
-        for message in self.store.in_state(state.RECONCILIATION_REQUIRED, updated_before=now):
-            status = self.email.status(message.operation_id)
-            if status == "failed":
-                finish_if_current(
-                    message,
-                    state.RECONCILIATION_REQUIRED,
-                    state.DEAD_LETTERED,
-                    reason="provider_reported_failure",
-                )
-            else:
-                report_unconfirmed(message)
 
     def alert_administrators(self) -> bool:
         """Email the administrators about a backlog, at most once in each cooldown."""
@@ -394,7 +384,6 @@ class Courier:
             for address in self.policy.admin_recipients
         ]
         if not any(reached):
-            # The failure alert of the pipeline does not depend on the email service.
             raise DeliveryError("The dead-letter alert could not be sent")
         self.store.record_admin_alert(now=now, count=count, oldest_minutes=max(minutes, 0))
         self.counts["admin_alert"] += 1
@@ -423,10 +412,11 @@ def render_admin_alert(count: int, minutes: int, policy: NotificationSettings) -
     text = (
         f"{count} KPI notifications require delivery reconciliation or remain dead-lettered. "
         f"The oldest has waited {minutes} "
-        f"minutes. Retry or discard them here: {link}"
+        f"minutes. Inspect the backlog here: {link}. Unconfirmed submissions cannot "
+        "currently be resolved or safely retried."
     )
     return RenderedEmail(
-        subject=f"KPI notifications: {count} in the dead-letter queue",
+        subject=f"KPI notifications: {count} need attention",
         text_body=text,
         html_body=f"<p>{html.escape(text)}</p>",
         template_mode="admin",

@@ -315,9 +315,17 @@ async function deadLettersPage() {
     }
   };
   return [
-    h("h1", {}, "Dead letters"),
+    h("h1", {}, "Delivery backlog"),
     h("p", { class: "quiet" }, "Last 30 days: " +
       (Object.entries(data.states).map(([state, count]) => `${count} ${state.replaceAll("_", " ")}`).join(", ") || "no emails")),
+    h("h2", {}, "Unconfirmed submissions"),
+    h("p", {}, "Delivery is unverified. The address shown is the user's current address, not necessarily the submitted recipient. Resolution and retry are not supported; retain provider evidence for investigation."),
+    table(["Notification ID", "Provider operation ID", "Current address (not verified recipient)", "Reason", "Since"],
+      data.reconciliations.map((item) => [
+        item.id, item.operation_id || "Unavailable", item.current_recipient, item.error,
+        new Date(item.since).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+      ]), "No unconfirmed submissions require reconciliation."),
+    h("h2", {}, "Dead letters"),
     boxes.length > 0 && h("div", { class: "bar" },
       h("label", { class: "line" }, h("input", {
         type: "checkbox",

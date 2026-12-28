@@ -340,46 +340,6 @@ class Jobs:
         )
         return self._done(f"dead_letters_{action}", changed=done)
 
-    def manage_reconciliation(
-        self, *, action: str, reason: str, actor: str, notification_ids: str = ""
-    ) -> str:
-        """List or safely reconcile ambiguous provider submissions; never resend."""
-        limit = self.settings.notifications.replay_max_items
-        if action == "list":
-            items = self.store.reconciliations(limit)
-            return self._done(
-                "reconciliation_listed",
-                items=[
-                    {
-                        "notification_id": item.notification_id,
-                        "error": item.last_error,
-                        "since": item.since,
-                    }
-                    for item in items
-                ],
-            )
-        target = {
-            "submitted": DeliveryState.SUBMITTED,
-            "dead_letter": DeliveryState.DEAD_LETTERED,
-            "discard": DeliveryState.DISCARDED,
-        }.get(action)
-        if target is None:
-            raise ValueError("action must be list, submitted, dead_letter or discard")
-        names = [name.strip() for name in notification_ids.strip().split(",") if name.strip()]
-        identifiers = [UUID(name) for name in names] or [
-            item.notification_id for item in self.store.reconciliations(limit)
-        ]
-        if len(identifiers) > limit:
-            raise ValueError("At most replay_max_items reconciliations can be changed")
-        done = self.store.resolve_reconciliation(
-            identifiers,
-            target=target,
-            actor=actor,
-            reason=reason,
-            now=self.now(),
-        )
-        return self._done(f"reconciliation_{action}", changed=done)
-
     def report_failure(
         self, *, pipeline: str, step: str, pipeline_run: str, email: EmailClient | None = None
     ) -> str:

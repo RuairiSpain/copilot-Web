@@ -1,6 +1,8 @@
 import json
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pandas as pd
@@ -235,9 +237,67 @@ def test_email_answers_are_classified(monkeypatch, status, kind):
 
 
 def test_succeeded_email_operation_is_submission_not_delivery(monkeypatch):
-    _answer(monkeypatch, 200, {"status": "Succeeded"})
+    calls = _answer(monkeypatch, 200, {"status": "Succeeded"})
     client = services.EmailClient("https://mail.example/", "from@example.com", lambda scope: scope)
     assert client.status(UUID(int=6)) == "submitted"
+    assert calls[0][3]["timeout"] == 5
+
+
+def test_polling_is_bounded_and_cannot_starve_sends_or_alerts():
+    from pwc_kpi_forecasting.environment import NotificationSettings
+    from pwc_kpi_forecasting.notifications import DeliveryState
+    from pwc_kpi_forecasting.operations.delivery import Courier
+
+    clock = [NOW]
+    messages = [
+        SimpleNamespace(notification_id=uuid4(), operation_id=uuid4(), updated_at=NOW)
+        for _ in range(50)
+    ]
+    store = Mock()
+    store.in_state.side_effect = lambda state, **kwargs: (
+        messages[: kwargs["limit"]] if state == DeliveryState.UNKNOWN else []
+    )
+    store.oldest_queued.return_value = None
+    store.unresolved_delivery_backlog.return_value = (0, None)
+    email = Mock()
+
+    def slow_status(_operation):
+        clock[0] += timedelta(seconds=5)
+        return "unavailable"
+
+    email.status.side_effect = slow_status
+    policy = NotificationSettings(
+        email_endpoint="https://mail.example.com",
+        sender_address="from@example.com",
+        dashboard_base_url="https://portal.example.com",
+        allowed_recipient_domains=["example.com"],
+        admin_recipients=["admin@example.com"],
+        dlq_count_threshold=1,
+        dlq_oldest_age_minutes=60,
+    )
+    courier = Courier(
+        store, policy, email, None, actor="job", budget_seconds=40, now=lambda: clock[0]
+    )
+    courier._send_queued = Mock()
+    courier.run()
+    courier._send_queued.assert_called_once()
+    store.unresolved_delivery_backlog.assert_called_once()
+    assert email.status.call_count == 6
+    assert clock[0] < courier.deadline
+    assert all(
+        call.args[0] != DeliveryState.RECONCILIATION_REQUIRED
+        for call in store.in_state.call_args_list
+    )
+
+
+def test_backlog_alert_does_not_instruct_retry_of_ambiguous_submissions():
+    from pwc_kpi_forecasting.environment import NotificationSettings
+    from pwc_kpi_forecasting.operations.delivery import render_admin_alert
+
+    policy = NotificationSettings(dashboard_base_url="https://portal.example.com")
+    alert = render_admin_alert(3, 60, policy)
+    assert "https://portal.example.com/dead-letters" in alert.text_body
+    assert "cannot currently be resolved or safely retried" in alert.text_body
 
 
 def test_submission_success_is_terminal_but_not_recipient_delivery():

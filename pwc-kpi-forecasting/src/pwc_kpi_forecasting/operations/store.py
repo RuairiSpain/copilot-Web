@@ -74,6 +74,7 @@ class DeadLetter:
 @dataclass(frozen=True)
 class Reconciliation:
     notification_id: UUID
+    operation_id: UUID | None
     recipient: str
     last_error: str | None
     since: datetime
@@ -225,9 +226,7 @@ class Store:
         """Replace what the portal shows, in one transaction and touching only changed rows."""
         parents = {
             str(row["node_id"]): (
-                None
-                if pd.isna(row["parent_node_id"])
-                else str(row["parent_node_id"])
+                None if pd.isna(row["parent_node_id"]) else str(row["parent_node_id"])
             )
             for _, row in hierarchy.iterrows()
         }
@@ -549,21 +548,27 @@ class Store:
             )
             return self._messages(cursor, "item.notification_id = ?", str(row[0]))[0]
 
-    def in_state(self, state: DeliveryState, *, updated_before: datetime) -> list[Message]:
+    def in_state(
+        self, state: DeliveryState, *, updated_before: datetime, limit: int = 100
+    ) -> list[Message]:
         with self.transaction() as cursor:
             return self._messages(
                 cursor,
                 "item.state = ? AND item.updated_at <= ?",
                 str(state),
                 _naive(updated_before),
+                limit=limit,
             )
 
     @staticmethod
-    def _messages(cursor: Any, condition: str, *parameters: Any) -> list[Message]:
+    def _messages(
+        cursor: Any, condition: str, *parameters: Any, limit: int | None = None
+    ) -> list[Message]:
         # ``condition`` comes from this module only.
+        top = "TOP (?) " if limit is not None else ""
         rows = cursor.execute(
             f"""
-            SELECT item.notification_id, item.anomaly_id, item.user_id, item.attempts,
+            SELECT {top}item.notification_id, item.anomaly_id, item.user_id, item.attempts,
                 item.operation_id, item.created_at, item.description, item.threshold_percent,
                 item.direction, person.email, person.active,
                 CASE WHEN EXISTS (SELECT 1 FROM kpi.visible(item.user_id) AS seen
@@ -580,7 +585,7 @@ class Store:
             JOIN kpi.app_user AS person ON person.user_id = item.user_id
             WHERE {condition} ORDER BY item.updated_at
             """,
-            parameters,
+            ((limit,) + parameters) if limit is not None else parameters,
         ).fetchall()
         return [
             Message(
@@ -635,11 +640,10 @@ class Store:
         reason: str | None = None,
         retry_at: datetime | None = None,
         refund_attempt: bool = False,
-        confirmed_not_received: bool = False,
     ) -> None:
         """Walk through ``states`` (the first is the current one) and log every step."""
         for old, new in zip(states, states[1:], strict=False):
-            delivery_transition(old, new, confirmed_not_received=confirmed_not_received)
+            delivery_transition(old, new)
         attempts = message.attempts - refund_attempt
         with self.transaction() as cursor:
             cursor.execute(
@@ -732,7 +736,8 @@ class Store:
     def reconciliations(self, limit: int) -> list[Reconciliation]:
         rows = self.query(
             """
-            SELECT TOP (?) item.notification_id, person.email, item.last_error, item.updated_at
+            SELECT TOP (?) item.notification_id, item.operation_id, person.email,
+                item.last_error, item.updated_at
             FROM kpi.notification AS item
             JOIN kpi.app_user AS person ON person.user_id = item.user_id
             WHERE item.state = 'reconciliation_required'
@@ -740,7 +745,12 @@ class Store:
             """,
             limit,
         )
-        return [Reconciliation(_guid(row[0]), row[1], row[2], _aware(row[3])) for row in rows]
+        return [
+            Reconciliation(
+                _guid(row[0]), _guid(row[1]) if row[1] else None, row[2], row[3], _aware(row[4])
+            )
+            for row in rows
+        ]
 
     def unresolved_delivery_backlog(self) -> tuple[int, datetime | None]:
         row = self.query(
@@ -751,58 +761,6 @@ class Store:
             """
         )[0]
         return row[0], _aware(row[1]) if row[1] else None
-
-    def resolve_reconciliation(
-        self,
-        identifiers: Sequence[UUID],
-        *,
-        target: DeliveryState,
-        actor: str,
-        reason: str,
-        now: datetime,
-    ) -> int:
-        """Operator reconciliation without any automatic resend or delivery claim."""
-        if target not in {
-            DeliveryState.SUBMITTED,
-            DeliveryState.DEAD_LETTERED,
-            DeliveryState.DISCARDED,
-        }:
-            raise ValueError("Reconciliation target must be submitted, dead_lettered or discarded")
-        delivery_transition(DeliveryState.RECONCILIATION_REQUIRED, target)
-        if not reason.strip():
-            raise ValueError("A reason is required")
-        done = 0
-        at = _naive(now)
-        with self.transaction() as cursor:
-            for identifier in identifiers:
-                row = cursor.execute(
-                    """
-                    UPDATE kpi.notification SET state = ?, last_error = ?, updated_at = ?
-                    OUTPUT inserted.notification_id
-                    WHERE notification_id = ? AND state = 'reconciliation_required'
-                    """,
-                    (str(target), reason[:100], at, str(identifier)),
-                ).fetchone()
-                if row is None:
-                    continue
-                self._log(
-                    cursor,
-                    identifier,
-                    DeliveryState.RECONCILIATION_REQUIRED,
-                    target,
-                    0,
-                    actor,
-                    reason,
-                )
-                audit(
-                    cursor,
-                    actor,
-                    f"reconciliation_{str(target)}",
-                    str(identifier),
-                    {"reason": reason},
-                )
-                done += 1
-        return done
 
     def resolve_dead_letters(
         self,
