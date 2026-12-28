@@ -41,6 +41,16 @@ def test_lake_and_delivery_alerts_have_independent_guards():
     assert "'blobDelegator'" in storage
 
 
+def test_delivery_reports_route_to_a_private_queue():
+    project = Path(__file__).parents[1]
+    notifications = (project / "infra/modules/notifications.bicep").read_text()
+    assert "Microsoft.EventGrid/systemTopics@2023-12-15-preview" in notifications
+    assert "Microsoft.Communication.EmailDeliveryReportReceived" in notifications
+    assert "endpointType: 'StorageQueue'" in notifications
+    assert "publicNetworkAccess: 'Disabled'" in notifications
+    assert "974c5e8b-45b9-4653-ba55-5f855dd0fb88" in notifications
+
+
 def test_retention_keeps_accepted_notifications():
     project = Path(__file__).parents[1]
     schema = (project / "src/pwc_kpi_forecasting/operations/schema.sql").read_text()

@@ -22,7 +22,12 @@ from pwc_kpi_forecasting.notifications import (
     should_alert_dlq,
 )
 from pwc_kpi_forecasting.operations.detection import to_decimal
-from pwc_kpi_forecasting.operations.services import AnomalyFacts, EmailClient, Explainer
+from pwc_kpi_forecasting.operations.services import (
+    AnomalyFacts,
+    DeliveryReportQueue,
+    EmailClient,
+    Explainer,
+)
 from pwc_kpi_forecasting.operations.store import Message, Store, StoreConflict
 from pwc_kpi_forecasting.schema import ADDITIVE_KPIS
 
@@ -108,6 +113,7 @@ class Courier:
         now: Clock = utc_now,
         sleep: Callable[[float], None] = time.sleep,
         random: Random | None = None,
+        delivery_reports: DeliveryReportQueue | None = None,
     ) -> None:
         require_delivery_settings(policy)
         self.store = store
@@ -118,6 +124,7 @@ class Courier:
         self.now = now
         self.sleep = sleep
         self.random = random
+        self.delivery_reports = delivery_reports
         self.deadline = now() + timedelta(seconds=budget_seconds)
         self.counts: Counter[str] = Counter()
 
@@ -250,6 +257,58 @@ class Courier:
         """Ask the provider about every submission whose end is not known."""
         state = DeliveryState
         now = self.now()
+        if self.delivery_reports is not None:
+            for report in self.delivery_reports.receive():
+                message = self.store.find_operation(report.message_id)
+                if message is None or message.email.lower() != report.recipient.lower():
+                    self.delivery_reports.delete(report)
+                    continue
+                message_state = self.store.operation_state(report.message_id)
+                if message_state is None:
+                    self.delivery_reports.delete(report)
+                    continue
+                try:
+                    if report.status == "Delivered":
+                        if message_state == state.UNKNOWN:
+                            self._finish(
+                                message,
+                                state.UNKNOWN,
+                                state.ACCEPTED,
+                                state.DELIVERED,
+                                reason="recipient_delivery_report",
+                            )
+                        elif message_state == state.ACCEPTED:
+                            self._finish(
+                                message,
+                                state.ACCEPTED,
+                                state.DELIVERED,
+                                reason="recipient_delivery_report",
+                            )
+                    elif report.status in {
+                        "Failed",
+                        "Bounced",
+                        "Suppressed",
+                        "Quarantined",
+                        "FilteredSpam",
+                    }:
+                        if message_state == state.UNKNOWN:
+                            self._finish(
+                                message,
+                                state.UNKNOWN,
+                                state.DEAD_LETTERED,
+                                reason=f"recipient_{report.status.lower()}",
+                            )
+                        elif message_state == state.ACCEPTED:
+                            self._finish(
+                                message,
+                                state.ACCEPTED,
+                                state.PERMANENT_FAILURE,
+                                state.DEAD_LETTERED,
+                                reason=f"recipient_{report.status.lower()}",
+                            )
+                except (StoreConflict, ValueError):
+                    continue
+                self.delivery_reports.delete(report)
 
         def finish_if_current(message: Message, *states: DeliveryState, **details: object) -> bool:
             try:

@@ -29,6 +29,7 @@ from pwc_kpi_forecasting.operations.lake import (
 )
 from pwc_kpi_forecasting.operations.services import (
     ARM_AUDIENCE,
+    DeliveryReportQueue,
     EmailClient,
     Explainer,
     GetToken,
@@ -281,6 +282,14 @@ class Jobs:
             explainer = Explainer(
                 policy.llm_endpoint, policy.llm_deployment, policy.llm_timeout_seconds, self.token
             )
+        reports = (
+            DeliveryReportQueue(
+                policy.delivery_report_queue_url,
+                self.token,
+            )
+            if policy.delivery_report_queue_url
+            else None
+        )
         counts = courier(
             self.store,
             policy,
@@ -288,6 +297,7 @@ class Jobs:
             explainer,
             actor=actor,
             budget_seconds=DELIVERY_SECONDS,
+            delivery_reports=reports,
         ).run()
         self._require_recent_forecast()
         return self._done("delivery_finished", **counts)

@@ -240,6 +240,36 @@ def test_succeeded_email_operation_is_submission_not_delivery(monkeypatch):
     assert client.status(UUID(int=6)) == "running"
 
 
+def test_email_delivery_report_parser_requires_recipient_event():
+    report = services.parse_delivery_report(
+        json.dumps(
+            {
+                "eventType": "Microsoft.Communication.EmailDeliveryReportReceived",
+                "data": {
+                    "messageId": str(UUID(int=7)),
+                    "recipient": "to@example.com",
+                    "status": "Delivered",
+                },
+            }
+        )
+    )
+    assert report is not None
+    assert report.message_id == UUID(int=7)
+    assert report.recipient == "to@example.com"
+    assert report.status == "Delivered"
+    assert (
+        services.parse_delivery_report(
+            json.dumps(
+                {
+                    "eventType": "Microsoft.Communication.EmailEngagementTrackingReportReceived",
+                    "data": {},
+                }
+            )
+        )
+        is None
+    )
+
+
 def test_explainer_ignores_unusable_answers(monkeypatch):
     explain = services.Explainer("https://ai.example", "gpt", 5, lambda scope: "token")
     choice = {"finish_reason": "stop", "message": {"content": "Revenue was well below plan."}}

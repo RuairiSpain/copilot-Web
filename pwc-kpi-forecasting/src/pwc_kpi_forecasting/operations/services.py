@@ -1,10 +1,13 @@
 """Clients of the services outside Fabric: Entra tokens, the email service and the LLM."""
 
 import base64
+import binascii
 import json
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -17,6 +20,7 @@ from pwc_kpi_forecasting.notifications import RenderedEmail
 ARM_AUDIENCE = "https://management.azure.com/.default"
 EMAIL_AUDIENCE = "https://communication.azure.com/.default"
 EMAIL_API = "2025-09-01"
+STORAGE_AUDIENCE = "https://storage.azure.com/.default"
 OPENAI_AUDIENCE = "https://cognitiveservices.azure.com/.default"
 OPENAI_API = "2024-10-21"
 MAXIMUM_CONTEXT = 500
@@ -157,6 +161,110 @@ class EmailClient:
             "Failed": "failed",
             "Canceled": "failed",
         }.get(str(answer.content.get("status")), "running")
+
+
+@dataclass(frozen=True)
+class DeliveryReport:
+    message_id: UUID
+    recipient: str
+    status: str
+    queue_message_id: str
+    pop_receipt: str
+
+
+def parse_delivery_report(text: str) -> DeliveryReport | None:
+    """Parse an Event Grid delivery report without promoting Succeeded to delivery."""
+    try:
+        envelope = json.loads(text)
+    except ValueError:
+        try:
+            envelope = json.loads(base64.b64decode(text, validate=True).decode("utf-8"))
+        except (ValueError, binascii.Error, UnicodeDecodeError):
+            return None
+    if envelope.get("eventType") != "Microsoft.Communication.EmailDeliveryReportReceived":
+        return None
+    data = envelope.get("data")
+    if not isinstance(data, dict):
+        return None
+    try:
+        message_id = UUID(str(data["messageId"]))
+        recipient = str(data["recipient"])
+        status = str(data["status"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return DeliveryReport(
+        message_id=message_id,
+        recipient=recipient,
+        status=status,
+        queue_message_id="",
+        pop_receipt="",
+    )
+
+
+class DeliveryReportQueue:
+    """Receive and delete ACS delivery reports through an Azure Storage queue."""
+
+    def __init__(self, queue_url: str, get_token: GetToken) -> None:
+        self.queue_url = queue_url.rstrip("/")
+        self.get_token = get_token
+
+    def receive(self) -> list[DeliveryReport]:
+        url = (
+            f"{self.queue_url}/messages?"
+            "numofmessages=32&visibilitytimeout=300&api-version=2024-11-04"
+        )
+        request = urllib.request.Request(
+            url,
+            method="GET",
+            headers={
+                "Authorization": f"Bearer {self.get_token(STORAGE_AUDIENCE)}",
+                "x-ms-version": "2024-11-04",
+            },
+        )
+        try:
+            with _OPENER.open(request, timeout=30) as answer:
+                raw = answer.read(2_000_000)
+        except (OSError, urllib.error.HTTPError):
+            return []
+        try:
+            root = ElementTree.fromstring(raw)
+        except ElementTree.ParseError:
+            return []
+        reports = []
+        for message in root.findall("QueueMessage"):
+            queue_id = message.findtext("MessageId", "")
+            pop_receipt = message.findtext("PopReceipt", "")
+            text = message.findtext("MessageText", "")
+            report = parse_delivery_report(text)
+            if report is not None:
+                reports.append(
+                    DeliveryReport(
+                        message_id=report.message_id,
+                        recipient=report.recipient,
+                        status=report.status,
+                        queue_message_id=queue_id,
+                        pop_receipt=pop_receipt,
+                    )
+                )
+        return reports
+
+    def delete(self, report: DeliveryReport) -> bool:
+        receipt = urllib.parse.quote(report.pop_receipt, safe="")
+        message_id = urllib.parse.quote(report.queue_message_id, safe="")
+        url = f"{self.queue_url}/messages/{message_id}?popreceipt={receipt}&api-version=2024-11-04"
+        request = urllib.request.Request(
+            url,
+            method="DELETE",
+            headers={
+                "Authorization": f"Bearer {self.get_token(STORAGE_AUDIENCE)}",
+                "x-ms-version": "2024-11-04",
+            },
+        )
+        try:
+            with _OPENER.open(request, timeout=30) as answer:
+                return 200 <= answer.status < 300
+        except (OSError, urllib.error.HTTPError):
+            return False
 
 
 @dataclass(frozen=True)

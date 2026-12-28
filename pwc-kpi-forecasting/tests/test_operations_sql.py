@@ -119,7 +119,7 @@ class World:
         assert seconds > 0
         self.now += timedelta(seconds=seconds)
 
-    def courier(self, explainer=None, budget=600, policy=POLICY):
+    def courier(self, explainer=None, budget=600, policy=POLICY, **kwargs):
         return Courier(
             self.store,
             policy,

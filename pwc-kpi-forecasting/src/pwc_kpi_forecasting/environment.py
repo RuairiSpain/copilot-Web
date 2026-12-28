@@ -90,6 +90,7 @@ NOTEBOOK_FIELDS = {
         "llm_endpoint",
         "llm_deployment",
         "llm_timeout_seconds",
+        "delivery_report_queue_url",
     ),
 }
 HOSTNAME_PATTERN = re.compile(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*")
@@ -328,6 +329,7 @@ class NotificationSettings(Settings):
     dlq_count_threshold: int | None = Field(default=None, ge=0)
     dlq_oldest_age_minutes: int | None = Field(default=None, ge=1)
     independent_action_group_id: str | None = None
+    delivery_report_queue_url: str | None = None
     replay_max_items: int = Field(default=100, ge=1, le=1000)
     cooldown_hours: int = Field(default=24, ge=0)
     llm_enabled: bool = False
