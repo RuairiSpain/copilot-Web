@@ -34,7 +34,7 @@ def feed(scope_name="example"):
     )
 
 
-def collect(day=DAY, scope_name="example"):
+def collect(day=DAY, scope_name="example", *, configured_feed=None):
     item = {
         "product": "Copilot",
         "sku": "demo",
@@ -60,7 +60,7 @@ def collect(day=DAY, scope_name="example"):
         None,
     )
     return collect_feeds(
-        feeds=[feed(scope_name)],
+        feeds=[configured_feed or feed(scope_name)],
         day=day,
         token_for_feed=lambda _: "synthetic-token",
         fetch=lambda **kwargs: fetch_usage(**kwargs, request=lambda *_: response),
@@ -111,11 +111,54 @@ def test_transient_feed_failure_preserves_retry_after():
 def test_current_and_future_github_days_cannot_be_recorded(tmp_path):
     ledger = SnapshotLedger(tmp_path / "ledger.db")
     current = datetime.now(UTC).date()
+    configured_feed = replace_feed_interval(current)
     for day in (current, current + timedelta(days=1)):
         with pytest.raises(ValueError, match="feed interval"):
-            record_github_feed(ledger, collect(day), artifact_id=ARTIFACT, revision=1)
+            record_github_feed(
+                ledger,
+                collect(day, configured_feed=configured_feed),
+                artifact_id=ARTIFACT,
+                revision=1,
+            )
     with pytest.raises(KeyError):
         ledger.read_inline(ARTIFACT)
+
+
+def replace_feed_interval(current):
+    return feed().model_copy(
+        update={
+            "effective_from": current - timedelta(days=1),
+            "effective_to": current + timedelta(days=2),
+        }
+    )
+
+
+@pytest.mark.parametrize("status", ["incomplete", "failed", "denied"])
+def test_current_github_attempt_updates_health_without_a_snapshot(tmp_path, status):
+    ledger = SnapshotLedger(tmp_path / "ledger.db")
+    current = datetime.now(UTC).date()
+    configured_feed = replace_feed_interval(current)
+    previous = collect(current - timedelta(days=1), configured_feed=configured_feed)
+    complete, _ = record_github_outcome(
+        ledger, previous, attempt_id="00000000-0000-0000-0000-000000000010", artifact_id=ARTIFACT
+    )
+    ongoing = replace(previous, day=current, status=status, rows=())
+    attempt, created = record_github_outcome(
+        ledger, ongoing, attempt_id="00000000-0000-0000-0000-000000000011"
+    )
+    health = ledger.collection_health("github", complete.partition_id)
+    assert created and attempt.artifact_id is None
+    assert (health.state, health.latest_attempt, health.last_success) == (
+        "stale",
+        attempt,
+        complete,
+    )
+    with pytest.raises(ValueError, match="feed interval"):
+        record_github_outcome(
+            ledger,
+            replace(ongoing, day=current + timedelta(days=2)),
+            attempt_id="00000000-0000-0000-0000-000000000012",
+        )
 
 
 def test_unexpected_fields_or_inconsistent_token_status_fail_closed(tmp_path):

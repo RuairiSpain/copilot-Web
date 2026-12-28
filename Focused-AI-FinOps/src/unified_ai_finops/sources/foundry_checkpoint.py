@@ -13,7 +13,7 @@ PARTITION_NAMESPACE = UUID("5f8ee8ec-397b-4bb6-8a3c-6e86b9d8b27f")
 MAX_ROWS = 100_000
 
 
-def _validate_result(result: ScopeResult) -> ScopeResult:
+def _validate_result(result: ScopeResult, *, require_completed_window: bool = True) -> ScopeResult:
     if result.status != "complete":
         raise ValueError("only complete Foundry scope results can be recorded")
     if len(result.rows) > MAX_ROWS:
@@ -38,7 +38,7 @@ def _validate_result(result: ScopeResult) -> ScopeResult:
     if result.start.utcoffset() is None or result.end.utcoffset() is None:
         raise ValueError("the query window must be timezone-aware and nonempty")
     start, end = result.start.astimezone(UTC), result.end.astimezone(UTC)
-    if start >= end or end > datetime.now(UTC):
+    if start >= end or (require_completed_window and end > datetime.now(UTC)):
         raise ValueError("the query window must be timezone-aware and nonempty")
 
     columns = COLUMNS if scope.category == "RequestResponse" else DETAILED_COLUMNS
@@ -189,7 +189,7 @@ def record_foundry_outcome(
         if result.rows or artifact_id is not None:
             raise ValueError("noncomplete outcomes cannot contain rows or an artifact")
         empty_result = ScopeResult(result.scope, result.start, result.end, "complete", ())
-        validated = _validate_result(empty_result)
+        validated = _validate_result(empty_result, require_completed_window=False)
         snapshot = _snapshot_for(validated, attempt, 1)
     payload = _encode_result(validated) if result.status == "complete" else None
     return store_outcome(

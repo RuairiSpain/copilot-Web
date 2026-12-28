@@ -22,7 +22,9 @@ TEXT_FIELDS = frozenset({"product", "sku", "model", "unitType"})
 DECIMAL_FIELDS = FIELDS - TEXT_FIELDS - TOKEN_FIELDS
 
 
-def _validate_result(result: GitHubFeedResult) -> GitHubFeedResult:
+def _validate_result(
+    result: GitHubFeedResult, *, require_completed_window: bool = True
+) -> GitHubFeedResult:
     if result.status != "complete":
         raise ValueError("only complete GitHub feed results can be recorded")
     if not isinstance(result.feed, GitHubFeed):
@@ -32,7 +34,7 @@ def _validate_result(result: GitHubFeedResult) -> GitHubFeedResult:
     )
     if (
         type(result.day) is not date
-        or result.day >= datetime.now(UTC).date()
+        or (require_completed_window and result.day >= datetime.now(UTC).date())
         or not feed.effective_from <= result.day < feed.effective_to
     ):
         raise ValueError("GitHub report day must be within the feed interval")
@@ -142,7 +144,10 @@ def record_github_outcome(
     else:
         if result.rows or artifact_id is not None:
             raise ValueError("noncomplete outcomes cannot contain rows or an artifact")
-        validated = _validate_result(GitHubFeedResult(result.feed, result.day, "complete", ()))
+        validated = _validate_result(
+            GitHubFeedResult(result.feed, result.day, "complete", ()),
+            require_completed_window=False,
+        )
         snapshot = _snapshot_for(validated, attempt, 1)
         payload = None
     return store_outcome(

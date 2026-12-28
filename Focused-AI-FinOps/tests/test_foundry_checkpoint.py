@@ -174,6 +174,31 @@ def test_future_foundry_window_cannot_be_recorded_as_complete(tmp_path):
         ledger.read_inline(ARTIFACT)
 
 
+@pytest.mark.parametrize("status", ["incomplete", "failed", "denied"])
+def test_ongoing_foundry_attempt_updates_health_without_a_snapshot(tmp_path, status):
+    ledger = SnapshotLedger(tmp_path / "ledger.db")
+    original = result()
+    complete, _ = record_foundry_outcome(
+        ledger, original, attempt_id="00000000-0000-0000-0000-000000000010", artifact_id=ARTIFACT
+    )
+    start = datetime.now(UTC)
+    ongoing = replace(original, start=start, end=start + timedelta(hours=1), status=status, rows=())
+    attempt, created = record_foundry_outcome(
+        ledger, ongoing, attempt_id="00000000-0000-0000-0000-000000000011"
+    )
+    health = ledger.collection_health("foundry", complete.partition_id)
+    assert created and attempt.artifact_id is None
+    assert (health.state, health.latest_attempt, health.last_success) == (
+        "stale",
+        attempt,
+        complete,
+    )
+    with pytest.raises(ValueError, match="window"):
+        record_foundry_outcome(
+            ledger, replace(ongoing, end=start), attempt_id="00000000-0000-0000-0000-000000000012"
+        )
+
+
 def test_stable_partition_normalizes_scope_but_not_tenants(tmp_path):
     ledger = SnapshotLedger(tmp_path / "ledger.db")
     original = result()
