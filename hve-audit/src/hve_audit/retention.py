@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -22,6 +23,10 @@ class RetentionPlan:
     protected_snapshot_ids: tuple[str, ...]
     expired_at: datetime
     delete_repository: bool = False
+    protect_active: bool = True
+    policy: EffectivePolicy | None = None
+    source_repository: str | None = None
+    manifest_hashes: tuple[tuple[str, str], ...] = ()
 
 
 def _retention_days(settings: object, category: str) -> int:
@@ -41,6 +46,7 @@ def plan_local_prune(
     tenant: str,
     repository: str,
     now: datetime | None = None,
+    open_pull_request_numbers: set[int] | None = None,
 ) -> RetentionPlan:
     candidates = store.retention_candidates(
         policy,
@@ -50,6 +56,12 @@ def plan_local_prune(
     )
     snapshots = store.list_snapshots(tenant=tenant, repository=repository)
     candidate_ids = {snapshot.snapshot_id for snapshot in candidates}
+    for snapshot in snapshots:
+        pull_number = snapshot.change.pull_request_number
+        if pull_number is not None and (
+            open_pull_request_numbers is None or pull_number in open_pull_request_numbers
+        ):
+            candidate_ids.discard(snapshot.snapshot_id)
     protected = tuple(
         sorted(
             snapshot.snapshot_id
@@ -63,6 +75,7 @@ def plan_local_prune(
         snapshot_ids=tuple(sorted(candidate_ids)),
         protected_snapshot_ids=protected,
         expired_at=now or datetime.now(UTC),
+        protect_active=policy.retention.protect_active,
     )
 
 
@@ -80,6 +93,7 @@ def apply_local_prune(
         plan.snapshot_ids,
         tenant=plan.tenant,
         repository=plan.repository,
+        protect_active=plan.protect_active,
     )
     objects_deleted = store.garbage_collect()
     return {"applied": True, "snapshots_deleted": deleted, "objects_deleted": objects_deleted}
@@ -100,6 +114,8 @@ def plan_remote_partition_prune(
     if len(entries) >= 1000:
         raise StoreError("remote snapshot directory listing may be truncated; refusing retention")
     manifests: list[EvidenceSnapshot] = []
+    seen_snapshot_ids: set[str] = set()
+    manifest_hashes: list[tuple[str, str]] = []
     for entry in entries:
         path = entry.get("path")
         if entry.get("type") != "file" or not isinstance(path, str) or not path.endswith(".json"):
@@ -107,11 +123,21 @@ def plan_remote_partition_prune(
         content = client.get_content(audit_repository, path)
         try:
             data = json.loads(content)
-            manifests.append(EvidenceSnapshot.model_validate(data))
+            snapshot = EvidenceSnapshot.model_validate(data)
         except (json.JSONDecodeError, UnicodeDecodeError, ValidationError) as exc:
             raise StoreError(
                 "remote snapshot manifest failed validation; refusing retention"
             ) from exc
+        if (
+            path != f"snapshots/{snapshot.snapshot_id}.json"
+            or snapshot.snapshot_id in seen_snapshot_ids
+        ):
+            raise StoreError(
+                "remote snapshot path or identifier is inconsistent; refusing retention"
+            )
+        seen_snapshot_ids.add(snapshot.snapshot_id)
+        manifests.append(snapshot)
+        manifest_hashes.append((path, hashlib.sha256(content).hexdigest()))
     if not manifests:
         raise StoreError("remote repository contains no verifiable evidence snapshots")
     if any(not partition_start <= snapshot.generated_at < partition_end for snapshot in manifests):
@@ -172,6 +198,9 @@ def plan_remote_partition_prune(
         protected_snapshot_ids=tuple(sorted(protected_set)),
         expired_at=partition_end,
         delete_repository=bool(expired) and len(expired) == len(manifests),
+        policy=policy,
+        source_repository=source_repository,
+        manifest_hashes=tuple(sorted(manifest_hashes)),
     )
 
 
@@ -192,8 +221,72 @@ def apply_remote_partition_prune(
         return {"applied": False, "deleted": False, "reason": "preview only"}
     if confirm_repository is None or confirm_repository.casefold() != plan.repository.casefold():
         raise ValueError("remote prune requires --confirm-repository matching the full owner/name")
+    if plan.policy is None:
+        raise ValueError("remote retention plan is missing its policy context")
+    current = plan_remote_partition_prune(
+        client,
+        plan.repository,
+        plan.policy,
+        source_repository=plan.source_repository,
+    )
+    if (
+        not current.delete_repository
+        or current.snapshot_ids != plan.snapshot_ids
+        or current.manifest_hashes != plan.manifest_hashes
+    ):
+        return {
+            "applied": False,
+            "deleted": False,
+            "reason": "partition changed or is no longer wholly eligible; create a new preview",
+        }
     client.delete_private_repository(plan.repository, confirm_repository=confirm_repository)
     return {"applied": True, "deleted": True, "repository": plan.repository}
+
+
+def set_remote_snapshot_protection(
+    client: GitHubClient,
+    audit_repository: str,
+    snapshot_id: str,
+    *,
+    protected: bool,
+    source_repository: str | None = None,
+) -> EvidenceSnapshot:
+    if not re.fullmatch(r"[a-f0-9]{24}", snapshot_id):
+        raise ValueError("snapshot id must be 24 lowercase hexadecimal characters")
+    client.verify_private_audit_repository(audit_repository)
+    path = f"snapshots/{snapshot_id}.json"
+    content = client.get_content(audit_repository, path)
+    try:
+        snapshot = EvidenceSnapshot.model_validate_json(content)
+    except (ValidationError, ValueError) as exc:
+        raise StoreError("remote snapshot manifest failed validation") from exc
+    if snapshot.snapshot_id != snapshot_id:
+        raise StoreError("remote snapshot id does not match its manifest path")
+    if source_repository and snapshot.source.repository.casefold() != source_repository.casefold():
+        raise StoreError("remote snapshot source does not match the requested source repository")
+    if snapshot.protected == protected:
+        return snapshot
+    updated = EvidenceSnapshot.model_validate(
+        {**snapshot.model_dump(mode="python"), "protected": protected}
+    )
+    manifest = json.dumps(
+        updated.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode()
+    client.commit_files(
+        audit_repository,
+        {path: manifest},
+        f"{'Protect' if protected else 'Unprotect'} HVE evidence snapshot {snapshot_id}",
+    )
+    try:
+        persisted = EvidenceSnapshot.model_validate_json(client.get_content(audit_repository, path))
+    except (ValidationError, ValueError) as exc:
+        raise StoreError("updated remote snapshot manifest failed validation") from exc
+    if persisted.snapshot_id != snapshot_id or persisted.protected != protected:
+        raise StoreError("remote snapshot protection update was not persisted")
+    return persisted
 
 
 def _partition_range(name: str) -> tuple[datetime, datetime]:

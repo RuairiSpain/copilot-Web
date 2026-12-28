@@ -178,8 +178,11 @@ def push_snapshot(
     client: GitHubClient,
     *,
     partition: str,
+    audit_repository: str | None = None,
 ) -> tuple[str, str]:
-    audit_repo = audit_repository_name(snapshot.source.repository, snapshot.generated_at, partition)
+    audit_repo = audit_repository or audit_repository_name(
+        snapshot.source.repository, snapshot.generated_at, partition
+    )
     client.ensure_private_repository(
         audit_repo,
         f"Private HVE Audit evidence for {snapshot.source.repository}",

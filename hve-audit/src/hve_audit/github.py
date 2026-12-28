@@ -182,6 +182,21 @@ class GitHubClient:
             )
         return data
 
+    def verify_private_audit_repository(self, repo: str) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
+        if not isinstance(data, dict) or data.get("full_name", "").casefold() != repo.casefold():
+            raise GitHubError(502, "invalid_repository_response", "repository verification failed")
+        if data.get("private") is not True:
+            raise GitHubError(
+                409, "repository_not_private", "existing audit repository is not private"
+            )
+        if not str(data.get("description", "")).startswith("Private HVE Audit evidence for "):
+            raise GitHubError(
+                409, "repository_name_collision", "repository is not owned by HVE Audit"
+            )
+        return data
+
     def commit_files(
         self, repo: str, files: dict[str, bytes], message: str, *, branch: str = "main"
     ) -> str:

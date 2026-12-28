@@ -57,8 +57,33 @@ def retry_remote_archives(
     failed: list[str] = []
     blocked: list[str] = []
     operations = store.incomplete_operations(tenant=tenant, repository=repository)
+    registration = next(
+        (
+            item
+            for item in store.list_registrations(tenant=tenant)
+            if item.repository.casefold() == repository.casefold()
+        ),
+        None,
+    )
     for operation in operations:
         if operation.operation != "archive" or not operation.snapshot_id:
+            continue
+        if registration is not None and not registration.enabled:
+            store.record_operation(
+                OperationRecord.model_validate(
+                    {
+                        **operation.model_dump(mode="python"),
+                        "completed_at": datetime.now(UTC),
+                        "state": "failed",
+                        "attempts": operation.attempts + 1,
+                        "error_code": "repository_offboarded",
+                        "error_message": (
+                            "remote archive retry blocked because repository is offboarded"
+                        ),
+                    }
+                )
+            )
+            blocked.append(operation.operation_id)
             continue
         try:
             snapshot = store.get_snapshot(
@@ -144,7 +169,15 @@ def retry_remote_archives(
                 )
                 store.record_operation(updated)
                 continue
-            push_snapshot(snapshot, store, client, partition=partition)
+            push_snapshot(
+                snapshot,
+                store,
+                client,
+                partition=partition,
+                audit_repository=(
+                    registration.audit_repository if registration is not None else None
+                ),
+            )
         except (GitHubError, StoreError) as exc:
             failed.append(operation.operation_id)
             updated = OperationRecord.model_validate(

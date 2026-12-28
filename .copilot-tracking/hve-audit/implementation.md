@@ -58,10 +58,24 @@ results and re-run dependency review when versions change.
   authoritative review states including dismissed reviews, snapshot-specific
   recovery policy, PR base-SHA enforcement, exact evidence filename
   classification, snapshot-keyed reporting, and review-status reconciliation.
-- Remaining review findings: protected remote manifest state, remote
-  object/manifest concurrency, remote directory completeness, and some
-  final GitHub review-plan freshness details require a production operator
-  and external approval event integration to close fully.
+- Review hardening: mutable protection is persisted in remote manifests and
+  checked again before partition deletion; local object publication and
+  garbage collection serialize through the SQLite write lock. Remote listing
+  limits fail closed, and remote deletion revalidates current manifests and PR
+  state. GitHub has no atomic compare-and-delete operation for repositories,
+  so a protection change in the final interval between revalidation and
+  deletion remains a platform-level race.
+- PR-linked local snapshots are excluded from pruning unless current PR state
+  is explicitly fetched with `--verify-pr-status`; unknown status is protected.
+  Remote pruning requires a successful current PR query.
+- Human approval cannot be satisfied by an artifact filename or free-form
+  approval text; approval requirements are satisfied only by authorized,
+  hash-bound GitHub review records.
+- Final follow-up fixes persist provisioned audit-repository mappings through
+  recovery, prevent offboarded repositories from uploading or retrying, serialize
+  local object publication with garbage collection, and record explicit
+  profile-conditional reviewed/test SHA requirements. CI also parses the
+  project TOML configuration.
 
 ## Phase status
 
