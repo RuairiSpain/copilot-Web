@@ -84,9 +84,9 @@ function plan(desired, observed, policyIn, today) {
     var ops = [];
     var location = {};
     var assigned = {};
-    var adds = {};
-    var moves = {};
-    var removes = {};
+    var adds = Object.create(null);
+    var moves = Object.create(null);
+    var removes = Object.create(null);
     var observedBudgets = {};
     var seenBudget = {};
 

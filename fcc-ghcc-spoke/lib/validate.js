@@ -24,7 +24,7 @@ function validate(desired, observed, policy, resolution, context) {
     var i, u, b, subject, seen, mapped, id, cap, role, total, byCenter, count;
 
     /* Duplicate cost center names. */
-    seen = {};
+    seen = Object.create(null);
     (desired.costCenters || []).forEach(function (center) {
         var n = lower(center.name);
         if (util.stateOf(center) === 'draft') {
@@ -80,7 +80,7 @@ function validate(desired, observed, policy, resolution, context) {
     });
 
     /* Every assignment must point at a cost center that exists or is created in this apply set. */
-    seen = {};
+    seen = Object.create(null);
     resolution.assignments.forEach(function (as) {
         var target = lower(as.costCenter);
         if (context.retired[target]) {
@@ -95,7 +95,7 @@ function validate(desired, observed, policy, resolution, context) {
 
     /* At most the GitHub limit of active cost centers. */
     count = 0;
-    seen = {};
+    seen = Object.create(null);
     Object.keys(context.known).forEach(function (n) {
         if (!context.retired[n] && !seen[n]) {
             seen[n] = true;
@@ -109,7 +109,7 @@ function validate(desired, observed, policy, resolution, context) {
 
     /* Budgets. */
     seen = {};
-    byCenter = {};
+    byCenter = Object.create(null);
     for (i = 0; i < (desired.budgets || []).length; i++) {
         b = desired.budgets[i];
         if (util.stateOf(b) === 'draft' || util.stateOf(b) === 'retired') {

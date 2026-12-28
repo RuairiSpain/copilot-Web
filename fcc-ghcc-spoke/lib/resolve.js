@@ -39,7 +39,7 @@ function resolve(desired, policy) {
 
     for (i = 0; i < teams.length; i++) {
         t = teams[i];
-        list = Object.prototype.hasOwnProperty.call(members, t.slug) ? members[t.slug] : [];
+        list = Object.prototype.hasOwnProperty.call(members, t.slug) ? (members[t.slug] || []) : [];
         for (j = 0; j < list.length; j++) {
             login = lower(list[j]);
             teamsOf[login] = teamsOf[login] || [];
@@ -109,7 +109,7 @@ function resolve(desired, policy) {
         if (policy.teamsSupported) {
             assignments.push({ type: 'Team', name: t.slug, costCenter: t.costCenter, source: 'team' });
         } else {
-            list = Object.prototype.hasOwnProperty.call(members, t.slug) ? members[t.slug] : [];
+            list = Object.prototype.hasOwnProperty.call(members, t.slug) ? (members[t.slug] || []) : [];
             for (j = 0; j < list.length; j++) {
                 login = lower(list[j]);
                 if (!direct[login]) {

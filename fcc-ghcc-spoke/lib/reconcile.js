@@ -14,9 +14,9 @@
  * resolved) does not block the same item being raised again if it recurs.
  */
 function reconcileRecords(detected, existing, trackedStates, openStates) {
-    var tracked = {};
-    var open = {};
-    var seen = {};
+    var tracked = Object.create(null);
+    var open = Object.create(null);
+    var seen = Object.create(null);
     var create = [];
     var unchanged = [];
     var resolve = [];
@@ -25,6 +25,7 @@ function reconcileRecords(detected, existing, trackedStates, openStates) {
         if (openStates.indexOf(r.state) !== -1) { open[r.key] = true; }
     });
     detected.forEach(function (d) {
+        if (seen[d.key]) { return; }
         seen[d.key] = true;
         (tracked[d.key] ? unchanged : create).push(d);
     });
