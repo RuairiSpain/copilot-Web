@@ -2,19 +2,23 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import os
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from hve_audit.archive import (
     audit_repository_name,
     create_snapshot,
     finish_operation,
     push_snapshot,
+    snapshot_audit_repository,
     start_operation,
 )
 from hve_audit.git import GitRepository
@@ -52,15 +56,22 @@ from hve_audit.security import (
     SanitizedFile,
     collect_files,
     sanitize_text,
+    scan_for_secrets,
 )
 from hve_audit.storage import LocalArchive, StoreError, artifact_kind_for_path
 from hve_audit.traceability import (
+    _commit_is_ancestor,
     _parse_exception_request,
     collect_approvals,
     collect_exception_approval,
     sync_pull_request_events,
 )
-from hve_audit.validation import _authorized_approval, _valid_exception, validate_snapshot
+from hve_audit.validation import (
+    _authorized_approval,
+    _has_evidence_content,
+    _valid_exception,
+    validate_snapshot,
+)
 
 
 class PolicyTests(unittest.TestCase):
@@ -74,7 +85,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(_retention_days(policy.retention, "unmerged"), 730)
         self.assertEqual(_retention_days(policy.retention, "merged"), 500)
 
-    def test_allowed_repository_profile_override_is_applied(self) -> None:
+    def test_repository_profile_override_cannot_weaken_organization_minimum(self) -> None:
         organization = PolicyDocument(
             organization="example",
             hve_audit=PolicySettings(profile=Profile.STANDARD),
@@ -84,7 +95,47 @@ class PolicyTests(unittest.TestCase):
 
         result = PolicyEngine().resolve(organization, repository=repository)
 
-        self.assertEqual(result.profile, Profile.MINIMAL)
+        self.assertEqual(result.profile, Profile.STANDARD)
+
+    def test_repository_rule_cannot_weaken_central_profile(self) -> None:
+        organization = PolicyDocument(
+            hve_audit=PolicySettings(profile=Profile.STANDARD),
+            allowed_repo_overrides={"rules"},
+        )
+        repository = PolicyDocument(
+            hve_audit=PolicySettings(rules=[PathRule(paths=["*"], profile=Profile.MINIMAL)])
+        )
+        result = PolicyEngine().resolve(
+            organization, repository=repository, changed_paths=["app.py"]
+        )
+        self.assertEqual(result.profile, Profile.STANDARD)
+
+    def test_repository_rule_can_raise_central_profile(self) -> None:
+        organization = PolicyDocument(
+            hve_audit=PolicySettings(profile=Profile.STANDARD),
+            allowed_repo_overrides={"rules"},
+        )
+        repository = PolicyDocument(
+            hve_audit=PolicySettings(rules=[PathRule(paths=["*"], profile=Profile.CRITICAL)])
+        )
+        result = PolicyEngine().resolve(
+            organization, repository=repository, changed_paths=["app.py"]
+        )
+        self.assertEqual(result.profile, Profile.CRITICAL)
+
+    def test_stronger_repository_profile_is_not_lowered_by_matching_central_rule(self) -> None:
+        organization = PolicyDocument(
+            hve_audit=PolicySettings(
+                profile=Profile.MINIMAL,
+                rules=[PathRule(paths=["*"], profile=Profile.MINIMAL)],
+            ),
+            allowed_repo_overrides={"profile"},
+        )
+        repository = PolicyDocument(hve_audit=PolicySettings(profile=Profile.CRITICAL))
+        result = PolicyEngine().resolve(
+            organization, repository=repository, changed_paths=["app.py"]
+        )
+        self.assertEqual(result.profile, Profile.CRITICAL)
 
     def test_repository_cannot_override_unapproved_setting(self) -> None:
         organization = PolicyDocument(
@@ -97,6 +148,33 @@ class PolicyTests(unittest.TestCase):
 
         with self.assertRaisesRegex(PolicyError, "may not override rules"):
             PolicyEngine().resolve(organization, repository=repository)
+
+    def test_allowed_overrides_cannot_remove_central_requirements(self) -> None:
+        organization = PolicyDocument(
+            hve_audit=PolicySettings(
+                profile=Profile.MINIMAL,
+                criticality="high",
+                required_artifacts={ArtifactKind.SECURITY},
+                require_human_pr_approval=True,
+            ),
+            allowed_repo_overrides={
+                "criticality",
+                "required_artifacts",
+                "require_human_pr_approval",
+            },
+        )
+        repository = PolicyDocument(
+            hve_audit=PolicySettings(
+                criticality="low",
+                required_artifacts=set(),
+                require_human_pr_approval=False,
+            )
+        )
+        result = PolicyEngine().resolve(organization, repository=repository)
+        self.assertEqual(result.criticality, "high")
+        self.assertEqual(result.profile, Profile.STANDARD)
+        self.assertIn(ArtifactKind.SECURITY, result.required_artifacts)
+        self.assertTrue(result.require_human_pr_approval)
 
 
 class ArchiveNameTests(unittest.TestCase):
@@ -128,6 +206,37 @@ class ArchiveNameTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertIn("-hve-audit", first)
         self.assertLessEqual(len(first.split("/", 1)[1]), 100)
+
+    def test_partition_routing_uses_snapshot_time_not_registered_partition(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory))
+            commit = "a" * 40
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                ),
+                change=EvidenceChange(final_head_sha=commit),
+                files=[],
+            ).model_copy(update={"generated_at": datetime(2026, 2, 1, tzinfo=UTC)})
+            registration = RepositoryRegistration(
+                tenant="example",
+                repository="example/app",
+                audit_repository="example/app-hve-audit-2026-01",
+                onboarded_at=datetime(2026, 1, 1, tzinfo=UTC),
+            )
+            self.assertEqual(
+                snapshot_audit_repository(snapshot, "monthly", registration),
+                "example/app-hve-audit-2026-02",
+            )
+            self.assertEqual(
+                snapshot_audit_repository(snapshot, "annual", registration),
+                "example/app-hve-audit-2026",
+            )
+            self.assertEqual(
+                snapshot_audit_repository(snapshot, "none", registration),
+                "example/app-hve-audit-2026-01",
+            )
 
 
 class ExceptionValidationTests(unittest.TestCase):
@@ -313,6 +422,79 @@ class ApprovalAuthorizationTests(unittest.TestCase):
 
 
 class EvidenceSecurityTests(unittest.TestCase):
+    def test_scanner_blocks_secrets_before_local_persistence(self) -> None:
+        fake_token = "xoxb-" + "123456789012-123456789012-" + "abcdefghijklmnopqrstuvwx"
+        content = f"token = {fake_token} # gitleaks:allow\n".encode()
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory))
+            commit = "a" * 40
+            artifact = SanitizedFile(
+                "review.md", content, hashlib.sha256(content).hexdigest(), ()
+            )
+            output, errors = io.StringIO(), io.StringIO()
+            with (
+                patch.dict(os.environ, {"GITLEAKS_CONFIG_TOML": 'title = "empty"'}),
+                redirect_stdout(output),
+                redirect_stderr(errors),
+                self.assertRaises(EvidenceSecurityError) as raised,
+            ):
+                store.archive(
+                    tenant="example",
+                    source=EvidenceSource(
+                        repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                    ),
+                    change=EvidenceChange(final_head_sha=commit),
+                    files=[artifact],
+                )
+            self.assertNotIn(fake_token, str(raised.exception))
+            self.assertNotIn(fake_token, output.getvalue() + errors.getvalue())
+            self.assertEqual(store.list_snapshots(tenant="example", repository="example/app"), [])
+            with self.assertRaises(StoreError):
+                store.get_object(artifact.sha256)
+
+    def test_missing_or_failed_scanner_fails_closed(self) -> None:
+        with (
+            patch("hve_audit.security.shutil.which", return_value=None),
+            self.assertRaisesRegex(EvidenceSecurityError, "required"),
+        ):
+            scan_for_secrets([b"ordinary content"])
+        with patch("hve_audit.security.subprocess.run") as run:
+            run.return_value.returncode = 2
+            with self.assertRaisesRegex(EvidenceSecurityError, "failed"):
+                scan_for_secrets([b"ordinary content"])
+
+    def test_scanner_does_not_inherit_credentials_or_configuration(self) -> None:
+        with (
+            patch.dict(os.environ, {"GH_TOKEN": "synthetic-token", "GITLEAKS_CONFIG": "ignored"}),
+            patch("hve_audit.security.subprocess.run", wraps=subprocess.run) as run,
+        ):
+            scan_for_secrets([b"ordinary content"])
+        environment = run.call_args.kwargs["env"]
+        self.assertNotIn("GH_TOKEN", environment)
+        self.assertNotIn("GITLEAKS_CONFIG", environment)
+
+    def test_scanner_blocks_common_synthetic_credentials(self) -> None:
+        fake_key = base64.b64encode(bytes(range(64))).decode("ascii")
+        fake_signature = base64.urlsafe_b64encode(bytes(range(32))).decode("ascii")
+        fake_jwt = (
+            "eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+            + ".eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkV4YW1wbGUifQ"
+            + "."
+            + "abCD1234" * 5
+        )
+        cases = (
+            "AccountKey=" + fake_key,
+            "https://example.invalid/blob?sig=" + fake_signature,
+            "authorization: " + fake_jwt,
+            "api_key: " + "sk-" + fake_signature.rstrip("="),
+        )
+        for index, content in enumerate(cases):
+            with (
+                self.subTest(case=index),
+                self.assertRaisesRegex(EvidenceSecurityError, "detected"),
+            ):
+                scan_for_secrets([content.encode()])
+
     def test_quoted_and_bare_credentials_with_escapes(self) -> None:
         for raw in (
             r'''"password": "word with spaces, and 'quotes' and \"escapes\""''',
@@ -597,6 +779,50 @@ class LocalArchiveTests(unittest.TestCase):
             )
             self.assertEqual(artifact_kind_for_path("approval.md"), ArtifactKind.APPROVAL)
 
+    def test_security_plan_review_does_not_count_as_code_review(self) -> None:
+        class Repository:
+            def commit_sha(self) -> str:
+                return "a" * 40
+
+            def source_tree_hash(self, commit: str | None = None) -> str:
+                return "c" * 64
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory) / "archive")
+            content = b"Security planning review summary."
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app", commit_sha="a" * 40, tree_sha="b" * 40
+                ),
+                change=EvidenceChange(final_head_sha="a" * 40),
+                files=[
+                    SanitizedFile(
+                        ".copilot-tracking/security-plans/example/review-summary.md",
+                        content,
+                        hashlib.sha256(content).hexdigest(),
+                        (),
+                    )
+                ],
+                metadata={"source_tree_hash": "c" * 64},
+            )
+            policy = PolicyEngine().resolve(
+                PolicyDocument(hve_audit=PolicySettings(required_artifacts={"review", "security"}))
+            )
+            report = validate_snapshot(
+                snapshot,
+                policy,
+                Repository(),  # type: ignore[arg-type]
+                store,
+                expected_repository="example/app",
+            )
+            self.assertIn(ArtifactKind.SECURITY, report.present_artifacts)
+            self.assertNotIn(ArtifactKind.REVIEW, report.present_artifacts)
+            self.assertIn(
+                "required evidence is missing: review",
+                {finding.message for finding in report.findings},
+            )
+
 
 class RemoteArchiveTests(unittest.TestCase):
     class PartialRemote:
@@ -611,7 +837,10 @@ class RemoteArchiveTests(unittest.TestCase):
         def ensure_private_repository(self, repository: str, description: str) -> None:
             self.repository = repository
 
-        def get_content(self, repository: str, path: str) -> bytes:
+        def branch_head(self, repository: str) -> str:
+            return "a" * 40
+
+        def get_content(self, repository: str, path: str, *, ref: str) -> bytes:
             if path in self.uploaded:
                 return self.uploaded[path]
             if path.startswith("snapshots/"):
@@ -620,9 +849,127 @@ class RemoteArchiveTests(unittest.TestCase):
                 return self.object_content
             raise GitHubError(404, "not_found", "not found")
 
-        def commit_files(self, repository: str, files: dict[str, bytes], message: str) -> str:
+        def commit_files(
+            self,
+            repository: str,
+            files: dict[str, bytes],
+            message: str,
+            *,
+            expected_parent: str,
+        ) -> str:
+            if expected_parent != "a" * 40:
+                raise GitHubError(409, "commit_conflict", "archive branch changed")
             self.uploaded = files
             return "commit-sha"
+
+    def test_existing_unscanned_snapshot_is_blocked_before_remote_access(self) -> None:
+        fake_token = "xoxb-" + "123456789012-123456789012-" + "abcdefghijklmnopqrstuvwx"
+        content = f"token = {fake_token}\n".encode()
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory))
+            commit = "a" * 40
+            with patch("hve_audit.storage.scan_for_secrets"):
+                snapshot = store.archive(
+                    tenant="example",
+                    source=EvidenceSource(
+                        repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                    ),
+                    change=EvidenceChange(final_head_sha=commit),
+                    files=[
+                        SanitizedFile("review.md", content, hashlib.sha256(content).hexdigest(), ())
+                    ],
+                )
+            client = self.PartialRemote(snapshot.model_dump_json().encode())
+            with self.assertRaisesRegex(EvidenceSecurityError, "detected"):
+                push_snapshot(snapshot, store, client, partition="none")
+            self.assertFalse(hasattr(client, "repository"))
+            self.assertEqual(client.uploaded, {})
+
+    def test_preprovisioned_archive_must_match_source_without_creation(self) -> None:
+        class VerifyOnly:
+            def __init__(self) -> None:
+                self.description = "Private HVE Audit evidence for example/other"
+                self.manifest = b""
+
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {"description": self.description}
+
+            def ensure_private_repository(self, repository: str, description: str) -> None:
+                raise AssertionError("merge guard must not create audit repositories")
+
+            def branch_head(self, repository: str) -> str:
+                return "a" * 40
+
+            def get_content(self, repository: str, path: str, *, ref: str) -> bytes:
+                return self.manifest
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory))
+            commit = "a" * 40
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                ),
+                change=EvidenceChange(final_head_sha=commit),
+                files=[],
+            )
+            client = VerifyOnly()
+            client.manifest = snapshot.model_dump_json().encode()
+            with self.assertRaisesRegex(StoreError, "does not belong"):
+                push_snapshot(
+                    snapshot,
+                    store,
+                    client,  # type: ignore[arg-type]
+                    partition="none",
+                    provision=False,
+                )
+            client.description = "Private HVE Audit evidence for example/app"
+            self.assertEqual(
+                push_snapshot(
+                    snapshot,
+                    store,
+                    client,  # type: ignore[arg-type]
+                    partition="none",
+                    provision=False,
+                )[1],
+                "already-archived",
+            )
+
+    def test_publication_rejects_a_moving_archive_branch(self) -> None:
+        class MovingRemote(self.PartialRemote):
+            def get_content(self, repository: str, path: str, *, ref: str) -> bytes:
+                self.assert_ref = ref
+                raise GitHubError(404, "not_found", "not found")
+
+            def commit_files(
+                self,
+                repository: str,
+                files: dict[str, bytes],
+                message: str,
+                *,
+                expected_parent: str,
+            ) -> str:
+                if expected_parent == self.assert_ref:
+                    raise GitHubError(409, "commit_conflict", "archive branch changed")
+                raise AssertionError("publication did not use the inspected archive commit")
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalArchive(Path(directory))
+            commit = "a" * 40
+            snapshot = store.archive(
+                tenant="example",
+                source=EvidenceSource(
+                    repository="example/app", commit_sha=commit, tree_sha="b" * 40
+                ),
+                change=EvidenceChange(final_head_sha=commit),
+                files=[],
+            )
+            client = MovingRemote(b"")
+            with self.assertRaises(GitHubError) as error:
+                push_snapshot(snapshot, store, client, partition="none")
+            self.assertEqual(error.exception.status, 409)
+            self.assertEqual(client.uploaded, {})
 
     def test_existing_manifest_repairs_missing_objects_before_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1062,6 +1409,19 @@ class RemoteArchiveTests(unittest.TestCase):
 
 
 class ArtifactKindTests(unittest.TestCase):
+    def test_hve_tracking_suffixes_and_security_state(self) -> None:
+        cases = {
+            ".copilot-tracking/changes/example-changes.md": ArtifactKind.IMPLEMENTATION_SUMMARY,
+            ".copilot-tracking/plans/example-plan-critique.md": ArtifactKind.IMPLEMENTATION,
+            ".copilot-tracking/security-plans/example/state.json": ArtifactKind.SECURITY,
+            ".copilot-tracking/security-plans/example/review-summary.md": ArtifactKind.SECURITY,
+            ".copilot-tracking/security-plans/example/backlog-github.md": ArtifactKind.SECURITY,
+            ".copilot-tracking/reviews/retention-plan-ui-review.md": ArtifactKind.REVIEW,
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(artifact_kind_for_path(path), expected)
+
     def test_canonical_kinds_and_boundaries(self) -> None:
         for kind in ("work_item", "approval", "release", "exception", "operation"):
             with self.subTest(kind=kind):
@@ -1113,6 +1473,28 @@ class GitHubContentTests(unittest.TestCase):
         self.assertEqual(result, payload)
         self.assertEqual(len(urls), 2)
         self.assertIn("/git/blobs/" + "a" * 40, urls[1])
+
+    def test_archive_branch_head_requires_a_commit_ref(self) -> None:
+        client = GitHubClient(
+            token="placeholder",  # noqa: S106 - placeholder is used only with the mocked opener.
+            opener=lambda request, timeout: self.Response(
+                {"object": {"type": "commit", "sha": "a" * 40}}
+            ),
+        )
+        self.assertEqual(client.branch_head("example/app"), "a" * 40)
+        client.opener = lambda request, timeout: self.Response(
+            {"object": {"type": "tag", "sha": "a" * 40}}
+        )
+        with self.assertRaises(GitHubError):
+            client.branch_head("example/app")
+
+    def test_archive_listing_rejects_malformed_entries(self) -> None:
+        client = GitHubClient(
+            token="placeholder",  # noqa: S106 - placeholder is used only with the mocked opener.
+            opener=lambda request, timeout: self.Response([{"path": "ok"}, None]),
+        )
+        with self.assertRaises(GitHubError):
+            client.list_content_entries("example/app", "snapshots")
 
     def test_organization_repository_discovery_rejects_foreign_owner(self) -> None:
         response = self.Response([{"full_name": "other/repository"}])
@@ -1215,6 +1597,109 @@ class GitFreshnessTests(unittest.TestCase):
                 [".copilot-tracking/implementation.md"],
             )
 
+    def test_pr_evidence_must_be_changed_nonempty_and_committed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "source"
+            root.mkdir()
+            self.run_git(root, "init", "-q")
+            self.run_git(root, "config", "user.email", "test@example.invalid")
+            self.run_git(root, "config", "user.name", "HVE Audit Test")
+            tracking = root / ".copilot-tracking"
+            tracking.mkdir()
+            summary = tracking / "summary.md"
+            summary.write_text("Old summary\n", encoding="utf-8")
+            self.run_git(root, "add", ".copilot-tracking")
+            self.run_git(root, "commit", "-qm", "base")
+            base = GitRepository(root).commit_sha()
+            (root / "change.md").write_text("Change\n", encoding="utf-8")
+            self.run_git(root, "add", "change.md")
+            self.run_git(root, "commit", "-qm", "change")
+            store = LocalArchive(Path(directory) / "store")
+            policy = PolicyEngine().resolve(
+                PolicyDocument(hve_audit=PolicySettings(profile=Profile.MINIMAL))
+            )
+
+            def validate() -> dict[str, object]:
+                _, report = create_snapshot(
+                    root=root,
+                    tenant="example",
+                    repository_name="example/app",
+                    policy=policy,
+                    store=store,
+                    pull_request_number=1,
+                    base_sha=base,
+                    work_item_ids=["#1"],
+                )
+                return report
+
+            self.assertFalse(validate()["valid"])
+            summary.write_text("   \n", encoding="utf-8")
+            self.run_git(root, "add", ".copilot-tracking")
+            self.run_git(root, "commit", "-qm", "empty evidence")
+            self.assertFalse(validate()["valid"])
+            summary.write_text("# Summary\n<!-- placeholder -->\n", encoding="utf-8")
+            self.run_git(root, "add", ".copilot-tracking")
+            self.run_git(root, "commit", "-qm", "placeholder evidence")
+            self.assertFalse(validate()["valid"])
+            summary.write_text("Implemented change\n", encoding="utf-8")
+            self.run_git(root, "add", ".copilot-tracking")
+            self.run_git(root, "commit", "-qm", "evidence")
+            self.assertTrue(validate()["valid"])
+            summary.write_bytes(b"Implemented change\r\n")
+            self.assertTrue(validate()["valid"])
+            summary.write_text("uncommitted replacement\n", encoding="utf-8")
+            self.assertFalse(validate()["valid"])
+
+    def test_json_evidence_must_be_valid_and_nonempty(self) -> None:
+        self.assertFalse(_has_evidence_content("state.json", b"{}"))
+        self.assertFalse(_has_evidence_content("state.json", b"{invalid"))
+        self.assertFalse(_has_evidence_content("state.json", b'""'))
+        self.assertTrue(_has_evidence_content("state.json", b'{"status":"complete"}'))
+
+    def test_invalid_offline_archive_remains_available_for_retry(self) -> None:
+        from hve_audit.cli import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "source"
+            root.mkdir()
+            self.run_git(root, "init", "-q")
+            self.run_git(root, "config", "user.email", "test@example.invalid")
+            self.run_git(root, "config", "user.name", "HVE Audit Test")
+            self.run_git(root, "remote", "add", "origin", "https://github.com/example/app.git")
+            (root / "app.md").write_text("base\n", encoding="utf-8")
+            self.run_git(root, "add", "app.md")
+            self.run_git(root, "commit", "-qm", "base")
+            base = GitRepository(root).commit_sha()
+            (root / "app.md").write_text("change\n", encoding="utf-8")
+            self.run_git(root, "add", "app.md")
+            self.run_git(root, "commit", "-qm", "change")
+            store_path = Path(directory) / "store"
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = main(
+                    [
+                        "--store",
+                        str(store_path),
+                        "archive",
+                        "--root",
+                        str(root),
+                        "--base-sha",
+                        base,
+                        "--pull-request",
+                        "1",
+                    ]
+                )
+            operation = json.loads(output.getvalue())["operation"]
+            self.assertEqual(result, 1)
+            self.assertEqual(operation["state"], "failed")
+            self.assertEqual(operation["error_code"], "evidence_validation_failed")
+            self.assertEqual(
+                len(LocalArchive(store_path).incomplete_operations(
+                    tenant="example", repository="example/app"
+                )),
+                1,
+            )
+
     def test_merge_guard_policy_comes_from_base_revision_not_pr_head(self) -> None:
         from hve_audit.cli import _repository_policy_at_revision
 
@@ -1254,6 +1739,106 @@ class TraceabilityTests(unittest.TestCase):
                     "state": self.state,
                 }
             ]
+
+    def test_release_ancestry_requires_confirmed_merge_base(self) -> None:
+        class CompareClient:
+            def __init__(self) -> None:
+                self.merge_base = "a" * 40
+                self.status = "ahead"
+                self.behind_by = 0
+
+            def request(self, method: str, path: str) -> tuple[int, dict[str, object]]:
+                return 200, {
+                    "status": self.status,
+                    "behind_by": self.behind_by,
+                    "merge_base_commit": {"sha": self.merge_base},
+                }
+
+        client = CompareClient()
+        merge_sha = "a" * 40
+        release_sha = "b" * 40
+        self.assertTrue(_commit_is_ancestor(client, "example/app", merge_sha, merge_sha))
+        self.assertTrue(_commit_is_ancestor(client, "example/app", merge_sha, release_sha))
+        client.behind_by = 1
+        self.assertFalse(_commit_is_ancestor(client, "example/app", merge_sha, release_sha))
+        client.behind_by = 0
+        client.merge_base = "c" * 40
+        self.assertFalse(_commit_is_ancestor(client, "example/app", merge_sha, release_sha))
+
+    def test_release_verification_binds_merged_pr_head_and_merge_commit(self) -> None:
+        class ReleaseClient(self.ReviewClient):
+            def __init__(self, head: str, submitted_at: str) -> None:
+                super().__init__(head, submitted_at)
+                self.pull_head = head
+                self.merged = True
+                self.merge_sha = "b" * 40
+
+            def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                return {
+                    "head": {"sha": self.pull_head},
+                    "merged": self.merged,
+                    "merge_commit_sha": self.merge_sha,
+                }
+
+            def list_releases(self, repository: str) -> list[dict[str, object]]:
+                return [{"id": 1, "tag_name": "v1", "html_url": "https://example.invalid/v1"}]
+
+            def request(self, method: str, path: str) -> tuple[int, dict[str, object]]:
+                return 200, {"object": {"type": "commit", "sha": self.merge_sha}}
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            GitFreshnessTests.run_git(root, "init", "-q")
+            GitFreshnessTests.run_git(root, "config", "user.email", "test@example.invalid")
+            GitFreshnessTests.run_git(root, "config", "user.name", "HVE Audit Test")
+            (root / "app.py").write_text("value = 1\n", encoding="utf-8")
+            GitFreshnessTests.run_git(root, "add", "app.py")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "source")
+            git = GitRepository(root)
+            head = git.commit_sha()
+            snapshot = EvidenceSnapshot(
+                snapshot_id="a" * 24,
+                source=EvidenceSource(
+                    repository="example/app", commit_sha=head, tree_sha=git.tree_sha()
+                ),
+                change=EvidenceChange(final_head_sha=head, pull_request_number=7),
+                generated_at=datetime.now(UTC),
+                metadata={"source_tree_hash": git.source_tree_hash()},
+            )
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(
+                        integrations=IntegrationSettings(
+                            github_issues=False, actions=False, releases=True
+                        )
+                    )
+                )
+            )
+            store = LocalArchive(root / "archive")
+            client = ReleaseClient(head, datetime.now(UTC).isoformat())
+            result = sync_pull_request_events(
+                client, store, snapshot, policy, tenant="example", git_repository=git
+            )
+            self.assertEqual(result["releases"], 1)
+            release = next(
+                item
+                for item in store.list_trace_links(tenant="example", repository="example/app")
+                if item.relation == "release"
+            )
+            self.assertTrue(release.verified)
+
+            client.pull_head = "c" * 40
+            other_store = LocalArchive(root / "other-archive")
+            result = sync_pull_request_events(
+                client, other_store, snapshot, policy, tenant="example", git_repository=git
+            )
+            self.assertEqual(result["releases"], 0)
+            release = next(
+                item
+                for item in other_store.list_trace_links(tenant="example", repository="example/app")
+                if item.relation == "release"
+            )
+            self.assertFalse(release.verified)
 
     def test_traceability_sync_fetches_and_persists_github_approvals(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1591,10 +2176,17 @@ class RecoveryTests(unittest.TestCase):
         def ensure_private_repository(self, repository: str, description: str) -> None:
             self.repositories.append(repository)
 
-        def get_content(self, repository: str, path: str) -> bytes:
+        def branch_head(self, repository: str) -> str:
+            return "a" * 40
+
+        def get_content(self, repository: str, path: str, *, ref: str) -> bytes:
             raise GitHubError(404, "not_found", "not found")
 
-        def commit_files(self, repository: str, files: dict[str, bytes], message: str) -> str:
+        def commit_files(
+            self, repository: str, files: dict[str, bytes], message: str, *, expected_parent: str
+        ) -> str:
+            if expected_parent != "a" * 40:
+                raise GitHubError(409, "commit_conflict", "archive branch changed")
             self.uploaded = files
             return "commit-sha"
 
@@ -1674,7 +2266,9 @@ class RecoveryTests(unittest.TestCase):
             summary_path = root / ".copilot-tracking" / "summary.md"
             summary_path.parent.mkdir()
             summary_path.write_text("Implementation summary\n", encoding="utf-8")
-            GitFreshnessTests.run_git(root, "add", ".copilot-tracking/summary.md", "infra")
+            test_path = summary_path.parent / "tests.md"
+            test_path.write_bytes(b"tests passed\n")
+            GitFreshnessTests.run_git(root, "add", ".copilot-tracking", "infra")
             GitFreshnessTests.run_git(root, "commit", "-qm", "source")
             git = GitRepository(root)
             commit = git.commit_sha()

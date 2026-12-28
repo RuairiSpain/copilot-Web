@@ -47,6 +47,18 @@ must compare evidence with the actual proposed code and require a new review
 after application-code changes. Tracking-file cleanup commits are excluded
 from application-code comparison.
 
+When available, record HVE execution metadata and recognized coding-agent
+authorship as declared observations, not proof of AI use or review isolation.
+For a verified merged PR, exclude approvals submitted after GitHub's merge time
+and retain the reported merge commit and timestamp. Record the resolved audit
+repository for retryable publication so recovery cannot silently change targets.
+Administrators may require separately trusted signatures when rebuilding an
+index; signatures authenticate the manifest and object hashes but do not prevent
+rollback or establish that the evidence was truthful.
+Remote validation reports are content-addressed, scanned and displayed as
+unverified historical claims; they are not covered by snapshot signatures and
+must not authorize enforcement or be counted as verified passing validations.
+
 Archive only sanitized evidence, avoid duplicate content for unchanged
 artifacts, and make retries/reconciliation idempotent. Retention is
 administrator-defined and must protect evidence still referenced by active work.
@@ -88,7 +100,7 @@ explicitly and must not fabricate data.
 
 Proposed CLI areas: `init`, `onboard`, `offboard`, `status`, `provision`,
 `archive`, `validate`, `restore`, `reconcile`, `doctor`; policy get/set/validate;
-retention preview/prune/protect; exception request/list; and compliance,
+retention preview/prune/protect; remote index rebuilding; exception request/list; and compliance,
 security, storage, and coverage reports.
 
 The proposed modules are Provisioner, Collector, Validator, Merge Guard, Policy

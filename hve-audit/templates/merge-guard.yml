@@ -9,10 +9,6 @@ permissions:
   contents: read
   pull-requests: read
 
-concurrency:
-  group: hve-audit-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   tests:
     name: Run source tests
@@ -20,6 +16,11 @@ jobs:
     outputs:
       tested_sha: ${{ steps.record.outputs.sha }}
     steps:
+      - name: Reject unsupported merge queues
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "Merge-group membership validation is not implemented; do not enforce this workflow." >&2
+          exit 1
       - name: Check out pull-request head without a persisted token
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -56,6 +57,11 @@ jobs:
     outputs:
       reviewed_sha: ${{ steps.record.outputs.sha }}
     steps:
+      - name: Reject unsupported merge queues
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "Merge-group membership validation is not implemented; do not enforce this workflow." >&2
+          exit 1
       - name: Check out pull-request head without a persisted token
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -109,11 +115,20 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - name: Install HVE Audit from the pinned governance revision
-        run: python -m pip install ./governance/hve-audit
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24.11"
+          cache: false
+      - name: Install pinned Gitleaks
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Install HVE Audit from the locked governance revision
+        run: uv sync --directory governance/hve-audit --locked --no-dev
       - name: Validate evidence against the current pull request
         env:
-          GH_TOKEN: ${{ secrets.HVE_AUDIT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.HVE_AUDIT_ARCHIVE_TOKEN }}
           REVIEWED_COMMIT_SHA: ${{ needs.hve-review.outputs.reviewed_sha }}
           TEST_EXECUTION_SHA: ${{ needs.tests.outputs.tested_sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -137,15 +152,8 @@ jobs:
             *) echo "Configure HVE_AUDIT_PRODUCTION_IMPACT as true or false." >&2; exit 1 ;;
           esac
           if [ -z "$PR_NUMBER" ]; then
-            PR_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty')
-          fi
-          if [ -z "$PR_NUMBER" ]; then
-            echo "Cannot associate merge-group evidence with a pull request." >&2
+            echo "Cannot associate evidence with a pull request." >&2
             exit 1
-          fi
-          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
-            HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')
-            BASE_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.base.sha')
           fi
           args=(
             merge-guard
@@ -166,4 +174,4 @@ jobs:
           if [ -n "${{ vars.HVE_AUDIT_HVE_VERSION }}" ]; then
             args+=(--hve-version "${{ vars.HVE_AUDIT_HVE_VERSION }}")
           fi
-          hve-audit "${args[@]}"
+          governance/hve-audit/.venv/bin/hve-audit "${args[@]}"

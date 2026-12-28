@@ -356,6 +356,7 @@ class OperationRecord(StrictModel):
     state: Literal["pending", "running", "failed", "completed"]
     attempts: int = Field(default=0, ge=0)
     snapshot_id: str | None = None
+    audit_repository: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
     error_code: str | None = None
     error_message: str | None = None
 

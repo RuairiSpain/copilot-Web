@@ -28,7 +28,7 @@ from hve_audit.models import (
     TraceLink,
     ValidationReport,
 )
-from hve_audit.security import SanitizedFile, sanitize_text
+from hve_audit.security import SanitizedFile, sanitize_text, scan_for_secrets
 
 
 class StoreError(RuntimeError):
@@ -51,6 +51,73 @@ def _utcnow() -> datetime:
 
 def _json_text(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _snapshot_id(
+    *,
+    tenant: str,
+    source: EvidenceSource,
+    change: EvidenceChange,
+    category: str,
+    hve_version: str | None,
+    metadata: dict[str, str],
+    approvals: list[ApprovalRecord],
+    exception: ExceptionRecord | None,
+    artifacts: list[tuple[str, str]],
+) -> str:
+    inputs = {
+        "tenant": tenant,
+        "repository": source.repository.casefold(),
+        "commit": source.commit_sha,
+        "tree": source.tree_sha,
+        "change": change.model_dump(mode="json"),
+        "category": category,
+        "hve_version": hve_version,
+        "metadata": metadata,
+        "approvals": [item.model_dump(mode="json") for item in approvals],
+        "exception": exception.model_dump(mode="json") if exception else None,
+        "artifacts": sorted(artifacts),
+    }
+    return hashlib.sha256(_json_text(inputs).encode()).hexdigest()[:24]
+
+
+def immutable_snapshot_data(snapshot: EvidenceSnapshot) -> dict[str, object]:
+    data = snapshot.model_dump(mode="json", exclude={"generated_at", "active", "protected"})
+    for artifact in data["artifacts"]:
+        artifact.pop("generated_at", None)
+    return data
+
+
+def verify_snapshot_integrity(snapshot: EvidenceSnapshot, objects: dict[str, bytes]) -> None:
+    tenant = _tenant_slug(snapshot.source.repository.split("/", 1)[0])
+    artifact_paths = [artifact.path for artifact in snapshot.artifacts]
+    if len(set(artifact_paths)) != len(artifact_paths):
+        raise StoreError("remote snapshot contains duplicate artifact paths")
+    expected = _snapshot_id(
+        tenant=tenant,
+        source=snapshot.source,
+        change=snapshot.change,
+        category=snapshot.category,
+        hve_version=snapshot.hve_version,
+        metadata=snapshot.metadata,
+        approvals=snapshot.approvals,
+        exception=snapshot.exception,
+        artifacts=[(item.path, item.sha256) for item in snapshot.artifacts],
+    )
+    if expected != snapshot.snapshot_id:
+        raise StoreError("remote snapshot identifier does not match its content")
+    digests = {item.sha256 for item in snapshot.artifacts}
+    if set(objects) != digests or any(
+        hashlib.sha256(content).hexdigest() != digest for digest, content in objects.items()
+    ):
+        raise StoreError("remote snapshot objects failed integrity verification")
+    exception = snapshot.exception
+    if exception is not None and (
+        exception.repository.casefold() != snapshot.source.repository.casefold()
+        or exception.pull_request_number != snapshot.change.pull_request_number
+        or sanitize_text(exception.reason)[1]
+    ):
+        raise StoreError("remote snapshot exception is inconsistent or unsanitized")
 
 
 class LocalArchive:
@@ -173,6 +240,26 @@ class LocalArchive:
                         record_json TEXT NOT NULL,
                         PRIMARY KEY(tenant, repository, snapshot_id)
                     );
+                    CREATE TABLE IF NOT EXISTS historical_validation_claims (
+                        tenant TEXT NOT NULL,
+                        repository TEXT NOT NULL,
+                        snapshot_id TEXT NOT NULL
+                            REFERENCES snapshots(snapshot_id) ON DELETE CASCADE,
+                        digest TEXT NOT NULL,
+                        audit_repository TEXT NOT NULL,
+                        archive_commit TEXT NOT NULL,
+                        record_json TEXT NOT NULL,
+                        PRIMARY KEY(snapshot_id, digest, audit_repository)
+                    );
+                    CREATE TABLE IF NOT EXISTS remote_index_imports (
+                        tenant TEXT NOT NULL,
+                        repository TEXT NOT NULL,
+                        PRIMARY KEY(tenant, repository)
+                    );
+                    CREATE TABLE IF NOT EXISTS remote_imported_snapshots (
+                        snapshot_id TEXT PRIMARY KEY
+                            REFERENCES snapshots(snapshot_id) ON DELETE CASCADE
+                    );
                     """
                 )
             os.chmod(self.database, 0o600)
@@ -207,20 +294,17 @@ class LocalArchive:
                 safe_metadata[key] = safe_value
             else:
                 safe_metadata[key] = value
-        inputs = {
-            "tenant": tenant,
-            "repository": source.repository.casefold(),
-            "commit": source.commit_sha,
-            "tree": source.tree_sha,
-            "change": change.model_dump(mode="json"),
-            "category": category,
-            "hve_version": hve_version,
-            "metadata": safe_metadata,
-            "approvals": [item.model_dump(mode="json") for item in (approvals or [])],
-            "exception": exception.model_dump(mode="json") if exception else None,
-            "artifacts": sorted((item.path, item.sha256) for item in files),
-        }
-        snapshot_id = hashlib.sha256(_json_text(inputs).encode()).hexdigest()[:24]
+        snapshot_id = _snapshot_id(
+            tenant=tenant,
+            source=source,
+            change=change,
+            category=category,
+            hve_version=hve_version,
+            metadata=safe_metadata,
+            approvals=approvals or [],
+            exception=exception,
+            artifacts=[(item.path, item.sha256) for item in files],
+        )
         artifacts: list[EvidenceArtifact] = []
         for item in files:
             artifacts.append(
@@ -246,6 +330,7 @@ class LocalArchive:
             exception=exception,
         )
         manifest = _json_text(snapshot.model_dump(mode="json"))
+        scan_for_secrets([manifest.encode("utf-8"), *(item.content for item in files)])
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
@@ -314,6 +399,130 @@ class LocalArchive:
         except sqlite3.Error as exc:
             raise StoreError(f"cannot index evidence snapshot: {type(exc).__name__}") from exc
         return stored_snapshot
+
+    def import_snapshot(self, snapshot: EvidenceSnapshot, objects: dict[str, bytes]) -> bool:
+        tenant = _tenant_slug(snapshot.source.repository.split("/", 1)[0])
+        verify_snapshot_integrity(snapshot, objects)
+        digests = {item.sha256 for item in snapshot.artifacts}
+        exception = snapshot.exception
+        manifest = _json_text(snapshot.model_dump(mode="json"))
+        scan_for_secrets([manifest.encode("utf-8"), *objects.values()])
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT tenant, repository, manifest_json FROM snapshots WHERE snapshot_id=?",
+                    (snapshot.snapshot_id,),
+                ).fetchone()
+                if row is not None:
+                    existing = EvidenceSnapshot.model_validate_json(row["manifest_json"])
+                    if (
+                        row["tenant"] != tenant
+                        or row["repository"] != snapshot.source.repository.casefold()
+                        or immutable_snapshot_data(existing) != immutable_snapshot_data(snapshot)
+                    ):
+                        raise StoreError("remote snapshot conflicts with existing local evidence")
+                for digest, content in objects.items():
+                    self._write_object(digest, content)
+                if row is None:
+                    connection.execute(
+                        """INSERT INTO snapshots
+                           (snapshot_id, tenant, repository, created_at, category, active,
+                            protected, manifest_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            snapshot.snapshot_id,
+                            tenant,
+                            snapshot.source.repository.casefold(),
+                            snapshot.generated_at.isoformat(),
+                            snapshot.category,
+                            int(snapshot.active),
+                            int(snapshot.protected),
+                            manifest,
+                        ),
+                    )
+                    connection.execute(
+                        "INSERT INTO remote_imported_snapshots (snapshot_id) VALUES (?)",
+                        (snapshot.snapshot_id,),
+                    )
+                else:
+                    protected = existing.protected or snapshot.protected
+                    active = existing.active or snapshot.active
+                    if protected != existing.protected or active != existing.active:
+                        updated = existing.model_copy(
+                            update={"protected": protected, "active": active}
+                        )
+                        connection.execute(
+                            """UPDATE snapshots SET active=?, protected=?, manifest_json=?
+                               WHERE snapshot_id=?""",
+                            (
+                                int(active),
+                                int(protected),
+                                _json_text(updated.model_dump(mode="json")),
+                                snapshot.snapshot_id,
+                            ),
+                        )
+                connection.executemany(
+                    "INSERT OR IGNORE INTO snapshot_objects (snapshot_id, sha256) VALUES (?, ?)",
+                    [(snapshot.snapshot_id, digest) for digest in digests],
+                )
+                if exception is not None:
+                    prior_exception = connection.execute(
+                        """SELECT tenant, repository, record_json FROM exceptions
+                           WHERE exception_id=?""",
+                        (exception.exception_id,),
+                    ).fetchone()
+                    if prior_exception is not None and (
+                        prior_exception["tenant"] != tenant
+                        or prior_exception["repository"] != snapshot.source.repository.casefold()
+                        or prior_exception["record_json"] != exception.model_dump_json()
+                    ):
+                        raise StoreError("remote snapshot exception conflicts with local evidence")
+                    connection.execute(
+                        """INSERT OR IGNORE INTO exceptions
+                           (exception_id, tenant, repository, expires_at, record_json)
+                           VALUES (?, ?, ?, ?, ?)""",
+                        (
+                            exception.exception_id,
+                            tenant,
+                            snapshot.source.repository.casefold(),
+                            exception.expires_at.isoformat(),
+                            exception.model_dump_json(),
+                        ),
+                    )
+                connection.execute(
+                    "INSERT OR IGNORE INTO remote_index_imports (tenant, repository) VALUES (?, ?)",
+                    (tenant, snapshot.source.repository.casefold()),
+                )
+                connection.commit()
+        except sqlite3.Error as exc:
+            raise StoreError(f"cannot import evidence snapshot: {type(exc).__name__}") from exc
+        return row is None
+
+    def imported_repositories(self, *, tenant: str) -> set[str]:
+        rows = self._query_all(
+            "SELECT repository FROM remote_index_imports WHERE tenant=?", (_tenant_slug(tenant),)
+        )
+        return {row["repository"] for row in rows}
+
+    def is_remote_imported_snapshot(self, snapshot_id: str) -> bool:
+        return (
+            self._query_one(
+                "SELECT snapshot_id FROM remote_imported_snapshots WHERE snapshot_id=?",
+                (snapshot_id,),
+            )
+            is not None
+        )
+
+    def mark_remote_index_import(self, *, repository: str) -> None:
+        tenant = _tenant_slug(repository.split("/", 1)[0])
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    "INSERT OR IGNORE INTO remote_index_imports (tenant, repository) VALUES (?, ?)",
+                    (tenant, repository.casefold()),
+                )
+        except sqlite3.Error as exc:
+            raise StoreError(f"cannot record remote index import: {type(exc).__name__}") from exc
 
     def _write_object(self, digest: str, content: bytes) -> Path:
         if hashlib.sha256(content).hexdigest() != digest:
@@ -727,6 +936,66 @@ class LocalArchive:
         rows = self._query_all(sql, tuple(values))
         return [ValidationReport.model_validate_json(row["record_json"]) for row in rows]
 
+    def import_historical_validation_claim(
+        self,
+        report: ValidationReport,
+        *,
+        snapshot: EvidenceSnapshot,
+        content: bytes,
+        audit_repository: str,
+        archive_commit: str,
+    ) -> None:
+        if (
+            report.snapshot_id != snapshot.snapshot_id
+            or report.repository.casefold() != snapshot.source.repository.casefold()
+            or report.final_head_sha != snapshot.source.commit_sha
+            or report.source_tree_hash != snapshot.metadata.get("source_tree_hash")
+        ):
+            raise StoreError("historical validation claim does not match its snapshot")
+        scan_for_secrets([content])
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    """INSERT OR IGNORE INTO historical_validation_claims
+                       (tenant, repository, snapshot_id, digest, audit_repository,
+                        archive_commit, record_json)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        _tenant_slug(snapshot.source.repository.split("/", 1)[0]),
+                        snapshot.source.repository.casefold(),
+                        snapshot.snapshot_id,
+                        hashlib.sha256(content).hexdigest(),
+                        audit_repository,
+                        archive_commit,
+                        report.model_dump_json(),
+                    ),
+                )
+        except sqlite3.Error as exc:
+            raise StoreError(
+                f"cannot store historical validation claim: {type(exc).__name__}"
+            ) from exc
+
+    def list_historical_validation_claims(self, *, tenant: str) -> list[dict[str, object]]:
+        rows = self._query_all(
+            """SELECT audit_repository, archive_commit, record_json
+               FROM historical_validation_claims WHERE tenant=? ORDER BY snapshot_id, digest""",
+            (_tenant_slug(tenant),),
+        )
+        claims: list[dict[str, object]] = []
+        for row in rows:
+            report = ValidationReport.model_validate_json(row["record_json"])
+            claims.append({
+                "audit_repository": row["audit_repository"],
+                "archive_commit": row["archive_commit"],
+                "trust": "unverified",
+                "repository": report.repository,
+                "snapshot_id": report.snapshot_id,
+                "checked_at": report.checked_at.isoformat(),
+                "reported_valid": report.valid,
+                "finding_count": len(report.findings),
+            })
+        return claims
+
     def get_registration(self, *, tenant: str, repository: str) -> RepositoryRegistration:
         row = self._query_one(
             "SELECT record_json FROM repositories WHERE tenant=? AND repository=?",
@@ -996,7 +1265,16 @@ class LocalArchive:
 
 
 def artifact_kind_for_path(path: str) -> ArtifactKind:
-    name = Path(path).stem.casefold()
+    artifact_path = Path(path)
+    name = artifact_path.stem.casefold()
+    if "security-plans" in (part.casefold() for part in artifact_path.parts):
+        return ArtifactKind.SECURITY
+    if name.endswith("-plan-critique"):
+        return ArtifactKind.IMPLEMENTATION
+    if name.endswith("-changes"):
+        return ArtifactKind.IMPLEMENTATION_SUMMARY
+    if name.endswith("-review"):
+        return ArtifactKind.REVIEW
     bounded_name = f"_{re.sub(r'[^a-z0-9]+', '_', name).strip('_')}_"
     canonical = (
         ("work_item", ArtifactKind.WORK_ITEM),

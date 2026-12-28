@@ -170,7 +170,11 @@ class GitHubClient:
             status, data = self.request("POST", create_path, payload, allow_status={422})
             if status == 422:
                 _, data = self.request("GET", path)
-        if not isinstance(data, dict) or data.get("full_name", "").casefold() != repo.casefold():
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("full_name"), str)
+            or data["full_name"].casefold() != repo.casefold()
+        ):
             raise GitHubError(502, "invalid_repository_response", "repository verification failed")
         if data.get("private") is not True:
             raise GitHubError(
@@ -230,7 +234,11 @@ class GitHubClient:
     def verify_private_audit_repository(self, repo: str) -> dict[str, Any]:
         owner, name = self._slug(repo)
         _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
-        if not isinstance(data, dict) or data.get("full_name", "").casefold() != repo.casefold():
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("full_name"), str)
+            or data["full_name"].casefold() != repo.casefold()
+        ):
             raise GitHubError(502, "invalid_repository_response", "repository verification failed")
         if data.get("private") is not True:
             raise GitHubError(
@@ -242,8 +250,28 @@ class GitHubClient:
             )
         return data
 
+    def branch_head(self, repo: str, branch: str = "main") -> str:
+        owner, name = self._slug(repo)
+        if not branch:
+            raise ValueError("branch must be nonempty")
+        _, response = self.request(
+            "GET",
+            f"/repos/{quote(owner)}/{quote(name)}/git/ref/heads/{quote(branch, safe='')}",
+        )
+        obj = response.get("object") if isinstance(response, dict) else None
+        sha = obj.get("sha") if isinstance(obj, dict) and obj.get("type") == "commit" else None
+        if not isinstance(sha, str) or not re.fullmatch(r"[a-fA-F0-9]{40}", sha):
+            raise GitHubError(502, "invalid_ref_response", "archive branch head is unavailable")
+        return sha
+
     def commit_files(
-        self, repo: str, files: dict[str, bytes], message: str, *, branch: str = "main"
+        self,
+        repo: str,
+        files: dict[str, bytes],
+        message: str,
+        *,
+        branch: str = "main",
+        expected_parent: str | None = None,
     ) -> str:
         owner, name = self._slug(repo)
         base = f"/repos/{quote(owner)}/{quote(name)}"
@@ -274,6 +302,10 @@ class GitHubClient:
         for _attempt in range(4):
             status, ref = self.request("GET", read_ref_path, allow_status={404})
             parent_sha = ref["object"]["sha"] if status != 404 else None
+            if expected_parent is not None and parent_sha != expected_parent:
+                raise GitHubError(
+                    409, "commit_conflict", "archive branch changed; retry the operation"
+                )
             tree_payload: dict[str, Any] = {"tree": encoded_blobs}
             if parent_sha:
                 _, parent_commit = self.request("GET", f"{base}/git/commits/{quote(parent_sha)}")
@@ -366,11 +398,11 @@ class GitHubClient:
             "GET",
             f"{content_path}?ref={quote(ref, safe='')}",
         )
-        if not isinstance(data, list):
+        if not isinstance(data, list) or not all(isinstance(entry, dict) for entry in data):
             raise GitHubError(
                 502, "invalid_content_response", "archive directory response is invalid"
             )
-        return [entry for entry in data if isinstance(entry, dict)]
+        return data
 
     def list_open_pull_requests(self, repo: str) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)
@@ -551,7 +583,8 @@ class GitHubClient:
         _, verified = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
         if (
             not isinstance(verified, dict)
-            or verified.get("full_name", "").casefold() != repo.casefold()
+            or not isinstance(verified.get("full_name"), str)
+            or verified["full_name"].casefold() != repo.casefold()
         ):
             raise GitHubError(502, "invalid_repository_response", "repository verification failed")
         if verified.get("private") is not True:

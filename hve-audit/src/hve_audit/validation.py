@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from hve_audit.git import GitError, GitRepository
 from hve_audit.models import (
@@ -14,6 +17,7 @@ from hve_audit.models import (
     ValidationFinding,
     ValidationReport,
 )
+from hve_audit.security import EvidenceSecurityError, sanitize_text
 from hve_audit.storage import LocalArchive, StoreError
 
 _DOCUMENTATION_ONLY = (
@@ -35,6 +39,30 @@ _DEPENDENCY_FILES = {
     "cargo.lock",
     "requirements.txt",
 }
+
+
+def _has_evidence_content(path: str, content: bytes) -> bool:
+    try:
+        text = content.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        return False
+    if not text:
+        return False
+    suffix = Path(path).suffix.casefold()
+    if suffix == ".json":
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return False
+        return isinstance(data, (dict, list)) and bool(data)
+    if suffix == ".md":
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        return any(
+            re.search(r"\w", line, flags=re.UNICODE)
+            for line in text.splitlines()
+            if not re.match(r"^\s{0,3}#{1,6}(?:\s|$)", line)
+        )
+    return True
 
 
 def conditional_requirements(
@@ -159,6 +187,12 @@ def validate_snapshot(
             )
         )
 
+    if store.is_remote_imported_snapshot(snapshot.snapshot_id):
+        add(
+            "snapshot_unverified_origin",
+            "remotely imported evidence is historical and cannot authorize validation",
+        )
+
     try:
         if source_revision is None:
             final_head = repository.commit_sha()
@@ -249,19 +283,62 @@ def validate_snapshot(
             or approval.artifact_sha256 == snapshot.metadata.get("source_tree_hash")
         )
     ]
-    present = {artifact.kind for artifact in snapshot.artifacts}
-    present.discard(ArtifactKind.APPROVAL)
-    if valid_approval_records:
-        present.add(ArtifactKind.APPROVAL)
+    changed_evidence: set[str] | None = None
+    if snapshot.change.pull_request_number is not None and snapshot.change.base_sha:
+        try:
+            changed_evidence = set(
+                repository.changed_files(
+                    snapshot.change.base_sha,
+                    snapshot.source.commit_sha,
+                    include_tracking=True,
+                )
+            )
+        except GitError as exc:
+            add("evidence_changes_unavailable", str(exc))
+            changed_evidence = set()
+
+    present: set[ArtifactKind] = set()
+    eligible_plan_hashes: set[str] = set()
     for artifact in snapshot.artifacts:
         try:
-            store.get_object(artifact.sha256)
+            content = store.get_object(artifact.sha256)
         except StoreError:
             add(
                 "artifact_integrity",
                 "evidence artifact is missing or failed its SHA-256 check",
                 artifact=artifact.path,
             )
+            continue
+        if not _has_evidence_content(artifact.path, content):
+            continue
+        if snapshot.change.pull_request_number is not None:
+            if changed_evidence is None or artifact.path not in changed_evidence:
+                continue
+            try:
+                committed = repository.file_content(snapshot.source.commit_sha, artifact.path)
+                sanitized, _ = sanitize_text(committed.decode("utf-8"))
+            except (GitError, UnicodeDecodeError, EvidenceSecurityError):
+                add(
+                    "evidence_commit_unavailable",
+                    "evidence could not be verified against the committed pull-request head",
+                    artifact=artifact.path,
+                )
+                continue
+            if sanitized.encode("utf-8").replace(b"\r\n", b"\n") != content.replace(
+                b"\r\n", b"\n"
+            ):
+                add(
+                    "evidence_commit_mismatch",
+                    "evidence does not match the committed pull-request head",
+                    artifact=artifact.path,
+                )
+                continue
+        present.add(artifact.kind)
+        if artifact.kind == ArtifactKind.PLAN:
+            eligible_plan_hashes.add(artifact.sha256)
+    present.discard(ArtifactKind.APPROVAL)
+    if valid_approval_records:
+        present.add(ArtifactKind.APPROVAL)
 
     required = set(policy.required_artifacts) | conditional_requirements(policy, snapshot)
     if snapshot.change.work_item_ids:
@@ -334,14 +411,11 @@ def validate_snapshot(
                 "no approved human review is bound to the final pull-request head",
             )
     if policy.profile.value == "critical":
-        plan_hashes = {
-            artifact.sha256 for artifact in snapshot.artifacts if artifact.kind == ArtifactKind.PLAN
-        }
         plan_approval = any(
             approval.review_state == "approved"
             and _authorized_approval(approval, policy, {"technical_lead", "architect"})
             and approval.pull_request_number == snapshot.change.pull_request_number
-            and approval.artifact_sha256 in plan_hashes
+            and approval.artifact_sha256 in eligible_plan_hashes
             for approval in approval_records
         )
         if not plan_approval:

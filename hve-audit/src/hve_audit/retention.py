@@ -11,7 +11,8 @@ from datetime import UTC, datetime, timedelta
 from pydantic import ValidationError
 
 from hve_audit.github import GitHubClient, GitHubError
-from hve_audit.models import EffectivePolicy, EvidenceSnapshot
+from hve_audit.models import EffectivePolicy, EvidenceSnapshot, RetentionSettings
+from hve_audit.security import scan_for_secrets
 from hve_audit.storage import LocalArchive, StoreError
 
 
@@ -30,7 +31,7 @@ class RetentionPlan:
     empty_partition: bool = False
 
 
-def _retention_days(settings: object, category: str) -> int:
+def _retention_days(settings: RetentionSettings, category: str) -> int:
     category_field = f"{category}_days"
     category_set = category_field in getattr(settings, "model_fields_set", set())
     if category_set:
@@ -216,10 +217,10 @@ def plan_remote_partition_prune(
             protected.append(snapshot.snapshot_id)
             continue
         retention_category = snapshot.category
-        pull_number = snapshot.change.pull_request_number
-        if pull_number is not None:
+        snapshot_pull_number = snapshot.change.pull_request_number
+        if snapshot_pull_number is not None:
             state, merged = pull_request_states[
-                (snapshot.source.repository.casefold(), pull_number)
+                (snapshot.source.repository.casefold(), snapshot_pull_number)
             ]
             if state == "open":
                 protected.append(snapshot.snapshot_id)
@@ -297,8 +298,9 @@ def set_remote_snapshot_protection(
     if not re.fullmatch(r"[a-f0-9]{24}", snapshot_id):
         raise ValueError("snapshot id must be 24 lowercase hexadecimal characters")
     client.verify_private_audit_repository(audit_repository)
+    ref = client.branch_head(audit_repository)
     path = f"snapshots/{snapshot_id}.json"
-    content = client.get_content(audit_repository, path)
+    content = client.get_content(audit_repository, path, ref=ref)
     try:
         snapshot = EvidenceSnapshot.model_validate_json(content)
     except (ValidationError, ValueError) as exc:
@@ -318,13 +320,17 @@ def set_remote_snapshot_protection(
         separators=(",", ":"),
         ensure_ascii=False,
     ).encode()
-    client.commit_files(
+    scan_for_secrets([manifest])
+    commit = client.commit_files(
         audit_repository,
         {path: manifest},
         f"{'Protect' if protected else 'Unprotect'} HVE evidence snapshot {snapshot_id}",
+        expected_parent=ref,
     )
     try:
-        persisted = EvidenceSnapshot.model_validate_json(client.get_content(audit_repository, path))
+        persisted = EvidenceSnapshot.model_validate_json(
+            client.get_content(audit_repository, path, ref=commit)
+        )
     except (ValidationError, ValueError) as exc:
         raise StoreError("updated remote snapshot manifest failed validation") from exc
     if persisted.snapshot_id != snapshot_id or persisted.protected != protected:
