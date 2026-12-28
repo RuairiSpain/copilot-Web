@@ -39,10 +39,10 @@ function describeBudget(mapped) {
 }
 
 function indexCenters(desired, observed) {
-    var approved = {};
-    var retired = {};
-    var observedActive = {};
-    var known = {};
+    var approved = Object.create(null);
+    var retired = Object.create(null);
+    var observedActive = Object.create(null);
+    var known = Object.create(null);
     (desired.costCenters || []).forEach(function (c) {
         var s = util.stateOf(c);
         if (s === 'approved') { approved[lower(c.name)] = c; }
@@ -84,9 +84,9 @@ function plan(desired, observed, policyIn, today) {
     var ops = [];
     var location = {};
     var assigned = {};
-    var adds = {};
-    var moves = {};
-    var removes = {};
+    var adds = Object.create(null);
+    var moves = Object.create(null);
+    var removes = Object.create(null);
     var observedBudgets = {};
     var seenBudget = {};
 
@@ -151,7 +151,9 @@ function plan(desired, observed, policyIn, today) {
         if (!obs || centers.approved[n].managed === false) {
             return;
         }
-        extra = (obs.resources || []).filter(function (r) { return !assigned[key(r.type, r.name)]; })
+        extra = (obs.resources || []).filter(function (r) {
+            return !assigned[key(r.type, r.name)] && resolution.implicitFallback[key(r.type, r.name)] !== n;
+        })
             .map(function (r) { return { type: r.type, name: r.name }; });
         if (extra.length) {
             extra = util.sortBy(extra, function (r) { return key(r.type, r.name); });

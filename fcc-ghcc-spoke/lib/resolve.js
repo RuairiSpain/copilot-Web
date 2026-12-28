@@ -24,7 +24,9 @@ function resolve(desired, policy) {
     var teams = desired.fundingTeams || [];
     var members = desired.teamMembers || {};
     var users = desired.users || [];
-    var centerNames = {};
+    var centerNames = Object.create(null);
+    var fallbackByOrg = Object.create(null);
+    var implicitFallback = Object.create(null);
     var teamsOf = {};
     var direct = {};
     var logins = {};
@@ -59,7 +61,7 @@ function resolve(desired, policy) {
     /* R2: a user in two funding teams. */
     for (login in teamsOf) {
         if (Object.prototype.hasOwnProperty.call(teamsOf, login) && teamsOf[login].length > 1) {
-            centers = {};
+            centers = Object.create(null);
             for (j = 0; j < teamsOf[login].length; j++) {
                 centers[lower(teamsOf[login][j].costCenter)] = true;
             }
@@ -78,7 +80,7 @@ function resolve(desired, policy) {
         if (Object.prototype.hasOwnProperty.call(logins, login)) {
             userCenter[login] = null;
             if (teamsOf[login] && teamsOf[login].length) {
-                centers = {};
+                centers = Object.create(null);
                 for (j = 0; j < teamsOf[login].length; j++) {
                     centers[lower(teamsOf[login][j].costCenter)] = teamsOf[login][j].costCenter;
                 }
@@ -99,6 +101,7 @@ function resolve(desired, policy) {
     /* R1: each active org falls back to its UNALLOCATED cost center. */
     (desired.orgs || []).forEach(function (org) {
         if (org.state === undefined || org.state === 'active') {
+            fallbackByOrg[lower(org.login)] = lower(org.fallbackCostCenter || ('UNALLOCATED-' + org.login));
             assignments.push({ type: 'Org', name: org.login, costCenter: org.fallbackCostCenter || ('UNALLOCATED-' + org.login), source: 'fallback' });
         }
     });
@@ -131,8 +134,10 @@ function resolve(desired, policy) {
         value = r.costCenterValue;
         if (!value) {
             warnings.push(issue('repo_without_property', repo + ' has no cost_center property and stays on its org fallback', 'Repo:' + repo));
+            if (fallbackByOrg[lower(r.org)]) { implicitFallback[util.key('Repo', repo)] = fallbackByOrg[lower(r.org)]; }
         } else if (!centerNames[lower(value)]) {
             warnings.push(issue('repo_invalid_property', repo + ' has cost_center "' + value + '", which matches no cost center', 'Repo:' + repo));
+            if (fallbackByOrg[lower(r.org)]) { implicitFallback[util.key('Repo', repo)] = fallbackByOrg[lower(r.org)]; }
         } else {
             assignments.push({ type: 'Repo', name: repo, costCenter: centerNames[lower(value)], source: 'property' });
         }
@@ -140,7 +145,7 @@ function resolve(desired, policy) {
 
     /* Deterministic order. */
     assignments = util.sortBy(assignments, function (a) { return lower(a.costCenter) + '|' + a.type + '|' + lower(a.name); });
-    return { assignments: assignments, userCenter: userCenter, errors: errors, warnings: warnings };
+    return { assignments: assignments, implicitFallback: implicitFallback, userCenter: userCenter, errors: errors, warnings: warnings };
 }
 
 module.exports = { resolve: resolve };

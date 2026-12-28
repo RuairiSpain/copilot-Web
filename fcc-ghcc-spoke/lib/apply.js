@@ -31,13 +31,16 @@ function toResourceBody(resources) {
  * Returns { ok, results: [{ id, kind, status, error? }] }; status is done, failed or skipped.
  */
 function apply(plan, client, meta) {
-    var ids = {};
+    var ids = Object.create(null);
     var results = [];
     var failed = false;
     var i, op, res, body;
 
     if (plan.blocked) {
         throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'the plan is blocked by ' + plan.errors.length + ' validation error(s); fix them before applying');
+    }
+    if (plan.requiresApproval === true) {
+        throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'approval-required drift remediation cannot be applied without verified approval');
     }
     if (!meta || !meta.requestNumber) {
         throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'a request or change number is required to apply a plan');
