@@ -83,16 +83,18 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     var items = [];
     var location = {};
     var budgetsByIdentity = {};
-    var centerBudget = {};
-    var knownValues = {};
+    var centerBudget = Object.create(null);
+    var knownValues = Object.create(null);
+    var teamCenter = Object.create(null);
+    var fallbackCenters = Object.create(null);
 
     if (!today) {
         throw new Error('options.today is required (YYYY-MM-DD)');
     }
 
-    function add(check, subject, severity, message, discriminator, details) {
+    function add(check, subject, severity, message, discriminator, details, keySubject) {
         items.push({
-            key: check + ':' + subject + ':' + util.hash(String(discriminator)),
+            key: check + ':' + (keySubject || subject) + ':' + util.hash(String(discriminator)),
             check: check,
             subject: subject,
             severity: severity,
@@ -113,24 +115,30 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         var id = budgetmap.identityOfObserved(b);
         budgetsByIdentity[id] = budgetsByIdentity[id] || [];
         budgetsByIdentity[id].push(b);
-        if (b.budget_scope === scopeMap.cost_center && !centerBudget[lower(b.budget_entity_name)]) {
-            centerBudget[lower(b.budget_entity_name)] = b;
+        if (b.budget_scope === scopeMap.cost_center) {
+            centerBudget[lower(b.budget_entity_name)] = centerBudget[lower(b.budget_entity_name)] || [];
+            centerBudget[lower(b.budget_entity_name)].push(b);
+        }
+    });
+
+    Object.keys(desired.teamMembers || {}).sort().forEach(function (slug) {
+        var center = location[key('Team', slug)];
+        if (!center) { return; }
+        desired.teamMembers[slug].forEach(function (login) {
+            if (!teamCenter[lower(login)]) { teamCenter[lower(login)] = center; }
+        });
+    });
+    (desired.orgs || []).forEach(function (org) {
+        if (org.state === undefined || org.state === 'active') {
+            fallbackCenters[lower(org.fallbackCostCenter || ('UNALLOCATED-' + org.login))] = true;
         }
     });
 
     /* Where a user really is in GitHub: a direct resource, else a team they belong to, else their org's placement. */
     function observedCenterOf(user) {
         var login = user.login;
-        var slugs, i, found;
         if (location[key('User', login)]) { return location[key('User', login)]; }
-        slugs = Object.keys(desired.teamMembers || {}).sort();
-        for (i = 0; i < slugs.length; i++) {
-            if (desired.teamMembers[slugs[i]].some(function (m) { return lower(m) === lower(login); }) && location[key('Team', slugs[i])]) {
-                found = location[key('Team', slugs[i])];
-                break;
-            }
-        }
-        if (found) { return found; }
+        if (teamCenter[lower(login)]) { return teamCenter[lower(login)]; }
         if (user.org && location[key('Org', user.org)]) { return location[key('Org', user.org)]; }
         return null;
     }
@@ -142,7 +150,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         center = observedCenterOf(user);
         if (!center) {
             add(CHECKS.LICENSED_USER_UNALLOCATED, 'User:' + user.login, 'high', 'Licensed user ' + user.login + ' is in no cost center', 'none', { center: null });
-        } else if (/^unallocated-/.test(lower(center))) {
+        } else if (/^unallocated-/.test(lower(center)) || fallbackCenters[lower(center)]) {
             add(CHECKS.LICENSED_USER_UNALLOCATED, 'User:' + user.login, 'high', 'Licensed user ' + user.login + ' is in the fallback cost center ' + center, center, { center: center });
         }
     });
@@ -150,18 +158,31 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     /* A user in funding teams of two cost centers. */
     resolution.errors.forEach(function (e) {
         if (e.code === 'user_in_teams_of_different_cost_centers') {
-            add(CHECKS.USER_IN_TEAMS_OF_TWO_COST_CENTERS, e.subject, 'high', e.message, e.message, {});
+            var login = lower(e.subject.slice('User:'.length));
+            var identities = (desired.fundingTeams || []).filter(function (team) {
+                var members = desired.teamMembers || {};
+                var list = Object.prototype.hasOwnProperty.call(members, team.slug) ? members[team.slug] : [];
+                return list.some(function (member) { return lower(member) === login; });
+            }).map(function (team) { return [lower(team.slug), lower(team.costCenter)]; });
+            identities.sort(function (a, b) {
+                var x = JSON.stringify(a);
+                var y = JSON.stringify(b);
+                return x < y ? -1 : (x > y ? 1 : 0);
+            });
+            add(CHECKS.USER_IN_TEAMS_OF_TWO_COST_CENTERS, e.subject, 'high', e.message, JSON.stringify(identities), {});
         }
     });
 
     /* A cost center with no budget, or with stop usage off. */
     util.sortBy(Object.keys(centers.observedActive), function (n) { return n; }).forEach(function (n) {
         var name = centers.observedActive[n].name;
-        var b = centerBudget[n];
-        if (!b) {
+        var budgets = centerBudget[n] || [];
+        var unprotected = budgets.filter(function (b) { return b.prevent_further_usage !== true; });
+        if (!budgets.length) {
             add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'Cost center "' + name + '" has no budget', 'none', { reason: 'no_budget' });
-        } else if (b.prevent_further_usage !== true) {
-            add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'The budget for "' + name + '" does not stop usage when it is reached', 'stop_off', { reason: 'stop_usage_off', budgetId: b.id });
+        } else if (unprotected.length) {
+            var ids = unprotected.map(function (b) { return b.id; }).sort();
+            add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'A budget for "' + name + '" does not stop usage when it is reached', 'stop_off', { reason: 'stop_usage_off', budgetId: ids[0], budgetIds: ids });
         }
     });
 
@@ -173,13 +194,14 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         if (list.length > 1) {
             ids = list.map(function (b) { return b.id; }).sort();
             add(CHECKS.OVERLAPPING_BUDGETS, 'Budget:' + first.budget_scope + ':' + (first.budget_entity_name || first.user || 'all'), 'medium',
-                list.length + ' budgets overlap for the same target (' + ids.join(', ') + ')', ids.join(','), { budgetIds: ids });
+                list.length + ' budgets overlap for the same target (' + ids.join(', ') + ')', ids.join(','), { budgetIds: ids },
+                'Budget:' + id);
         }
     });
 
     /* A per-user budget of $0. */
     (observed.budgets || []).forEach(function (b) {
-        if ((b.budget_scope === 'user' || b.budget_scope === 'multi_user') && b.budget_amount === 0) {
+        if ([scopeMap.override, scopeMap.universal_user, scopeMap.cost_center_user].indexOf(b.budget_scope) !== -1 && b.budget_amount === 0) {
             add(CHECKS.USER_BUDGET_ZERO, 'Budget:' + b.budget_scope + ':' + (b.user || b.budget_entity_name || 'all'), 'medium',
                 'A user budget is set to $0, which blocks the user', b.id, { budgetId: b.id });
         }
@@ -205,31 +227,44 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
 
     /* Overrides that should have expired but are still in GitHub. */
     (desired.budgets || []).forEach(function (b) {
-        var mapped, id;
-        if (b.scope !== 'override' || !b.expiry || b.expiry >= today) { return; }
+        var mapped, id, matching;
+        if (b.scope !== 'override' || util.stateOf(b) === 'draft' || !b.expiry || b.expiry >= today) { return; }
         mapped = budgetmap.toGithub(b, o.policy.budgetScopeMap);
         id = budgetmap.identityOfMapped(mapped);
-        if (budgetsByIdentity[id]) {
+        matching = (budgetsByIdentity[id] || []).filter(function (observedBudget) {
+            if (observedBudget.budget_amount !== mapped.budget_amount || observedBudget.prevent_further_usage !== mapped.prevent_further_usage) { return false; }
+            return !(desired.budgets || []).some(function (other) {
+                var live;
+                if (other.scope !== 'override' || util.stateOf(other) !== 'approved' || !other.expiry || other.expiry < today) { return false; }
+                live = budgetmap.toGithub(other, o.policy.budgetScopeMap);
+                return budgetmap.identityOfMapped(live) === id && observedBudget.budget_amount === live.budget_amount &&
+                    observedBudget.prevent_further_usage === live.prevent_further_usage;
+            });
+        });
+        if (matching.length) {
             add(CHECKS.EXPIRED_OVERRIDE_ACTIVE, 'Budget:override:' + b.user, 'medium',
-                'The override for ' + b.user + ' expired on ' + b.expiry + ' but is still active', b.expiry, { expiry: b.expiry, budgetId: budgetsByIdentity[id][0].id });
+                'The override for ' + b.user + ' expired on ' + b.expiry + ' but is still active', b.expiry, { expiry: b.expiry, budgetId: matching[0].id });
         }
     });
 
     /* Spend against budget and pool, and spend spikes. */
     (function usageChecks() {
         var month = today.slice(0, 7);
-        var spendByCenter = {};
-        var latest = null;
-        var allDates = [];
-        var series = { center: {}, user: {} };
+        var spendByCenter = Object.create(null);
+        var pools = Object.create(null);
+        var series = { center: Object.create(null), user: Object.create(null) };
+
+        Object.keys(u.pools || {}).sort().forEach(function (name) {
+            var n = lower(name);
+            if (u.pools[name] > 0 && (pools[n] === undefined || u.pools[name] < pools[n])) { pools[n] = u.pools[name]; }
+        });
 
         function collect(rows, kind, field) {
             (rows || []).forEach(function (r) {
                 var subject = lower(r[field]);
                 if (r.date > today) { return; }
-                series[kind][subject] = series[kind][subject] || { name: r[field], byDate: {} };
+                series[kind][subject] = series[kind][subject] || { name: r[field], byDate: Object.create(null) };
                 series[kind][subject].byDate[r.date] = (series[kind][subject].byDate[r.date] || 0) + r.usd;
-                allDates.push(r.date);
                 if (kind === 'center' && r.date.slice(0, 7) === month) {
                     spendByCenter[subject] = (spendByCenter[subject] || 0) + r.usd;
                 }
@@ -246,8 +281,9 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
 
         Object.keys(spendByCenter).sort().forEach(function (n) {
             var name = series.center[n].name;
-            var b = centerBudget[n];
-            var pool = u.pools && u.pools[name];
+            var budgets = (centerBudget[n] || []).filter(function (b) { return b.budget_amount > 0; }).sort(function (a, b) { return a.budget_amount - b.budget_amount; });
+            var b = budgets[0];
+            var pool = pools[n];
             var spent = spendByCenter[n];
             var level;
             if (b && b.budget_amount > 0) {
@@ -255,7 +291,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
                 if (level !== null) {
                     add(CHECKS.BUDGET_THRESHOLD, 'CostCenter:' + name, 'alert',
                         '"' + name + '" is at ' + Math.floor(spent / b.budget_amount * 100) + '% of its $' + b.budget_amount + ' budget ($' + fixed(spent) + ' spent this month)',
-                        month + ':' + level, { level: level, percent: Math.floor(spent / b.budget_amount * 100), spent: spent, budget: b.budget_amount, month: month });
+                        month + ':' + level, { level: level, percent: Math.floor(spent / b.budget_amount * 100), spent: spent, budget: b.budget_amount, month: month }, 'CostCenter:' + n);
                 }
             }
             if (pool > 0) {
@@ -263,46 +299,74 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
                 if (level !== null) {
                     add(CHECKS.POOL_THRESHOLD, 'CostCenter:' + name, 'alert',
                         '"' + name + '" is at ' + Math.floor(spent / pool * 100) + '% of its $' + pool + ' pool ($' + fixed(spent) + ' spent this month)',
-                        month + ':' + level, { level: level, percent: Math.floor(spent / pool * 100), spent: spent, pool: pool, month: month });
+                        month + ':' + level, { level: level, percent: Math.floor(spent / pool * 100), spent: spent, pool: pool, month: month }, 'CostCenter:' + n);
                 }
             }
         });
 
         /* Spikes: the latest day with data against the daily average of the days before it. */
-        allDates.sort();
-        if (!allDates.length) { return; }
-        latest = allDates[allDates.length - 1];
-        if (allDates[0] > addDays(latest, -o.spike.minHistoryDays)) { return; }
-
         ['center', 'user'].forEach(function (kind) {
             Object.keys(series[kind]).sort().forEach(function (n) {
                 var s = series[kind][n];
-                var current = s.byDate[latest] || 0;
+                var dates = Object.keys(s.byDate).sort();
+                var latest = dates[dates.length - 1];
+                var current = s.byDate[latest];
                 var sum = 0;
-                var i, average, label;
-                for (i = 1; i <= o.spike.baselineDays; i++) { sum += s.byDate[addDays(latest, -i)] || 0; }
-                average = sum / o.spike.baselineDays;
+                var i, average, label, days = 0, baseline;
+                if (dates[0] > addDays(latest, -o.spike.minHistoryDays)) { return; }
+                for (i = 1; i <= o.spike.baselineDays && addDays(latest, -i) >= dates[0]; i++) {
+                    sum += s.byDate[addDays(latest, -i)] || 0;
+                    days++;
+                }
+                if (!days) { return; }
+                average = sum / days;
+                baseline = Math.max(average, o.spike.floorUsd);
                 if (current >= o.spike.minUsd && current >= o.spike.multiplier * Math.max(average, o.spike.floorUsd)) {
                     label = kind === 'center' ? 'CostCenter:' : 'User:';
                     add(CHECKS.SPEND_SPIKE, label + s.name, o.spike.severity,
-                        s.name + ' spent $' + fixed(current) + ' on ' + latest + ', ' + (Math.round(current / Math.max(average, o.spike.floorUsd) * 10) / 10) + 'x the ' + o.spike.baselineDays + '-day daily average of $' + fixed(average),
-                        latest, { date: latest, spent: current, average: average, kind: kind });
+                        s.name + ' spent $' + fixed(current) + ' on ' + latest + ', ' + (Math.round(current / baseline * 10) / 10) + 'x the ' + days + '-day daily average of $' + fixed(average) + (baseline > average ? ' (using a $' + fixed(baseline) + ' floor)' : ''),
+                        latest, { date: latest, spent: current, average: average, kind: kind }, label + n);
                 }
             });
         });
     }());
 
-    return util.sortBy(items, function (i) {
+    var result = util.sortBy(items, function (i) {
         return (100 + SEVERITY_RANK[i.severity]) + '|' + i.check + '|' + i.subject + '|' + i.key;
     });
+    Object.defineProperty(result, 'availability', { value: {
+        repo: Array.isArray(observed.repoProperties),
+        centerUsage: Array.isArray(u.daily),
+        userUsage: Array.isArray(u.userDaily),
+        pools: u.pools !== undefined && u.pools !== null
+    } });
+    return result;
 }
 
 /*
  * Keeps the anomaly table free of duplicates across syncs. `existing` is [{ key, state }].
- * An open, dismissed or accepted anomaly is not raised again; one that was resolved can recur.
+ * Open, dismissed or accepted anomalies are not raised again. Resolved threshold
+ * alerts stay tracked for their month and level; other resolved anomalies can recur.
  */
-function reconcileAnomalies(detected, existing) {
-    return reconcileMod.reconcileRecords(detected, existing, ['open', 'dismissed', 'accepted'], ['open']);
+function reconcileAnomalies(detected, existing, availability) {
+    var available = availability || detected.availability || {};
+    var records = (existing || []).map(function (r) {
+        if (r.state === 'resolved' && /^(budget_threshold|pool_threshold):/.test(r.key)) {
+            return { key: r.key, state: 'accepted' };
+        }
+        return r;
+    });
+    var result = reconcileMod.reconcileRecords(detected, records, ['open', 'dismissed', 'accepted'], ['open']);
+    result.resolve = result.resolve.filter(function (k) {
+        if (k.indexOf(CHECKS.REPO_PROPERTY + ':') === 0) { return available.repo === true; }
+        if (k.indexOf(CHECKS.BUDGET_THRESHOLD + ':') === 0) { return available.centerUsage === true; }
+        if (k.indexOf(CHECKS.POOL_THRESHOLD + ':') === 0) { return available.centerUsage === true && available.pools === true; }
+        if (k.indexOf(CHECKS.SPEND_SPIKE + ':CostCenter:') === 0) { return available.centerUsage === true; }
+        if (k.indexOf(CHECKS.SPEND_SPIKE + ':User:') === 0) { return available.userUsage === true; }
+        if (k.indexOf(CHECKS.SPEND_SPIKE + ':') === 0) { return false; }
+        return true;
+    });
+    return result;
 }
 
 module.exports = {

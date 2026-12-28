@@ -39,10 +39,10 @@ function describeBudget(mapped) {
 }
 
 function indexCenters(desired, observed) {
-    var approved = {};
-    var retired = {};
-    var observedActive = {};
-    var known = {};
+    var approved = Object.create(null);
+    var retired = Object.create(null);
+    var observedActive = Object.create(null);
+    var known = Object.create(null);
     (desired.costCenters || []).forEach(function (c) {
         var s = util.stateOf(c);
         if (s === 'approved') { approved[lower(c.name)] = c; }

@@ -287,3 +287,201 @@ test('usage dated later in the same month than today is ignored', function () {
     assert.equal(one(detect(clean(), usage, { today: '2026-10-20' }), 'budget_threshold'), undefined);
     assert.equal(one(detect(clean(), usage, { today: '2026-10-25' }), 'budget_threshold').details.level, 100);
 });
+
+test('usage and duplicate-budget keys are stable across case and input order', function () {
+    var first = clean();
+    var second = clean();
+    var usageA = { daily: [
+        { date: '2026-10-15', costCenter: 'Platform', usd: 400 },
+        { date: '2026-10-15', costCenter: 'PLATFORM', usd: 350 }
+    ] };
+    var usageB = { daily: [
+        { date: '2026-10-15', costCenter: 'platform', usd: 350 },
+        { date: '2026-10-15', costCenter: 'platform', usd: 400 }
+    ] };
+    var foundA, foundB;
+    first.budgets.push(
+        { id: 'b-9', budget_scope: 'cost_center', budget_entity_name: 'platform', budget_amount: 1200, prevent_further_usage: true },
+        { id: 'b-3', budget_scope: 'cost_center', budget_entity_name: 'PLATFORM', budget_amount: 1300, prevent_further_usage: true }
+    );
+    second.budgets.push(
+        { id: 'b-3', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 1300, prevent_further_usage: true },
+        { id: 'b-9', budget_scope: 'cost_center', budget_entity_name: 'PLATFORM', budget_amount: 1200, prevent_further_usage: true }
+    );
+    foundA = detect(first, usageA);
+    foundB = detect(second, usageB);
+    assert.equal(one(foundA, 'budget_threshold').key, one(foundB, 'budget_threshold').key);
+    assert.equal(one(foundA, 'overlapping_budgets').key, one(foundB, 'overlapping_budgets').key);
+    assert.deepEqual(one(foundA, 'overlapping_budgets').details.budgetIds, ['b-1', 'b-3', 'b-9']);
+});
+
+test('a cost center finding includes every duplicate budget that leaves usage enabled', function () {
+    var o = clean();
+    o.budgets.push(
+        { id: 'b-10', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 900, prevent_further_usage: false },
+        { id: 'b-11', budget_scope: 'cost_center', budget_entity_name: 'platform', budget_amount: 800, prevent_further_usage: false }
+    );
+    var item = one(detect(o), 'cost_center_budget');
+    assert.deepEqual(item.details.budgetIds, ['b-10', 'b-11']);
+    assert.equal(item.details.budgetId, 'b-10');
+});
+
+test('a configured custom fallback center is recognized for licensed users', function () {
+    var d = f.desired();
+    var o = clean();
+    d.orgs[0].fallbackCostCenter = 'Shared Services';
+    d.users.push({ login: 'shared-user', licensed: true, org: 'acme-platform' });
+    o.costCenters[0].name = 'Shared Services';
+    var item = detect(o, null, null, d).filter(function (i) {
+        return i.check === 'licensed_user_unallocated' && i.subject === 'User:shared-user';
+    })[0];
+    assert.equal(item.subject, 'User:shared-user');
+    assert.equal(item.details.center, 'Shared Services');
+});
+
+test('team placement uses sorted team precedence, independent of member-map insertion order', function () {
+    var d = f.desired();
+    var o = clean();
+    d.fundingTeams = [
+        { slug: 'z-team', costCenter: 'Platform' },
+        { slug: 'a-team', costCenter: 'Platform' }
+    ];
+    d.teamMembers = { 'z-team': ['new-user'], 'a-team': ['new-user'] };
+    d.users.push({ login: 'new-user', licensed: true });
+    o.costCenters[1].resources = o.costCenters[1].resources.filter(function (r) { return r.type !== 'Team'; });
+    o.costCenters[1].resources.push({ type: 'Team', name: 'z-team' });
+    o.costCenters[0].resources.push({ type: 'Team', name: 'a-team' });
+    var item = detect(o, null, null, d).filter(function (i) {
+        return i.check === 'licensed_user_unallocated' && i.subject === 'User:new-user';
+    })[0];
+    assert.equal(item.subject, 'User:new-user');
+    assert.equal(item.details.center, 'UNALLOCATED-acme-platform');
+});
+
+test('zero user-budget detection honors the configured GitHub scope names', function () {
+    var o = clean();
+    o.budgets = [
+        { id: 'scope-override', budget_scope: 'person_limit', user: 'ada', budget_amount: 0 },
+        { id: 'scope-all', budget_scope: 'all_people', budget_entity_name: 'Platform', budget_amount: 0 },
+        { id: 'scope-center', budget_scope: 'center_person', budget_entity_name: 'Platform', budget_amount: 0 },
+        { id: 'scope-default', budget_scope: 'user', user: 'grace', budget_amount: 0 }
+    ];
+    var items = detect(o, null, { policy: f.policy({ budgetScopeMap: {
+        override: 'person_limit',
+        universal_user: 'all_people',
+        cost_center_user: 'center_person'
+    } }) }).filter(function (i) { return i.check === 'user_budget_zero'; });
+    assert.deepEqual(items.map(function (i) { return i.details.budgetId; }).sort(),
+        ['scope-all', 'scope-center', 'scope-override']);
+});
+
+test('pool names compare case-insensitively and use the lowest matching limit', function () {
+    var usage = {
+        daily: [{ date: '2026-10-15', costCenter: 'Platform', usd: 600 }],
+        pools: { platform: 900, PLATFORM: 700 }
+    };
+    var pool = one(detect(clean(), usage), 'pool_threshold');
+    assert.equal(pool.details.pool, 700);
+    assert.equal(pool.details.level, 75);
+});
+
+test('spike history is per series and a zero average uses the configured floor', function () {
+    var rows = range('2026-10-24', '2026-10-30').map(function (date) {
+        return { date: date, login: 'quiet-user', usd: 0 };
+    });
+    rows.push({ date: '2026-10-31', login: 'quiet-user', usd: 25 });
+    rows.push({ date: '2026-10-30', login: 'new-user', usd: 0 });
+    rows.push({ date: '2026-10-31', login: 'new-user', usd: 300 });
+    var spikes = detect(clean(), { userDaily: rows }).filter(function (i) { return i.check === 'spend_spike'; });
+    assert.deepEqual(spikes.map(function (i) { return i.subject; }), ['User:quiet-user']);
+    assert.equal(spikes[0].details.average, 0);
+    assert.match(spikes[0].message, /using a \$5\.00 floor/);
+});
+
+test('reconciliation preserves open findings when the required source data is unavailable', function () {
+    var o = clean();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'bad', value: 'unknown' }];
+    var usage = {
+        daily: [{ date: '2026-10-15', costCenter: 'Platform', usd: 800 }],
+        pools: { Platform: 700 }
+    };
+    var found = detect(o, usage);
+    var existing = found.map(function (i) { return { key: i.key, state: 'open' }; });
+    var partial = detect(clean(), {});
+    assert.deepEqual(lib.reconcileAnomalies(partial, existing).resolve, []);
+});
+
+test('resolved budget and pool threshold findings stay suppressed while thresholds remain active', function () {
+    var usage = {
+        daily: [{ date: '2026-10-15', costCenter: 'Platform', usd: 800 }],
+        pools: { Platform: 700 }
+    };
+    var found = detect(clean(), usage);
+    var thresholds = found.filter(function (i) {
+        return i.check === 'budget_threshold' || i.check === 'pool_threshold';
+    });
+    var reconciled = lib.reconcileAnomalies(thresholds, thresholds.map(function (i) {
+        return { key: i.key, state: 'resolved' };
+    }));
+    assert.equal(reconciled.create.length, 0);
+    assert.deepEqual(reconciled.unchanged.map(function (i) { return i.key; }).sort(),
+        thresholds.map(function (i) { return i.key; }).sort());
+});
+
+test('funding-team conflict keys do not depend on team declaration order', function () {
+    var first = f.desired();
+    first.costCenters.push({ name: 'Data' });
+    first.fundingTeams = [
+        { slug: 'alpha-team', costCenter: 'Platform' },
+        { slug: 'zeta-team', costCenter: 'Data' }
+    ];
+    first.teamMembers = { 'alpha-team': ['ada'], 'zeta-team': ['ada'] };
+    var second = f.clone(first);
+    second.fundingTeams.reverse();
+    second.teamMembers = { 'zeta-team': ['ada'], 'alpha-team': ['ada'] };
+    var oneConflict = one(detect(clean(), null, null, first), 'user_in_teams_of_two_cost_centers');
+    var otherConflict = one(detect(clean(), null, null, second), 'user_in_teams_of_two_cost_centers');
+    assert.equal(oneConflict.key, otherConflict.key);
+});
+
+test('expired overrides ignore drafts, superseded entries, and mismatching observed budgets', function () {
+    function override(state, expiry, amount) {
+        return {
+            scope: 'override', state: state, user: 'ada', amount: amount,
+            preventUsage: true, expiry: expiry, costCenter: 'Platform'
+        };
+    }
+    function observedBudget(amount, stop) {
+        var o = clean();
+        o.budgets.push({
+            id: 'override-budget', budget_scope: 'user', budget_entity_name: '',
+            user: 'ada', budget_amount: amount, prevent_further_usage: stop
+        });
+        return o;
+    }
+    var draft = f.desired();
+    draft.budgets.push(override('draft', '2026-10-01', 100));
+    assert.equal(one(detect(observedBudget(100, true), null, null, draft), 'expired_override_active'), undefined);
+
+    var superseded = f.desired();
+    superseded.budgets.push(override('approved', '2026-10-01', 100));
+    superseded.budgets.push(override('approved', '2026-11-30', 100));
+    assert.equal(one(detect(observedBudget(100, true), null, null, superseded), 'expired_override_active'), undefined);
+
+    var expired = f.desired();
+    expired.budgets.push(override('approved', '2026-10-01', 100));
+    assert.equal(one(detect(observedBudget(200, true), null, null, expired), 'expired_override_active'), undefined);
+    assert.equal(one(detect(observedBudget(100, false), null, null, expired), 'expired_override_active'), undefined);
+});
+
+test('usage series safely accept prototype-named logins', function () {
+    var rows = [];
+    ['__proto__', 'constructor'].forEach(function (login) {
+        range('2026-10-24', '2026-10-30').forEach(function (date) {
+            rows.push({ date: date, login: login, usd: 0 });
+        });
+        rows.push({ date: '2026-10-31', login: login, usd: 25 });
+    });
+    var spikes = detect(clean(), { userDaily: rows }).filter(function (i) { return i.check === 'spend_spike'; });
+    assert.deepEqual(spikes.map(function (i) { return i.subject; }), ['User:__proto__', 'User:constructor']);
+});
