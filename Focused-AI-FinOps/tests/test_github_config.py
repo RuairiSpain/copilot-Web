@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 import pytest
 
+from unified_ai_finops.sources import github
 from unified_ai_finops.sources.github_config import (
     GitHubFeed,
     collect_feeds,
@@ -69,6 +70,45 @@ def test_feed_collection_isolates_denied_scopes_after_overlap_validation():
     assert [result.status for result in results] == ["complete", "denied"]
     assert results[0].day == date(2026, 12, 1)
     assert results[1].rows == ()
+
+
+def test_unfinished_feed_day_is_rejected_before_credentials_even_with_custom_fetch(monkeypatch):
+    class Clock(datetime):
+        current = datetime(2026, 12, 1, 23, 59, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr(github, "datetime", Clock)
+    calls = []
+
+    def fetch(**_kwargs):
+        calls.append("fetch")
+        Clock.current += timedelta(minutes=1)
+        return []
+
+    def token(_feed):
+        calls.append("token")
+        return "token"
+
+    with pytest.raises(ValueError, match="completed UTC day"):
+        collect_feeds(
+            feeds=[feed("enterprise", "one")],
+            day=date(2026, 12, 1),
+            token_for_feed=token,
+            fetch=fetch,
+        )
+    assert calls == []
+    Clock.current += timedelta(minutes=1)
+    result = collect_feeds(
+        feeds=[feed("enterprise", "one")],
+        day=date(2026, 12, 1),
+        token_for_feed=token,
+        fetch=fetch,
+    )
+    assert result[0].status == "complete"
+    assert calls == ["token", "fetch"]
 
 
 def test_overlapping_feeds_rejected_before_fetching_credentials():

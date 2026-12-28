@@ -3,6 +3,7 @@ from threading import Barrier, Event, Lock
 
 import pytest
 
+from unified_ai_finops.sources import foundry
 from unified_ai_finops.sources.errors import SourceIncompleteError, SourceTransientError
 from unified_ai_finops.sources.foundry_scopes import FoundryScope, collect_scopes
 
@@ -70,6 +71,36 @@ def test_incomplete_scope_never_contains_partial_rows():
     )
     assert result[0].status == "incomplete"
     assert result[0].rows == ()
+
+
+def test_scope_rejects_ongoing_window_before_credentials_even_if_clock_later_advances(monkeypatch):
+    class Clock(datetime):
+        current = NOW + timedelta(minutes=59)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr(foundry, "datetime", Clock)
+    calls = []
+
+    def token(_tenant):
+        calls.append("token")
+        return "token"
+
+    def fetch(**_kwargs):
+        calls.append("fetch")
+        Clock.current = NOW + timedelta(hours=1)
+        return []
+
+    with pytest.raises(ValueError, match="complete before collection"):
+        collect([FoundryScope(TENANT_A, WORKSPACE, (RESOURCE,))], token, fetch)
+    assert calls == []
+    Clock.current = NOW + timedelta(hours=1)
+    assert collect([FoundryScope(TENANT_A, WORKSPACE, (RESOURCE,))], token, fetch)[0].status == (
+        "complete"
+    )
+    assert calls == ["token", "fetch"]
 
 
 def test_transient_scope_failure_preserves_retry_after():

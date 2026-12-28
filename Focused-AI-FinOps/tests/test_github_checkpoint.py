@@ -112,11 +112,12 @@ def test_current_and_future_github_days_cannot_be_recorded(tmp_path):
     ledger = SnapshotLedger(tmp_path / "ledger.db")
     current = datetime.now(UTC).date()
     configured_feed = replace_feed_interval(current)
+    previous = collect(current - timedelta(days=1), configured_feed=configured_feed)
     for day in (current, current + timedelta(days=1)):
         with pytest.raises(ValueError, match="feed interval"):
             record_github_feed(
                 ledger,
-                collect(day, configured_feed=configured_feed),
+                replace(previous, day=day),
                 artifact_id=ARTIFACT,
                 revision=1,
             )

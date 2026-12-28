@@ -1,9 +1,10 @@
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
+from unified_ai_finops.sources import github
 from unified_ai_finops.sources.errors import (
     SourceError,
     SourceIncompleteError,
@@ -54,6 +55,21 @@ def item(**values):
         "netAmount": 0.1,
     }
     return base | values
+
+
+def test_github_rejects_ongoing_utc_day_before_transport(monkeypatch):
+    class Clock(datetime):
+        current = datetime(2026, 12, 1, 23, 59, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr(github, "datetime", Clock)
+    with pytest.raises(ValueError, match="completed UTC day"):
+        fetch(lambda *_: pytest.fail("must not fetch an unfinished day"))
+    Clock.current += timedelta(minutes=1)
+    assert fetch(lambda *_: HttpResult(response([]), None)) == []
 
 
 def test_complete_report_is_minimized_and_decimal_preserved():

@@ -6,7 +6,7 @@ import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from http.client import IncompleteRead
 from typing import Any, Literal
@@ -179,6 +179,11 @@ def _select_item(
     return selected
 
 
+def _validate_completed_day(day: date) -> None:
+    if type(day) is not date or day >= datetime.now(UTC).date():
+        raise ValueError("GitHub reporting requires a completed UTC day")
+
+
 def fetch_usage(
     *,
     scope_kind: ScopeKind,
@@ -195,6 +200,7 @@ def fetch_usage(
     jitter: Callable[[float, float], float] = random.uniform,
 ) -> list[dict[str, Any]]:
     """Fetch one complete daily report or fail without returning partial results."""
+    _validate_completed_day(day)
     if scope_kind not in ("enterprise", "organization"):
         raise ValueError("unsupported GitHub scope")
     if report not in ("ai_credit", "premium_request"):
