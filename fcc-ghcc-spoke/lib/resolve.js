@@ -20,16 +20,16 @@ function resolve(desired, policy, observedActive) {
     var errors = [];
     var warnings = [];
     var assignments = [];
-    var userCenter = {};
+    var userCenter = Object.create(null);
     var teams = desired.fundingTeams || [];
     var members = desired.teamMembers || {};
     var users = desired.users || [];
     var centerNames = Object.create(null);
     var fallbackByOrg = Object.create(null);
     var implicitFallback = Object.create(null);
-    var teamsOf = {};
-    var direct = {};
-    var logins = {};
+    var teamsOf = Object.create(null);
+    var direct = Object.create(null);
+    var logins = Object.create(null);
     var i, j, t, login, list, centers, u, c, repo, value;
 
     for (i = 0; i < (desired.costCenters || []).length; i++) {
@@ -44,7 +44,7 @@ function resolve(desired, policy, observedActive) {
 
     for (i = 0; i < teams.length; i++) {
         t = teams[i];
-        list = members[t.slug] || [];
+        list = Object.prototype.hasOwnProperty.call(members, t.slug) ? (members[t.slug] || []) : [];
         for (j = 0; j < list.length; j++) {
             login = lower(list[j]);
             teamsOf[login] = teamsOf[login] || [];
@@ -115,7 +115,7 @@ function resolve(desired, policy, observedActive) {
         if (policy.teamsSupported) {
             assignments.push({ type: 'Team', name: t.slug, costCenter: t.costCenter, source: 'team' });
         } else {
-            list = members[t.slug] || [];
+            list = Object.prototype.hasOwnProperty.call(members, t.slug) ? (members[t.slug] || []) : [];
             for (j = 0; j < list.length; j++) {
                 login = lower(list[j]);
                 if (!direct[login]) {

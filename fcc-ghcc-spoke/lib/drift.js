@@ -4,6 +4,7 @@ var util = require('./util');
 var budgetmap = require('./budgetmap');
 var resolveMod = require('./resolve');
 var planMod = require('./plan');
+var reconcileMod = require('./reconcile');
 var validateMod = require('./validate');
 var errors = require('./errors');
 
@@ -377,17 +378,11 @@ function detectDrift(desired, observed, options) {
  *   existing  [{ key, state }]; state is open, awaiting_approval, dismissed, accepted, remediated or resolved
  *   observed  the observations used by detectDrift; optional property inputs identify checked subjects
  *
- * Returns { create, resolve, unchanged } where create is detected items with no record yet,
- * resolve is keys of open records whose difference has gone, and unchanged is detected items already tracked.
+ * Returns { create, resolve, unchanged }; see reconcile.js. Dismissed drift is not raised again.
  */
 function reconcile(detected, existing, observed) {
-    var tracked = {};
-    var open = {};
-    var seen = {};
-    var create = [];
-    var unchanged = [];
-    var resolve = [];
     var coverage = observed || {};
+    var result;
 
     function checked(k) {
         var subject, org;
@@ -406,17 +401,10 @@ function reconcile(detected, existing, observed) {
         if (/^[0-9a-z]+$/.test(r.key.slice(r.key.lastIndexOf(':') + 1))) {
             throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'legacy drift keys require migration before reconciliation');
         }
-        if (r.state === 'open' || r.state === 'awaiting_approval' || r.state === 'dismissed') { tracked[r.key] = true; }
-        if (r.state === 'open' || r.state === 'awaiting_approval') { open[r.key] = true; }
     });
-    detected.forEach(function (d) {
-        seen[d.key] = true;
-        (tracked[d.key] ? unchanged : create).push(d);
-    });
-    Object.keys(open).forEach(function (k) {
-        if (!seen[k] && checked(k)) { resolve.push(k); }
-    });
-    return { create: create, resolve: resolve.sort(), unchanged: unchanged };
+    result = reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval']);
+    result.resolve = result.resolve.filter(checked);
+    return result;
 }
 
 module.exports = {
