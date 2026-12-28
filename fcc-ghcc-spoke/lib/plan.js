@@ -43,11 +43,8 @@ function indexCenters(desired, observed) {
     var retired = Object.create(null);
     var observedActive = Object.create(null);
     var known = Object.create(null);
-<<<<<<< HEAD
-=======
     var duplicateObservedNames = [];
     var observedNameCounts = Object.create(null);
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
     (desired.costCenters || []).forEach(function (c) {
         var s = util.stateOf(c);
         if (s === 'approved') { approved[lower(c.name)] = c; }
@@ -123,17 +120,6 @@ function plan(desired, observed, policyIn, today) {
         };
     }
     var ops = [];
-<<<<<<< HEAD
-    var location = {};
-    var assigned = {};
-    var adds = Object.create(null);
-    var moves = Object.create(null);
-    var removes = Object.create(null);
-    var outgoingApproved = Object.create(null);
-    var observedBudgets = {};
-    var ambiguousBudgets = {};
-    var seenBudget = {};
-=======
     var location = Object.create(null);
     var assigned = Object.create(null);
     var adds = Object.create(null);
@@ -144,7 +130,6 @@ function plan(desired, observed, policyIn, today) {
     var observedBudgets = Object.create(null);
     var ambiguousBudgets = Object.create(null);
     var seenBudget = Object.create(null);
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
 
     /* Create approved cost centers that GitHub does not have yet. */
     util.sortBy(Object.keys(centers.approved), function (n) { return n; }).forEach(function (n) {

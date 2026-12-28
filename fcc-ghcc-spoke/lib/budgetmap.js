@@ -24,11 +24,7 @@ COST_CENTER_SCOPES.cost_center_user = true;
 
 function toGithub(budget, scopeMap) {
     var map = scopeMap || DEFAULT_SCOPE_MAP;
-<<<<<<< HEAD
     var scope = Object.prototype.hasOwnProperty.call(map, budget.scope) && typeof map[budget.scope] === 'string' ? map[budget.scope] : undefined;
-=======
-    var scope = Object.prototype.hasOwnProperty.call(map, budget.scope) ? map[budget.scope] : undefined;
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
     var out = {
         budget_scope: scope,
         budget_entity_name: '',

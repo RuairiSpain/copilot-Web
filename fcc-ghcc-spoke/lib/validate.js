@@ -141,10 +141,6 @@ function validate(desired, observed, policy, resolution, context) {
 
     /* Budgets. */
     seen = Object.create(null);
-<<<<<<< HEAD
-    byCenter = Object.create(null);
-=======
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
     for (i = 0; i < (desired.budgets || []).length; i++) {
         b = desired.budgets[i];
         if (util.stateOf(b) === 'draft' || util.stateOf(b) === 'retired') {
@@ -221,9 +217,6 @@ function validate(desired, observed, policy, resolution, context) {
     return { errors: errors, warnings: warnings };
 }
 
-<<<<<<< HEAD
-module.exports = { validate: validate, validDate: validDate };
-=======
 /*
  * Resource changes precede budget writes. Charge an existing override to both
  * its observed and resolved centers when they differ, covering partial moves.
@@ -333,5 +326,4 @@ function validateOverrideTotals(desired, observed, policy, resolution, today, er
     });
 }
 
-module.exports = { validate: validate };
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
+module.exports = { validate: validate, validDate: validDate };

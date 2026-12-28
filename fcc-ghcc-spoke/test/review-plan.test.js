@@ -25,7 +25,7 @@ test('a constructor cost center is counted once, not as an inherited duplicate',
     d.repos[0].costCenterValue = 'constructor';
     d.budgets[0].entity = 'constructor';
 
-    var p = lib.plan(d, f.observedEmpty(), f.policy(), f.TODAY);
+    var p = lib.plan(d, f.observedEmpty(), f.policy({ allowLicensedUnallocated: true }), f.TODAY);
 
     assert.equal(p.blocked, false, JSON.stringify(p.errors));
     assert.equal(codes(p).indexOf('duplicate_cost_center'), -1);

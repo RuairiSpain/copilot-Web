@@ -25,11 +25,8 @@ function resolve(desired, policy, observedActive) {
     var members = desired.teamMembers || {};
     var users = desired.users || [];
     var centerNames = Object.create(null);
-<<<<<<< HEAD
     var fallbackByOrg = Object.create(null);
     var implicitFallback = Object.create(null);
-=======
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
     var teamsOf = Object.create(null);
     var direct = Object.create(null);
     var logins = Object.create(null);
@@ -51,11 +48,7 @@ function resolve(desired, policy, observedActive) {
 
     for (i = 0; i < teams.length; i++) {
         t = teams[i];
-<<<<<<< HEAD
-        list = Object.prototype.hasOwnProperty.call(members, t.slug) ? (members[t.slug] || []) : [];
-=======
         list = ownMembers(t.slug);
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
         for (j = 0; j < list.length; j++) {
             login = lower(list[j]);
             teamsOf[login] = teamsOf[login] || [];
@@ -126,11 +119,7 @@ function resolve(desired, policy, observedActive) {
         if (policy.teamsSupported) {
             assignments.push({ type: 'Team', name: t.slug, costCenter: t.costCenter, source: 'team' });
         } else {
-<<<<<<< HEAD
-            list = Object.prototype.hasOwnProperty.call(members, t.slug) ? (members[t.slug] || []) : [];
-=======
             list = ownMembers(t.slug);
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
             for (j = 0; j < list.length; j++) {
                 login = lower(list[j]);
                 if (!direct[login]) {

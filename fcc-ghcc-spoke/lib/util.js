@@ -81,12 +81,8 @@ module.exports = {
     issue: issue,
     sortBy: sortBy,
     stateOf: stateOf,
-<<<<<<< HEAD
     hash: hash,
     distance: distance,
-    money: money
-=======
     money: money,
     validDate: validDate
->>>>>>> origin/claude/servicenow-ghcc-plan-engine
 };
