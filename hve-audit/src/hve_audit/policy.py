@@ -168,7 +168,8 @@ def _merge_settings(
     *,
     repo_layer: bool = False,
 ) -> PolicySettings:
-    merged = base.model_dump(mode="python")
+    merged = base.model_dump(mode="python", exclude_unset=True)
+    base_data = base.model_dump(mode="python")
     overlay_data = overlay.model_dump(mode="python")
     for path in sorted(explicit):
         top_level = path.split(".", 1)[0]
@@ -178,7 +179,7 @@ def _merge_settings(
             raise PolicyError(f"repository policy may not change {path}")
         allowed_by_org = allowed is None or path in allowed or path.split(".", 1)[0] in allowed
         if repo_layer and not allowed_by_org:
-            current: Any = merged
+            current: Any = base_data
             proposed: Any = overlay_data
             for part in path.split("."):
                 current = current.get(part) if isinstance(current, dict) else None

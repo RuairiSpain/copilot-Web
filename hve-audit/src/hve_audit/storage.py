@@ -525,9 +525,35 @@ class LocalArchive:
         except sqlite3.Error as exc:
             raise StoreError(f"cannot save trace link: {type(exc).__name__}") from exc
 
-    def save_approval(self, approval: ApprovalRecord, *, tenant: str, repository: str) -> None:
+    def save_approval(
+        self, approval: ApprovalRecord, *, tenant: str, repository: str, authoritative: bool = False
+    ) -> None:
         try:
             with self._connect() as connection:
+                if approval.github_review_id is not None:
+                    identity = (
+                        _tenant_slug(tenant),
+                        repository.casefold(),
+                        approval.pull_request_number,
+                        approval.role,
+                        approval.github_review_id,
+                    )
+                    if authoritative:
+                        connection.execute(
+                            """DELETE FROM approvals
+                               WHERE tenant=? AND repository=? AND pull_request_number=?
+                               AND lower(role)=lower(?)
+                               AND json_extract(record_json, '$.github_review_id')=?""",
+                            identity,
+                        )
+                    elif connection.execute(
+                        """SELECT 1 FROM approvals
+                           WHERE tenant=? AND repository=? AND pull_request_number=?
+                           AND lower(role)=lower(?)
+                           AND json_extract(record_json, '$.github_review_id')=?""",
+                        identity,
+                    ).fetchone():
+                        return
                 connection.execute(
                     """INSERT OR IGNORE INTO approvals
                        (tenant, repository, pull_request_number, source_commit_sha,

@@ -77,8 +77,19 @@ def sync_pull_request_events(
                 )
             ] = approval
     approvals = [*approvals_by_id.values(), *fallback.values()]
+    authoritative_ids = {
+        (approval.github_review_id, approval.role.casefold())
+        for approval in collected_approvals
+        if approval.github_review_id is not None
+    }
     for approval in approvals:
-        store.save_approval(approval, tenant=tenant, repository=repository)
+        store.save_approval(
+            approval,
+            tenant=tenant,
+            repository=repository,
+            authoritative=(approval.github_review_id, approval.role.casefold())
+            in authoritative_ids,
+        )
         store.save_trace_link(
             TraceLink(
                 link_id=_stable_id(

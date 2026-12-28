@@ -331,13 +331,9 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         if args.policy_command == "get":
             print(json.dumps(policy.model_dump(mode="json"), sort_keys=True, indent=2))
             return 0
-        updated = PolicyDocument.model_validate(
-            {
-                **policy.model_dump(mode="python"),
-                "hve_audit": {
-                    **policy.hve_audit.model_dump(mode="python"),
-                    "profile": args.profile,
-                },
+        updated = policy.model_copy(
+            update={
+                "hve_audit": policy.hve_audit.model_copy(update={"profile": Profile(args.profile)})
             }
         )
         write_policy(args.file, updated, force=True)
@@ -562,7 +558,6 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             registration = store.get_registration(tenant=tenant, repository=repository)
             if not registration.audit_repository:
                 raise StoreError("repository has no provisioned audit repository")
-            policy = _effective_policy(args, root=root)
             result["remote_retries"] = retry_remote_archives(
                 store,
                 GitHubClient(),
@@ -570,7 +565,14 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 repository=repository,
                 partition=args.partition,
                 root=root,
-                policy=policy,
+                policy_resolver=lambda snapshot: _effective_policy(
+                    args,
+                    root=root,
+                    changed_paths=snapshot.change.changed_files,
+                    labels=snapshot.change.labels,
+                    work_item_type=snapshot.change.work_item_type,
+                    production_impact=snapshot.change.production_impact,
+                ),
             )
         _json(result)
         remote_retries = result.get("remote_retries")

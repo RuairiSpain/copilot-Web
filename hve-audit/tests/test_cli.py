@@ -8,6 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from hve_audit.models import PolicyDocument
+from hve_audit.policy import PolicyEngine, load_policy
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -77,6 +80,12 @@ class CliTests(unittest.TestCase):
             self.assertEqual(updated.returncode, 0, updated.stderr)
             content = policy_path.read_text(encoding="utf-8")
             self.assertIn("profile: critical", content)
+            self.assertNotIn("exception_approvers", content)
+            policy = load_policy(policy_path)
+            organization = PolicyDocument(allowed_repo_overrides={"profile"})
+            self.assertEqual(
+                PolicyEngine().resolve(organization, repository=policy).profile, "critical"
+            )
 
 
 if __name__ == "__main__":

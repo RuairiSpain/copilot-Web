@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,10 +10,9 @@ from hve_audit.archive import finish_operation, push_snapshot
 from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
-    ArtifactKind,
     EffectivePolicy,
+    EvidenceSnapshot,
     OperationRecord,
-    Profile,
 )
 from hve_audit.security import SanitizedFile
 from hve_audit.storage import LocalArchive, StoreError
@@ -51,7 +51,7 @@ def retry_remote_archives(
     repository: str,
     partition: str,
     root: Path,
-    policy: EffectivePolicy,
+    policy_resolver: Callable[[EvidenceSnapshot], EffectivePolicy],
 ) -> dict[str, int | list[str]]:
     completed: list[str] = []
     failed: list[str] = []
@@ -66,39 +66,7 @@ def retry_remote_archives(
                 tenant=tenant,
                 repository=repository,
             )
-            changed_paths = [
-                path.casefold().replace("\\", "/") for path in snapshot.change.changed_files
-            ]
-            infrastructure_changed = any(
-                marker in path
-                for path in changed_paths
-                for marker in (
-                    "infra/",
-                    "infrastructure/",
-                    "terraform",
-                    "bicep",
-                    ".tf",
-                )
-            )
-            snapshot_policy = policy
-            if snapshot.change.production_impact or infrastructure_changed:
-                snapshot_policy = policy.model_copy(
-                    update={
-                        "profile": Profile.CRITICAL,
-                        "criticality": "critical",
-                        "required_artifacts": set(policy.required_artifacts)
-                        | {
-                            ArtifactKind.WORK_ITEM,
-                            ArtifactKind.IMPLEMENTATION_SUMMARY,
-                            ArtifactKind.RESEARCH,
-                            ArtifactKind.PLAN,
-                            ArtifactKind.ARCHITECTURE,
-                            ArtifactKind.REVIEW,
-                            ArtifactKind.SECURITY,
-                            ArtifactKind.TESTS,
-                        },
-                    }
-                )
+            snapshot_policy = policy_resolver(snapshot)
             stored_approvals = (
                 store.list_approvals(
                     tenant=tenant,
