@@ -4,6 +4,17 @@ The phases are ordered by dependency. P0 capabilities are delivered in the
 foundation and governance phases; P1 capabilities follow; P2 integrations are
 optional and must not be required for core governance.
 
+## Current implementation status
+
+The package now contains working local policy, collection, archive, validation,
+recovery, retention, traceability, restoration, and JSON reporting components.
+This is a library/CLI implementation, not a production-ready hosted governance
+control plane. Instant GitHub App/webhook onboarding, protected reusable merge
+checks, authenticated exception approvals, scheduled remote retention,
+multi-organization administration, a web dashboard, and a generative
+investigation agent remain unimplemented. See the project README and
+`.copilot-tracking/hve-audit/implementation.md` for operational limitations.
+
 ## Phase 0 — Project foundation and contracts
 
 - Establish standalone Python packaging, CLI, test/lint/type-check setup, docs,

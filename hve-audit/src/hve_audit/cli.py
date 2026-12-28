@@ -1,30 +1,705 @@
-"""Command-line entry point for HVE Audit IQ."""
+"""Command-line administration for HVE Audit IQ."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+import re
+import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
 
 from hve_audit import __version__
+from hve_audit.archive import (
+    audit_repository_name,
+    create_snapshot,
+    finish_operation,
+    push_snapshot,
+    start_operation,
+)
+from hve_audit.git import GitError, GitRepository
+from hve_audit.github import GitHubClient, GitHubError
+from hve_audit.models import (
+    EffectivePolicy,
+    PolicyDocument,
+    PolicySettings,
+    Profile,
+    RepositoryRegistration,
+)
+from hve_audit.policy import PolicyEngine, PolicyError, load_policy, write_policy
+from hve_audit.recovery import reconcile_local, retry_remote_archives
+from hve_audit.reporting import VIEWS, build_report
+from hve_audit.retention import (
+    apply_local_prune,
+    apply_remote_partition_prune,
+    plan_local_prune,
+    plan_remote_partition_prune,
+)
+from hve_audit.storage import LocalArchive, StoreError
+from hve_audit.traceability import sync_pull_request_events
+from hve_audit.validation import validate_snapshot
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Create the scaffold CLI parser."""
+    """Create the administration CLI parser."""
     parser = argparse.ArgumentParser(
         prog="hve-audit",
         description="GitHub-native evidence-driven SDLC governance.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
-        "--version",
-        action="version",
-        version=f"%(prog)s {__version__}",
+        "--store",
+        type=Path,
+        help="local evidence store (defaults to HVE_AUDIT_HOME or the user data directory)",
     )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    init = commands.add_parser("init", help="create a starter policy file")
+    init.add_argument("--file", type=Path, default=Path(".hve-audit.yaml"))
+    init.add_argument("--profile", choices=[item.value for item in Profile], default="standard")
+    init.add_argument("--force", action="store_true")
+
+    policy = commands.add_parser("policy", help="inspect and validate policy")
+    policy_commands = policy.add_subparsers(dest="policy_command", required=True)
+    for action in ("validate", "get"):
+        command = policy_commands.add_parser(action)
+        command.add_argument("--file", type=Path, default=Path(".hve-audit.yaml"))
+    set_profile = policy_commands.add_parser("set-profile", help="set the local policy profile")
+    set_profile.add_argument("--file", type=Path, default=Path(".hve-audit.yaml"))
+    set_profile.add_argument("--profile", choices=[item.value for item in Profile], required=True)
+
+    onboard = commands.add_parser(
+        "onboard", help="register the current repository or discover an organization"
+    )
+    _add_policy_files(onboard)
+    onboard.add_argument("--root", type=Path, default=Path("."))
+    onboard.add_argument("--organization", help="discover all repositories in this organization")
+    onboard.add_argument("--include-forks", action="store_true")
+    onboard.add_argument("--include-archived", action="store_true")
+    onboard.add_argument(
+        "--provision", action="store_true", help="create or verify its private audit repository"
+    )
+    onboard.add_argument("--partition", choices=["monthly", "annual", "none"], default="monthly")
+
+    offboard = commands.add_parser(
+        "offboard", help="disable governance for a registered repository"
+    )
+    offboard.add_argument("--repository", help="owner/name; defaults to the current Git remote")
+
+    status = commands.add_parser("status", help="show local governance status")
+    status.add_argument(
+        "--tenant", help="GitHub organization or owner; inferred from origin when omitted"
+    )
+
+    archive = commands.add_parser(
+        "archive", help="capture, validate, and optionally upload evidence"
+    )
+    _add_policy_files(archive)
+    archive.add_argument("--root", type=Path, default=Path("."))
+    archive.add_argument("--pull-request", type=int)
+    archive.add_argument("--base-sha")
+    archive.add_argument("--reviewed-commit-sha")
+    archive.add_argument("--test-execution-sha")
+    archive.add_argument("--work-item", action="append", default=[])
+    archive.add_argument("--label", action="append", default=[])
+    archive.add_argument("--work-item-type")
+    archive.add_argument("--production-impact", action="store_true")
+    archive.add_argument("--hve-version")
+    archive.add_argument(
+        "--category",
+        choices=["merged", "unmerged", "abandoned", "failed", "operational"],
+        default="unmerged",
+    )
+    archive.add_argument("--active", action="store_true")
+    archive.add_argument("--protected", action="store_true")
+    archive.add_argument("--upload", action="store_true")
+    archive.add_argument("--partition", choices=["monthly", "annual", "none"], default="monthly")
+
+    validate = commands.add_parser(
+        "validate", help="validate a stored snapshot against current source"
+    )
+    _add_policy_files(validate)
+    validate.add_argument("--root", type=Path, default=Path("."))
+    validate.add_argument("--repository")
+    validate.add_argument("--snapshot-id")
+
+    restore = commands.add_parser("restore", help="restore historical evidence as labeled context")
+    restore.add_argument("snapshot_id")
+    restore.add_argument("--repository")
+    restore.add_argument("--tenant")
+    restore.add_argument("--destination", type=Path, default=Path("."))
+    restore.add_argument("--path", action="append", dest="paths")
+    restore.add_argument("--force", action="store_true")
+
+    reconcile = commands.add_parser(
+        "reconcile", help="inspect local state and retry eligible archives"
+    )
+    _add_policy_files(reconcile)
+    reconcile.add_argument("--root", type=Path, default=Path("."))
+    reconcile.add_argument("--retry-remote", action="store_true")
+    reconcile.add_argument("--partition", choices=["monthly", "annual", "none"], default="monthly")
+
+    retention = commands.add_parser("retention", help="preview or apply local retention")
+    retention_commands = retention.add_subparsers(dest="retention_command", required=True)
+    for action in ("preview", "prune"):
+        command = retention_commands.add_parser(action)
+        _add_policy_files(command)
+        command.add_argument("--root", type=Path, default=Path("."))
+        command.add_argument("--repository")
+        command.add_argument("--apply", action="store_true")
+    for action in ("remote-preview", "remote-prune"):
+        command = retention_commands.add_parser(action)
+        _add_policy_files(command)
+        command.add_argument("--root", type=Path, default=Path("."))
+        command.add_argument("--repository", help="source repository owner/name")
+        command.add_argument("--audit-repository", required=True, help="partition owner/name")
+        command.add_argument("--apply", action="store_true")
+        command.add_argument("--confirm-repository")
+    protect = retention_commands.add_parser("protect", help="protect or unprotect a snapshot")
+    protect.add_argument("snapshot_id")
+    protect.add_argument("--repository")
+    protect.add_argument("--protected", action=argparse.BooleanOptionalAction, default=True)
+
+    exceptions = commands.add_parser("exception", help="inspect recorded governance exceptions")
+    exception_commands = exceptions.add_subparsers(dest="exception_command", required=True)
+    exception_list = exception_commands.add_parser("list")
+    exception_list.add_argument("--repository")
+    exception_list.add_argument("--tenant")
+
+    report = commands.add_parser("report", help="generate an aggregate governance report")
+    report.add_argument("view", choices=sorted(VIEWS))
+    report.add_argument("--tenant")
+
+    investigation = commands.add_parser("investigate", help="search archived evidence locally")
+    investigation.add_argument("query")
+    investigation.add_argument("--tenant")
+    investigation.add_argument("--repository")
+
+    traceability = commands.add_parser(
+        "traceability", help="sync GitHub traceability for a snapshot"
+    )
+    trace_commands = traceability.add_subparsers(dest="trace_command", required=True)
+    sync = trace_commands.add_parser("sync")
+    _add_policy_files(sync)
+    sync.add_argument("snapshot_id")
+    sync.add_argument("--tenant")
+    sync.add_argument("--repository")
+
+    doctor = commands.add_parser("doctor", help="check the local installation and repository")
+    doctor.add_argument("--root", type=Path, default=Path("."))
+
     return parser
 
 
+def _add_policy_files(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--organization-policy", type=Path)
+    parser.add_argument("--central-policy", type=Path)
+    parser.add_argument("--repository-policy", type=Path)
+
+
+def _repository(root: Path, explicit: str | None = None) -> str:
+    return explicit or GitRepository(root).remote_repository()
+
+
+def _tenant(repository: str, explicit: str | None = None) -> str:
+    return explicit or repository.split("/", 1)[0].casefold()
+
+
+def _effective_policy(
+    args: argparse.Namespace,
+    *,
+    root: Path | None = None,
+    changed_paths: list[str] | None = None,
+    labels: list[str] | None = None,
+    work_item_type: str | None = None,
+    production_impact: bool = False,
+) -> EffectivePolicy:
+    organization_path = getattr(args, "organization_policy", None)
+    central_path = getattr(args, "central_policy", None)
+    repository_path = getattr(args, "repository_policy", None)
+    organization = load_policy(organization_path) if organization_path else PolicyDocument()
+    central = load_policy(central_path) if central_path else None
+    if repository_path is None and root is not None:
+        candidate = root / ".hve-audit.yaml"
+        repository_path = candidate if candidate.is_file() else None
+    repository_policy = load_policy(repository_path) if repository_path else None
+    return PolicyEngine().resolve(
+        organization,
+        central,
+        repository_policy,
+        changed_paths=changed_paths,
+        labels=labels,
+        work_item_type=work_item_type,
+        production_impact=production_impact,
+    )
+
+
+def _json(value: Any) -> None:
+    print(json.dumps(value, sort_keys=True, indent=2, default=str))
+
+
+def _local_store(path: Path | None) -> LocalArchive:
+    return LocalArchive(path)
+
+
+def _policy_sha(policy: EffectivePolicy) -> str:
+    payload = json.dumps(policy.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
+    organization = args.organization
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", organization):
+        raise ValueError("organization must be a GitHub owner slug")
+    if args.organization_policy:
+        policy_organization = load_policy(args.organization_policy).organization
+        if policy_organization and policy_organization.casefold() != organization.casefold():
+            raise PolicyError("organization policy does not match the requested organization")
+    client = GitHubClient()
+    policy = _effective_policy(args)
+    registrations = {
+        item.repository.casefold(): item for item in store.list_registrations(tenant=organization)
+    }
+    processed: list[str] = []
+    skipped: list[str] = []
+    failures: list[dict[str, str]] = []
+    repositories = client.list_organization_repositories(organization)
+    for item in repositories:
+        repository = str(item["full_name"])
+        name = repository.split("/", 1)[1]
+        is_audit_repository = re.search(r"-hve-audit(?:-\d{4}(?:-\d{2})?)?$", name, re.IGNORECASE)
+        if (
+            (item.get("fork") is True and not args.include_forks)
+            or (item.get("archived") is True and not args.include_archived)
+            or is_audit_repository
+        ):
+            skipped.append(repository)
+            continue
+        existing = registrations.get(repository.casefold())
+        audit_repository = existing.audit_repository if existing else None
+        try:
+            if args.provision:
+                candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
+                client.ensure_private_repository(
+                    candidate, f"Private HVE Audit evidence for {repository}"
+                )
+                audit_repository = audit_repository or candidate
+            registration = RepositoryRegistration(
+                tenant=organization,
+                repository=repository,
+                audit_repository=audit_repository,
+                policy_sha256=_policy_sha(policy),
+                onboarded_at=datetime.now(UTC),
+            )
+            store.register_repository(registration)
+            processed.append(repository)
+        except (GitHubError, StoreError) as exc:
+            failures.append({"repository": repository, "error": str(exc)})
+    _json(
+        {
+            "organization": organization,
+            "repositories_discovered": len(repositories),
+            "repositories_processed": processed,
+            "repositories_skipped": skipped,
+            "failures": failures,
+            "automatic_discovery_requires_scheduled_workflow": True,
+        }
+    )
+    return 1 if failures else 0
+
+
+def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
+    if args.command == "init":
+        policy = PolicyDocument(hve_audit=PolicySettings(profile=args.profile))
+        write_policy(args.file, policy, force=args.force)
+        print(f"Created policy: {args.file}")
+        return 0
+
+    if args.command == "policy":
+        policy = load_policy(args.file)
+        if args.policy_command == "validate":
+            print(f"Policy valid: {args.file}")
+            return 0
+        if args.policy_command == "get":
+            print(json.dumps(policy.model_dump(mode="json"), sort_keys=True, indent=2))
+            return 0
+        updated = PolicyDocument.model_validate(
+            {
+                **policy.model_dump(mode="python"),
+                "hve_audit": {
+                    **policy.hve_audit.model_dump(mode="python"),
+                    "profile": args.profile,
+                },
+            }
+        )
+        write_policy(args.file, updated, force=True)
+        print(f"Updated profile in {args.file}")
+        return 0
+
+    if store is None:
+        raise ValueError("the local evidence store is not initialized")
+
+    if args.command == "onboard":
+        if args.organization:
+            return _onboard_organization(args, store)
+        root = args.root.resolve(strict=True)
+        repository = _repository(root)
+        tenant = _tenant(repository)
+        policy = _effective_policy(args, root=root)
+        audit_repo = None
+        existing_registrations = store.list_registrations(tenant=tenant)
+        existing = next(
+            (
+                item
+                for item in existing_registrations
+                if item.repository.casefold() == repository.casefold()
+            ),
+            None,
+        )
+        if args.provision:
+            client = GitHubClient()
+            candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
+            client.ensure_private_repository(
+                candidate, f"Private HVE Audit evidence for {repository}"
+            )
+            audit_repo = existing.audit_repository if existing else candidate
+        registration = RepositoryRegistration(
+            tenant=tenant,
+            repository=repository,
+            audit_repository=audit_repo,
+            policy_sha256=_policy_sha(policy),
+            onboarded_at=datetime.now(UTC),
+        )
+        store.register_repository(registration)
+        _json(registration.model_dump(mode="json"))
+        return 0
+
+    if args.command == "offboard":
+        root = Path(".").resolve(strict=True)
+        repository = _repository(root, args.repository)
+        registration = store.offboard_repository(tenant=_tenant(repository), repository=repository)
+        _json(registration.model_dump(mode="json"))
+        return 0
+
+    if args.command == "status":
+        root = Path(".").resolve(strict=True)
+        tenant = args.tenant
+        if tenant is None:
+            tenant = _tenant(_repository(root))
+        registrations = store.list_registrations(tenant=tenant)
+        _json(
+            {
+                "tenant": tenant,
+                "repositories": [
+                    {
+                        **item.model_dump(mode="json"),
+                        "snapshot_count": len(
+                            store.list_snapshots(tenant=tenant, repository=item.repository)
+                        ),
+                        "incomplete_operations": len(
+                            store.incomplete_operations(tenant=tenant, repository=item.repository)
+                        ),
+                    }
+                    for item in registrations
+                ],
+            }
+        )
+        return 0
+
+    if args.command == "archive":
+        root = args.root.resolve(strict=True)
+        repository = _repository(root)
+        tenant = _tenant(repository)
+        git = GitRepository(root)
+        changed = git.changed_files(args.base_sha) if args.base_sha else []
+        policy = _effective_policy(
+            args,
+            root=root,
+            changed_paths=changed,
+            labels=args.label,
+            work_item_type=args.work_item_type,
+            production_impact=args.production_impact,
+        )
+        if not policy.enabled:
+            raise PolicyError("governance is disabled for this repository")
+        operation = start_operation(
+            store, tenant=tenant, repository=repository, operation="archive"
+        )
+        snapshot_id: str | None = None
+        try:
+            client = GitHubClient() if args.upload else None
+            snapshot, validation = create_snapshot(
+                root=root,
+                tenant=tenant,
+                repository_name=repository,
+                policy=policy,
+                store=store,
+                pull_request_number=args.pull_request,
+                base_sha=args.base_sha,
+                reviewed_commit_sha=args.reviewed_commit_sha,
+                test_execution_sha=args.test_execution_sha,
+                work_item_ids=args.work_item,
+                labels=args.label,
+                work_item_type=args.work_item_type,
+                production_impact=args.production_impact,
+                hve_version=args.hve_version,
+                category=args.category,
+                active=args.active,
+                protected=args.protected,
+                github_client=client,
+            )
+            snapshot_id = snapshot.snapshot_id
+            remote = None
+            if client is not None and validation["valid"]:
+                remote = push_snapshot(snapshot, store, client, partition=args.partition)
+            final_operation = finish_operation(
+                store,
+                operation,
+                state="completed" if remote or client is None else "failed",
+                snapshot_id=snapshot.snapshot_id,
+                error_code=None if remote or client is None else "evidence_validation_failed",
+                error_message=None
+                if remote or client is None
+                else "evidence validation failed; upload blocked",
+            )
+        except (GitHubError, StoreError, GitError, ValueError) as exc:
+            finish_operation(
+                store,
+                operation,
+                state="failed",
+                snapshot_id=snapshot_id,
+                error_code=getattr(exc, "code", "archive_failed"),
+                error_message=str(exc)[:500],
+            )
+            raise
+        _json(
+            {
+                "snapshot": snapshot.model_dump(mode="json"),
+                "validation": validation,
+                "remote": remote,
+                "operation": final_operation.model_dump(mode="json"),
+            }
+        )
+        return 0 if validation["valid"] and (client is None or remote) else 1
+
+    if args.command == "validate":
+        root = args.root.resolve(strict=True)
+        repository = _repository(root, args.repository)
+        tenant = _tenant(repository)
+        snapshots = store.list_snapshots(tenant=tenant, repository=repository)
+        if args.snapshot_id:
+            snapshot = store.get_snapshot(args.snapshot_id, tenant=tenant, repository=repository)
+        elif snapshots:
+            snapshot = snapshots[-1]
+        else:
+            raise StoreError("no local evidence snapshots found for this repository")
+        policy = _effective_policy(args, root=root, changed_paths=snapshot.change.changed_files)
+        report = validate_snapshot(
+            snapshot,
+            policy,
+            GitRepository(root),
+            store,
+            expected_repository=repository,
+            approvals=store.list_approvals(
+                tenant=tenant,
+                repository=repository,
+                pull_request_number=snapshot.change.pull_request_number,
+            )
+            or None,
+        )
+        store.save_validation_report(report, tenant=tenant)
+        _json(report.model_dump(mode="json"))
+        return 0 if report.valid else 1
+
+    if args.command == "restore":
+        tenant = args.tenant
+        repository = args.repository
+        if repository is None:
+            repository = GitRepository(Path(".")).remote_repository()
+        tenant = _tenant(repository, tenant)
+        snapshot = store.get_snapshot(args.snapshot_id, tenant=tenant, repository=repository)
+        restored = store.restore(
+            snapshot,
+            args.destination,
+            selected_paths=set(args.paths) if args.paths else None,
+            force=args.force,
+        )
+        _json(
+            {
+                "snapshot_id": snapshot.snapshot_id,
+                "restored_paths": [str(path) for path in restored],
+            }
+        )
+        return 0
+
+    if args.command == "reconcile":
+        root = args.root.resolve(strict=True)
+        repository = _repository(root)
+        tenant = _tenant(repository)
+        result: dict[str, Any] = reconcile_local(store, tenant=tenant, repository=repository)
+        if args.retry_remote:
+            registration = store.get_registration(tenant=tenant, repository=repository)
+            if not registration.audit_repository:
+                raise StoreError("repository has no provisioned audit repository")
+            policy = _effective_policy(args, root=root)
+            result["remote_retries"] = retry_remote_archives(
+                store,
+                GitHubClient(),
+                tenant=tenant,
+                repository=repository,
+                partition=args.partition,
+                root=root,
+                policy=policy,
+            )
+        _json(result)
+        return 1 if result.get("missing_or_corrupt_artifacts") else 0
+
+    if args.command == "retention":
+        if args.retention_command == "protect":
+            root = Path(".").resolve(strict=True)
+            repository = _repository(root, args.repository)
+            tenant = _tenant(repository)
+            _json(
+                store.set_snapshot_protection(
+                    args.snapshot_id,
+                    tenant=tenant,
+                    repository=repository,
+                    protected=args.protected,
+                ).model_dump(mode="json")
+            )
+            return 0
+        root = args.root.resolve(strict=True)
+        if args.retention_command in {"remote-preview", "remote-prune"}:
+            source_repository = _repository(root, args.repository)
+            policy = _effective_policy(args, root=root)
+            client = GitHubClient()
+            plan = plan_remote_partition_prune(
+                client,
+                args.audit_repository,
+                policy,
+            )
+            result = {
+                "audit_repository": plan.repository,
+                "expired_snapshot_ids": list(plan.snapshot_ids),
+                "protected_snapshot_ids": list(plan.protected_snapshot_ids),
+                "delete_repository": plan.delete_repository,
+                "source_repository": source_repository,
+                "applied": False,
+            }
+            if args.retention_command == "remote-prune" and args.apply:
+                result.update(
+                    apply_remote_partition_prune(
+                        client,
+                        plan,
+                        apply=True,
+                        confirm_repository=args.confirm_repository,
+                    )
+                )
+            _json(result)
+            return 0
+
+        repository = _repository(root, args.repository)
+        tenant = _tenant(repository)
+        policy = _effective_policy(args, root=root)
+        plan = plan_local_prune(
+            store,
+            policy,
+            tenant=tenant,
+            repository=repository,
+        )
+        result = {
+            "repository": plan.repository,
+            "tenant": plan.tenant,
+            "expired_snapshot_ids": list(plan.snapshot_ids),
+            "protected_snapshot_ids": list(plan.protected_snapshot_ids),
+            "applied": False,
+        }
+        if args.retention_command == "prune" and args.apply:
+            result.update(apply_local_prune(store, plan, apply=True))
+        _json(result)
+        return 0
+
+    if args.command == "exception":
+        repository = args.repository
+        tenant = args.tenant
+        if repository is None:
+            repository = GitRepository(Path(".")).remote_repository()
+        tenant = _tenant(repository, tenant)
+        _json(
+            [
+                item.model_dump(mode="json")
+                for item in store.list_exceptions(tenant=tenant, repository=repository)
+            ]
+        )
+        return 0
+
+    if args.command == "report":
+        tenant = args.tenant
+        if tenant is None:
+            tenant = _tenant(GitRepository(Path(".")).remote_repository())
+        _json(build_report(store, tenant=tenant, view=args.view))
+        return 0
+
+    if args.command == "investigate":
+        tenant = args.tenant
+        if tenant is None:
+            tenant = _tenant(GitRepository(Path(".")).remote_repository())
+        _json(store.search(args.query, tenant=tenant, repository=args.repository))
+        return 0
+
+    if args.command == "traceability":
+        root = Path(".").resolve(strict=True)
+        repository = _repository(root, args.repository)
+        tenant = _tenant(repository, args.tenant)
+        snapshot = store.get_snapshot(args.snapshot_id, tenant=tenant, repository=repository)
+        policy = _effective_policy(args, root=root)
+        _json(
+            sync_pull_request_events(
+                GitHubClient(),
+                store,
+                snapshot,
+                policy,
+                tenant=tenant,
+                git_repository=GitRepository(root),
+            )
+        )
+        return 0
+
+    if args.command == "doctor":
+        root = args.root.resolve(strict=True)
+        result: dict[str, Any] = {"version": __version__, "root": str(root), "checks": []}
+        git = GitRepository(root)
+        result["repository"] = git.remote_repository()
+        result["head_sha"] = git.commit_sha()
+        result["checks"].append({"name": "git", "status": "ok"})
+        store.list_registrations(tenant=_tenant(result["repository"]))
+        result["checks"].append({"name": "local_store", "status": "ok"})
+        _json(result)
+        return 0
+
+    raise ValueError(f"unsupported command: {args.command}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the CLI scaffold."""
+    """Run the command-line interface."""
     parser = build_parser()
-    parser.parse_args(argv)
-    parser.print_help()
-    return 0
+    args = parser.parse_args(argv)
+    try:
+        store = _local_store(args.store) if args.command not in {"init", "policy"} else None
+        return _handle(args, store)
+    except (
+        GitError,
+        GitHubError,
+        PolicyError,
+        StoreError,
+        ValidationError,
+        ValueError,
+        OSError,
+    ) as exc:
+        print(f"hve-audit: error: {exc}", file=sys.stderr)
+        return 2

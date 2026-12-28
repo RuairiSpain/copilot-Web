@@ -1,0 +1,393 @@
+"""GitHub-backed approvals, security findings, work items, tests, and releases."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import quote
+
+from hve_audit.git import GitError, GitRepository
+from hve_audit.github import GitHubClient, GitHubError
+from hve_audit.models import (
+    ApprovalRecord,
+    EffectivePolicy,
+    EvidenceSnapshot,
+    SecurityFinding,
+    TraceLink,
+)
+from hve_audit.storage import LocalArchive, artifact_kind_for_path
+
+
+def _stable_id(*parts: str) -> str:
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:24]
+
+
+def _review_roles(login: str, policy: EffectivePolicy) -> set[str]:
+    matches = {
+        role
+        for role, users in policy.approval_roles.items()
+        if login.casefold() in {user.casefold() for user in users}
+    }
+    if "pr_reviewer" in policy.approval_roles:
+        if login.casefold() in {user.casefold() for user in policy.approval_roles["pr_reviewer"]}:
+            matches.add("pr_reviewer")
+    else:
+        matches.add("pr_reviewer")
+    return matches
+
+
+def sync_pull_request_events(
+    client: GitHubClient,
+    store: LocalArchive,
+    snapshot: EvidenceSnapshot,
+    policy: EffectivePolicy,
+    *,
+    tenant: str,
+    git_repository: GitRepository,
+) -> dict[str, int | str]:
+    repository = snapshot.source.repository
+    pull_number = snapshot.change.pull_request_number
+    source_tree_hash = snapshot.metadata.get("source_tree_hash", "")
+    if pull_number is None:
+        raise ValueError("pull request traceability requires a pull request number")
+    counts = {"approvals": 0, "issues": 0, "test_runs": 0, "releases": 0}
+    collected_approvals = collect_approvals(
+        client,
+        git_repository,
+        repository_name=repository,
+        pull_request_number=pull_number,
+        final_head_sha=snapshot.change.final_head_sha,
+        source_tree_hash=source_tree_hash,
+        files=[(artifact.path, artifact.sha256) for artifact in snapshot.artifacts],
+        policy=policy,
+    )
+    approvals = {
+        (
+            approval.github_review_id,
+            approval.approver.casefold(),
+            approval.role,
+            approval.approved_at,
+        ): approval
+        for approval in (*snapshot.approvals, *collected_approvals)
+    }
+    for approval in approvals.values():
+        store.save_approval(approval, tenant=tenant, repository=repository)
+        store.save_trace_link(
+            TraceLink(
+                link_id=_stable_id(
+                    tenant,
+                    repository,
+                    "approval",
+                    str(approval.github_review_id or approval.approved_at.isoformat()),
+                    approval.role,
+                ),
+                tenant=tenant,
+                repository=repository,
+                relation="approval",
+                source_id=f"PR-{pull_number}",
+                target_id=str(approval.github_review_id or approval.approver),
+                source_sha256=approval.artifact_sha256,
+                recorded_at=datetime.now(UTC),
+                recorded_by="github-reviews",
+                verified=(
+                    approval.review_state == "approved"
+                    and approval.source_commit_sha == snapshot.change.final_head_sha
+                ),
+            )
+        )
+        counts["approvals"] += 1
+    issues_enabled = policy.integrations.github_issues
+    for work_item in snapshot.change.work_item_ids:
+        match = re.fullmatch(r"(?:[A-Za-z0-9_.-]+#)?#?(\d+)", work_item.strip())
+        if issues_enabled and match:
+            number = int(match.group(1))
+            owner, name = repository.split("/", 1)
+            try:
+                _, issue = client.request(
+                    "GET",
+                    f"/repos/{quote(owner)}/{quote(name)}/issues/{number}",
+                )
+            except GitHubError as exc:
+                if exc.status not in {403, 404}:
+                    raise
+                issue = None
+            if issue:
+                target = str(issue.get("html_url", ""))
+                verified = bool(target and issue.get("number") == number)
+            else:
+                target = work_item
+                verified = False
+        else:
+            target = work_item
+            verified = False
+        link = TraceLink(
+            link_id=_stable_id(tenant, repository, "work_item", work_item, target),
+            tenant=tenant,
+            repository=repository,
+            relation="work_item",
+            source_id=f"PR-{pull_number}",
+            target_id=target,
+            source_sha256=None,
+            recorded_at=datetime.now(UTC),
+            recorded_by="hve-audit",
+            verified=verified,
+        )
+        store.save_trace_link(link)
+        if verified:
+            counts["issues"] += 1
+
+    if policy.integrations.actions:
+        try:
+            runs = client.list_workflow_runs(repository, head_sha=snapshot.change.final_head_sha)
+        except GitHubError as exc:
+            if exc.status not in {403, 404, 410}:
+                raise
+            counts["actions"] = f"unavailable (HTTP {exc.status})"
+            runs = []
+        for run in runs:
+            run_id = str(run.get("id", ""))
+            conclusion = str(run.get("conclusion") or "in_progress")
+            if not run_id:
+                continue
+            store.save_trace_link(
+                TraceLink(
+                    link_id=_stable_id(tenant, repository, "test_run", run_id),
+                    tenant=tenant,
+                    repository=repository,
+                    relation="test",
+                    source_id=snapshot.change.final_head_sha,
+                    target_id=run_id,
+                    source_sha256=source_tree_hash or None,
+                    recorded_at=datetime.now(UTC),
+                    recorded_by="github-actions",
+                    verified=conclusion == "success",
+                )
+            )
+            counts["test_runs"] += 1
+
+    if policy.integrations.releases:
+        try:
+            releases = client.list_releases(repository)
+        except GitHubError as exc:
+            if exc.status not in {403, 404, 410}:
+                raise
+            counts["release_status"] = f"unavailable (HTTP {exc.status})"
+            releases = []
+        for release in releases:
+            tag = release.get("tag_name")
+            release_id = release.get("id")
+            release_url = release.get("html_url")
+            if not tag or not release_id:
+                continue
+            resolved_sha, verified = _tag_commit_matches(
+                client, repository, str(tag), snapshot.change.final_head_sha
+            )
+            store.save_trace_link(
+                TraceLink(
+                    link_id=_stable_id(tenant, repository, "release", str(release_id)),
+                    tenant=tenant,
+                    repository=repository,
+                    relation="release",
+                    source_id=snapshot.change.final_head_sha,
+                    target_id=str(release_url or tag),
+                    source_sha256=source_tree_hash or None,
+                    recorded_at=datetime.now(UTC),
+                    recorded_by="github-releases",
+                    verified=verified and resolved_sha == snapshot.change.final_head_sha,
+                )
+            )
+            if verified:
+                counts["releases"] += 1
+    return counts
+
+
+def collect_approvals(
+    client: GitHubClient,
+    repository: GitRepository,
+    *,
+    repository_name: str,
+    pull_request_number: int,
+    final_head_sha: str,
+    source_tree_hash: str,
+    files: list[tuple[str, str]],
+    policy: EffectivePolicy,
+) -> list[ApprovalRecord]:
+    if pull_request_number < 1:
+        raise ValueError("pull request number must be positive")
+    plan_hashes = sorted(
+        digest for path, digest in files if artifact_kind_for_path(path).value == "plan"
+    )
+    reviews = client.list_reviews(repository_name, pull_request_number)
+    records: list[ApprovalRecord] = []
+    for review in reviews:
+        user = review.get("user") or {}
+        login = user.get("login")
+        commit_sha = review.get("commit_id")
+        submitted_at = review.get("submitted_at")
+        state = str(review.get("state", "")).casefold()
+        if not login or not commit_sha or not submitted_at:
+            continue
+        review_state = {
+            "approved": "approved",
+            "changes_requested": "changes_requested",
+            "commented": "commented",
+        }.get(state)
+        if review_state is None:
+            continue
+        try:
+            reviewed_at = datetime.fromisoformat(submitted_at.replace("Z", "+00:00"))
+            review_id = int(review["id"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        try:
+            reviewed_tree_hash = (
+                source_tree_hash
+                if commit_sha == final_head_sha
+                else repository.source_tree_hash(str(commit_sha))
+            )
+        except GitError:
+            reviewed_tree_hash = "0" * 64
+        roles = _review_roles(str(login), policy)
+        for role in sorted(roles):
+            if role in {"technical_lead", "architect"} and plan_hashes:
+                artifact_hash = plan_hashes[0]
+            else:
+                artifact_hash = reviewed_tree_hash
+            records.append(
+                ApprovalRecord(
+                    approver=str(login),
+                    role=role,
+                    approved_at=reviewed_at,
+                    artifact_sha256=artifact_hash,
+                    source_commit_sha=commit_sha,
+                    pull_request_number=pull_request_number,
+                    review_state=review_state,  # type: ignore[arg-type]
+                    github_review_id=review_id,
+                )
+            )
+    return records
+
+
+def sync_security_findings(
+    client: GitHubClient,
+    store: LocalArchive,
+    repository: str,
+    *,
+    tenant: str,
+    policy: EffectivePolicy,
+) -> dict[str, str | int]:
+    enabled = {
+        "code_scanning": policy.integrations.code_scanning,
+        "secret_scanning": policy.integrations.secret_scanning,
+        "dependabot": policy.integrations.dependabot,
+    }
+    result: dict[str, str | int] = {}
+    for kind, is_enabled in enabled.items():
+        if not is_enabled:
+            result[kind] = "disabled"
+            continue
+        try:
+            alerts = client.list_security_alerts(repository, kind)
+        except GitHubError as exc:
+            if exc.status not in {403, 404, 410}:
+                raise
+            unavailable = SecurityFinding(
+                finding_id=f"unavailable:{kind}",
+                tenant=tenant,
+                repository=repository,
+                source=kind,  # type: ignore[arg-type]
+                severity="unknown",
+                state="unavailable",
+                title=f"{kind.replace('_', ' ')} data unavailable (HTTP {exc.status})",
+            )
+            store.save_finding(unavailable)
+            result[kind] = "unavailable"
+            continue
+        for alert in alerts:
+            finding = _finding_from_alert(kind, tenant, repository, alert)
+            store.save_finding(finding)
+        result[kind] = len(alerts)
+    return result
+
+
+def _finding_from_alert(
+    kind: str, tenant: str, repository: str, alert: dict[str, Any]
+) -> SecurityFinding:
+    number = str(alert.get("number") or alert.get("id") or "")
+    if kind == "code_scanning":
+        rule = alert.get("rule") or {}
+        severity = (rule.get("severity") or "unknown").casefold()
+        state = (alert.get("state") or "open").casefold()
+        title = str(rule.get("description") or "Code scanning alert")
+        url = alert.get("html_url")
+    elif kind == "secret_scanning":
+        severity = "high"
+        state = (alert.get("state") or "open").casefold()
+        title = f"Secret scanning alert: {alert.get('secret_type', 'unknown type')}"
+        url = alert.get("html_url")
+    else:
+        vulnerability = alert.get("security_vulnerability") or {}
+        severity = (vulnerability.get("severity") or "unknown").casefold()
+        state = (alert.get("state") or "open").casefold()
+        package = (alert.get("dependency") or {}).get("package") or {}
+        title = f"Dependency alert: {package.get('name', 'unknown package')}"
+        url = alert.get("html_url")
+
+    normalized_state = {
+        "open": "open",
+        "dismissed": "dismissed",
+        "fixed": "fixed",
+        "resolved": "closed",
+    }.get(state, "unavailable")
+    normalized_severity = (
+        severity if severity in {"critical", "high", "medium", "low", "warning"} else "unknown"
+    )
+    return SecurityFinding(
+        finding_id=f"{kind}:{number}",
+        tenant=tenant,
+        repository=repository,
+        source=kind,  # type: ignore[arg-type]
+        severity=normalized_severity,  # type: ignore[arg-type]
+        state=normalized_state,  # type: ignore[arg-type]
+        title=title[:500],
+        url=str(url) if url else None,
+        first_seen=_parse_date(alert.get("created_at")),
+        resolved_at=_parse_date(alert.get("fixed_at") or alert.get("resolved_at")),
+    )
+
+
+def _parse_date(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _tag_commit_matches(
+    client: GitHubClient, repository: str, tag: str, commit_sha: str
+) -> tuple[str | None, bool]:
+    owner, name = repository.split("/", 1)
+    path = f"/repos/{quote(owner)}/{quote(name)}/git/ref/tags/{quote(tag, safe='')}"
+    try:
+        _, reference = client.request("GET", path)
+    except GitHubError as exc:
+        if exc.status in {403, 404}:
+            return None, False
+        raise
+    obj = reference.get("object") or {}
+    sha = obj.get("sha")
+    if obj.get("type") == "tag" and sha:
+        try:
+            _, annotated = client.request(
+                "GET", f"/repos/{quote(owner)}/{quote(name)}/git/tags/{quote(sha)}"
+            )
+            sha = (annotated.get("object") or {}).get("sha")
+        except GitHubError as exc:
+            if exc.status in {403, 404}:
+                return None, False
+            raise
+    return (str(sha) if sha else None), bool(sha == commit_sha)

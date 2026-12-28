@@ -1,0 +1,33 @@
+name: HVE Audit organization onboarding
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover-and-onboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install HVE Audit
+        run: python -m pip install ./hve-audit
+      - name: Discover repositories and provision evidence archives
+        env:
+          GH_TOKEN: ${{ secrets.HVE_AUDIT_GITHUB_TOKEN }}
+          HVE_AUDIT_ORGANIZATION: ${{ vars.HVE_AUDIT_ORGANIZATION }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$HVE_AUDIT_ORGANIZATION" ]; then
+            echo "Configure HVE_AUDIT_GITHUB_TOKEN and HVE_AUDIT_ORGANIZATION." >&2
+            exit 1
+          fi
+          hve-audit onboard \
+            --organization "$HVE_AUDIT_ORGANIZATION" \
+            --organization-policy ./hve-audit/policies/default.yaml \
+            --provision
