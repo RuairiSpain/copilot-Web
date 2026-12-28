@@ -1,0 +1,59 @@
+name: unified-ai-finops-ci
+
+on:
+  push:
+    paths:
+      - "Focused-AI-FinOps/**"
+      - ".github/workflows/unified-ai-finops-ci.yml"
+  pull_request:
+    paths:
+      - "Focused-AI-FinOps/**"
+      - ".github/workflows/unified-ai-finops-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: Focused-AI-FinOps
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.16"
+      - run: uv python install ${{ matrix.python }}
+      - run: uv lock --check
+      - run: uv sync --frozen --python ${{ matrix.python }}
+      - run: uv run ruff check src tests
+      - run: uv run ruff format --check src tests
+      - run: uv run pytest
+      - run: uv build
+
+  spark-delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SPARK_LOCAL_IP: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.16"
+      - run: uv python install 3.11
+      - run: uv sync --frozen --python 3.11
+      - run: >-
+          uv run --frozen --with pyspark==3.5.8 --with delta-spark==3.2.1
+          pytest tests/test_fabric_delta.py tests/test_delta_integration.py

@@ -1,0 +1,25 @@
+role 'Scoped Reader'
+	modelPermission: read
+
+	tablePermission 'Scope Grants' = [principal_name] = USERPRINCIPALNAME()
+
+	tablePermission Usage =
+			VAR TenantKey = Usage[tenant_security_key]
+			VAR CenterKey = Usage[cost_center_security_key]
+			VAR Principal = USERPRINCIPALNAME ()
+			RETURN
+			    NOT ISBLANK ( Principal )
+			        && COUNTROWS (
+			            FILTER (
+			                'Scope Grants',
+			                'Scope Grants'[principal_name] = Principal
+			                    && 'Scope Grants'[tenant_security_key] = TenantKey
+			                    && IF (
+			                        ISBLANK ( CenterKey ),
+			                        'Scope Grants'[allow_unallocated]
+			                            && ISBLANK ( 'Scope Grants'[cost_center_security_key] ),
+			                        NOT 'Scope Grants'[allow_unallocated]
+			                            && 'Scope Grants'[cost_center_security_key] = CenterKey
+			                    )
+			            )
+			        ) > 0

@@ -17,7 +17,8 @@ repository; the idea comes from that project.
  /egm-implement       packet plan -> implementers + test writer in parallel -> checks -> diff review, security review, fault injection -> independent verifier
 ```
 
-Use it when a change needs design decisions. For a small, clear fix, skip it.
+This optional workflow does not replace the repository-wide HVE process in
+`AGENTS.md`. For a small, clear fix, skip it.
 
 ### Start
 
@@ -69,6 +70,7 @@ scripts/sync-egm-copilot.sh --check  # fail if stale, for CI
 ## Limits
 
 - A review needs a harness that can start fresh subagents. If it cannot, `egm-plan` stops instead of reviewing in the main session.
+- Custom agent availability depends on the active harness and session. If the `egm-*` agents cannot be invoked, the required independent reviews cannot be verified; report them as not run.
 - Reviewer output is advice. The Elephant checks claims that cite code, and you decide what changes.
 - Neither skill commits, pushes or opens a pull request unless you ask.
 - `egm-plan` uses the existing `researcher` agent to verify external facts before drafting, if it is installed. It is not part of this set.

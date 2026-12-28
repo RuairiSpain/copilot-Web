@@ -29,3 +29,8 @@ __pycache__/
 
 # Price cache written by internal/cost tests
 foundry-doctor/internal/cost/.foundry-doctor/
+
+# HVE Core's local project snapshot and personal settings
+.hve-core/
+.hve-core-stage-*/
+.github/copilot/settings.local.json
