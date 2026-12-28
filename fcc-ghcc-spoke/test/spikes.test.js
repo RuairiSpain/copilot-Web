@@ -150,3 +150,12 @@ test('recorded findings also drop user ids, user fields and the user a user-scop
     assert.equal(out.resources[1].name, 'acme/api');
     assert.deepEqual(out.body.users, ['[personal data removed]', '[personal data removed]']);
 });
+
+test('recorded findings drop a login that a spike flattened into text such as User:ada', function () {
+    var out = harness.scrub({
+        resourcesB: ['User:ada', 'Org:acme', 'Repo:acme/api'],
+        summary: 'moved User:linus, then User:grace; Org:acme stayed'
+    });
+    assert.deepEqual(out.resourcesB, ['User:[personal data removed]', 'Org:acme', 'Repo:acme/api']);
+    assert.equal(out.summary, 'moved User:[personal data removed], then User:[personal data removed]; Org:acme stayed');
+});

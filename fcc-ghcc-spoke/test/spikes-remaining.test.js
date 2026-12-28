@@ -23,7 +23,7 @@ test('org-as-resource: org and a finer user assignment coexist', async function 
         assert.equal(r.verdict, 'accepted');
         assert.equal(r.details.coexist, true);
         assert.deepEqual(r.details.resourcesA, ['Org:acme']);
-        assert.deepEqual(r.details.resourcesB, ['User:ada']);
+        assert.deepEqual(r.details.resourcesB, ['User:[personal data removed]'], 'the saved finding keeps the kind of resource, not the login');
         assert.match(r.details.manualStep, /usage report/);
         clean(mock);
     });

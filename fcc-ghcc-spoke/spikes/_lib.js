@@ -18,13 +18,15 @@ var LOCAL_HOSTS = { '127.0.0.1': true, 'localhost': true, '[::1]': true };
 /* Keys whose values identify a person. Recorded findings keep the shape of these fields but not the value. */
 var PERSONAL_KEYS = /^(email|actor|actor_id|actor_login|actor_ip|actor_location|login|username|user|user_id|ip|user_agent)$/i;
 var REMOVED = '[personal data removed]';
+/* Some spikes flatten resources to text such as User:ada before saving, so a login can sit inside a string. */
+var FLAT_USER = /\bUser:[^\s,;"']+/g;
 var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /* Deep copy with personal fields and anything shaped like an email replaced. */
 function scrub(value) {
     var out, k;
     if (typeof value === 'string') {
-        return value.replace(EMAIL, '[email]');
+        return value.replace(EMAIL, '[email]').replace(FLAT_USER, 'User:' + REMOVED);
     }
     if (value === null || typeof value !== 'object') {
         return value;
