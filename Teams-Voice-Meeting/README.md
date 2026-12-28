@@ -37,14 +37,18 @@ infra/deploy.sh --mode calendar --name tvm --agent-mailbox agent@contoso.com \
     --callback-url https://bot.contoso.com/api/calling
 ```
 
-This creates an Entra app that requests the Graph application permissions `Calendars.Read` and `Calls.JoinGroupCall.All`,
-an Azure Bot whose calling webhook is your callback URL, and `.env.calendar` (holds a client secret, git-ignored).
-You host `teams-voice run` behind the callback URL; it listens on port 8080.
+This creates an Entra app that requests the Graph application permission `Calls.JoinGroupCall.All`, an Azure Bot whose
+calling webhook is your callback URL, and `.env.calendar` (holds a client secret, git-ignored; it is reused only when its
+app and tenant IDs match the deployment). You host `teams-voice run` behind the callback URL; it listens on port 8080 and
+refuses to start without `CALLBACK_URL`.
 
-**Order matters.** `Calendars.Read` as an application permission can read every mailbox in the tenant. The script
-therefore does **not** grant admin consent unless you pass `--grant-consent`. First an Exchange admin limits the app
-to the agent mailbox (application access policy or RBAC for Applications) and sets the mailbox to auto-accept
-invites. Only then should a tenant admin grant consent.
+**Reading the agent's calendar, and why it is not an Entra permission by default.** An Entra `Calendars.Read` application
+grant can read every mailbox in the tenant, and Exchange RBAC for Applications is additive with it, so granting both
+leaves the RBAC scope with no effect. The script therefore requests **no** calendar permission from Entra unless you pass
+`--entra-calendar-read`. The default route: an Exchange admin grants calendar read on the agent mailbox only, through
+[RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), and sets the mailbox to
+auto-accept invites. With `--entra-calendar-read`, create an application access policy for the mailbox before anyone grants
+consent. Consent is never granted unless you pass `--grant-consent`.
 
 **The scheduler skips meetings whose tenant cannot be verified as local** (anyone who can invite the mailbox could
 otherwise send the agent into any meeting). It compares the tenant ID in long join URLs with `GRAPH_TENANT_ID`;
@@ -58,9 +62,14 @@ What `teams-voice calendar run` does, every `POLL_SECONDS`:
 2. Keeps Teams meetings that are not cancelled and not declined.
 3. Parses the join URL (long `meetup-join` or short `/meet/<id>?p=` form, the two forms the Microsoft EchoBot sample accepts)
    and posts a join request to Graph.
-4. Attempts to leave `LEAVE_AFTER_END_SECONDS` after the scheduled end; failed requests are retried on later ticks.
-   State is kept in `.calendar-state.json` so a normal restart neither rejoins nor forgets to leave. A crash between
-   a successful join and saving the state can still cause a duplicate join.
+4. Confirms the call reached `established` (a call ID only means Graph accepted the request; a call that ends first is
+   retried up to `MAX_JOIN_ATTEMPTS`), and sends Graph a `keepAlive` every 15 minutes, because Graph drops a call that has had
+   no request for 45 minutes. Both continue when the calendar read fails.
+5. Attempts to leave `LEAVE_AFTER_END_SECONDS` after the scheduled end; failed requests are retried on later ticks. A meeting
+   is tracked by its calendar event ID, so rescheduling does not cause a second join, and an extended end time is picked up.
+   Meetings skipped by the tenant guard are re-checked each poll, so changing the policy takes effect without clearing state.
+   State is kept in `.calendar-state.json` so a normal restart neither rejoins nor forgets to leave. A crash between a
+   successful join and saving the state can still cause a duplicate join.
 
 Other commands: `teams-voice calendar list` shows the meetings it sees; `teams-voice calendar join-url <url>` joins one now.
 
@@ -70,7 +79,7 @@ Windows with a public IP, ports and a certificate) bridging 16 kHz PCM audio to 
 Until it is, use calendar mode to prove the scheduling and join, or use `invite` mode for a working voice.
 
 **Unverified in calendar mode:** the organizer-meeting join body (built the way the EchoBot sample does), whether the
-callback must authenticate Graph's notifications (this MVP does not authenticate them and only logs them), the
+callback must authenticate Graph's notifications (this MVP does not authenticate them and only logs them; the receiver bounds its memory, times out stalled clients and answers malformed payloads with 400, but it is still a public unauthenticated endpoint), the `keepAlive` request and its interval, the
 permission set a real tenant needs, and Entra Agent ID mailboxes (any mailbox you can read with `Calendars.Read` works).
 
 ## Deploy (invite mode)
