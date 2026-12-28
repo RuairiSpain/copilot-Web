@@ -530,7 +530,7 @@ class Store:
                     SELECT TOP (1) * FROM kpi.notification WITH (ROWLOCK, UPDLOCK, READPAST)
                     WHERE state = 'queued' AND next_attempt_at <= ? ORDER BY next_attempt_at)
                 UPDATE due SET state = 'processing', attempts = attempts + 1, lease_until = ?,
-                    operation_id = ?, updated_at = ?
+                    operation_id = ?, updated_at = ?, status_poll_order = NULL
                 OUTPUT inserted.notification_id, inserted.attempts
                 """,
                 (at, _naive(now + timedelta(seconds=lease_seconds)), str(uuid4()), at),
@@ -557,9 +557,12 @@ class Store:
         poll_order: bool = False,
     ) -> list[Message]:
         with self.transaction() as cursor:
+            condition = "item.state = ? AND item.updated_at <= ?"
+            if poll_order:
+                condition += " AND item.status_poll_order IS NOT NULL"
             return self._messages(
                 cursor,
-                "item.state = ? AND item.updated_at <= ?",
+                condition,
                 str(state),
                 _naive(updated_before),
                 limit=limit,
@@ -569,12 +572,10 @@ class Store:
     def poll_first(self) -> DeliveryState:
         rows = self.query(
             """
-            SELECT state, MAX(status_poll_order) FROM kpi.notification
-            WHERE state IN ('provider_submission_unknown', 'accepted')
-            GROUP BY state
+            SELECT state, last_order FROM kpi.notification_poll_turn
             """
         )
-        orders = {row[0]: row[1] or 0 for row in rows}
+        orders = {row[0]: row[1] for row in rows}
         return min(
             (DeliveryState.UNKNOWN, DeliveryState.ACCEPTED),
             key=lambda state: orders.get(str(state), 0),
@@ -582,15 +583,42 @@ class Store:
 
     def record_poll(self, message: Message, state: DeliveryState) -> bool:
         with self.transaction() as cursor:
-            cursor.execute(
+            row = cursor.execute(
                 """
                 UPDATE kpi.notification
                 SET status_poll_order = NEXT VALUE FOR kpi.notification_poll_sequence
+                OUTPUT inserted.status_poll_order
                 WHERE notification_id = ? AND state = ? AND operation_id = ?
                 """,
                 (str(message.notification_id), str(state), str(message.operation_id)),
+            ).fetchone()
+            if row is None:
+                return False
+            cursor.execute(
+                """
+                UPDATE kpi.notification_poll_turn SET last_order = ?
+                WHERE state = ? AND last_order < ?
+                """,
+                (row[0], str(state), row[0]),
             )
-            return cursor.rowcount == 1
+            return True
+
+    def assign_missing_poll_orders(self, limit: int) -> None:
+        """Queue a bounded batch of legacy unticketed operations behind existing work."""
+        with self.transaction() as cursor:
+            cursor.execute(
+                """
+                WITH missing AS (
+                    SELECT TOP (?) * FROM kpi.notification WITH (UPDLOCK, READPAST, ROWLOCK)
+                    WHERE state IN ('provider_submission_unknown', 'accepted')
+                        AND status_poll_order IS NULL
+                    ORDER BY updated_at, notification_id
+                )
+                UPDATE missing
+                SET status_poll_order = NEXT VALUE FOR kpi.notification_poll_sequence
+                """,
+                (limit,),
+            )
 
     @staticmethod
     def _messages(
@@ -654,7 +682,8 @@ class Store:
             rows = cursor.execute(
                 """
                 UPDATE kpi.notification SET state = 'provider_submission_unknown',
-                    lease_until = NULL, last_error = 'lease_expired', updated_at = ?
+                    lease_until = NULL, last_error = 'lease_expired', updated_at = ?,
+                    status_poll_order = NEXT VALUE FOR kpi.notification_poll_sequence
                 OUTPUT inserted.notification_id, inserted.attempts
                 WHERE state = 'processing' AND lease_until < ?
                 """,
@@ -690,7 +719,8 @@ class Store:
             cursor.execute(
                 """
                 UPDATE kpi.notification SET state = ?, attempts = ?, lease_until = NULL,
-                    last_error = ?, next_attempt_at = COALESCE(?, next_attempt_at), updated_at = ?
+                    last_error = ?, next_attempt_at = COALESCE(?, next_attempt_at), updated_at = ?,
+                    status_poll_order = NEXT VALUE FOR kpi.notification_poll_sequence
                 WHERE notification_id = ? AND state = ? AND operation_id = ?
                 """,
                 (
@@ -811,7 +841,7 @@ class Store:
             SELECT COUNT(*), MIN(updated_at)
             FROM kpi.notification
             WHERE state IN ('dead_lettered', 'reconciliation_required')
-                OR (state = 'submitted' AND updated_at <= ?)
+                OR (state IN ('accepted', 'submitted') AND updated_at <= ?)
             """,
             _naive(submitted_before),
         )[0]

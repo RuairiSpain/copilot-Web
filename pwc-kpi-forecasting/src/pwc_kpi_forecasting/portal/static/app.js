@@ -324,6 +324,7 @@ async function deadLettersPage(parameters) {
       (Object.entries(data.states).map(([state, count]) => `${count} ${state.replaceAll("_", " ")}`).join(", ") || "no emails")),
     h("h2", {}, "Unconfirmed submissions"),
     h("p", {}, "Delivery is unverified. The address shown is the user's current address, not necessarily the submitted recipient. Resolution and retry are not supported; retain provider evidence for investigation."),
+    h("p", {}, "Aged accepted or submitted operations contribute to backlog alerts but are not listed individually until escalated."),
     table(["Notification ID", "Provider operation ID", "Current address (not verified recipient)", "Reason", "Since"],
       data.reconciliations.map((item) => [
         item.id, item.operation_id || "Unavailable", item.current_recipient, item.error,

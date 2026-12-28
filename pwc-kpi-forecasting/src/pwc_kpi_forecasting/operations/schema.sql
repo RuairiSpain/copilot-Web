@@ -169,6 +169,17 @@ GO
 IF OBJECT_ID('kpi.notification_poll_sequence', 'SO') IS NULL
     EXEC('CREATE SEQUENCE kpi.notification_poll_sequence AS bigint START WITH 1 INCREMENT BY 1');
 GO
+IF OBJECT_ID('kpi.notification_poll_turn') IS NULL
+CREATE TABLE kpi.notification_poll_turn (
+    state varchar(30) NOT NULL PRIMARY KEY,
+    last_order bigint NOT NULL
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM kpi.notification_poll_turn WHERE state = 'provider_submission_unknown')
+    INSERT kpi.notification_poll_turn VALUES ('provider_submission_unknown', 0);
+IF NOT EXISTS (SELECT 1 FROM kpi.notification_poll_turn WHERE state = 'accepted')
+    INSERT kpi.notification_poll_turn VALUES ('accepted', 0);
+GO
 -- Append-only history of every email decision, including discarded ones.
 IF OBJECT_ID('kpi.notification_log') IS NULL
 CREATE TABLE kpi.notification_log (
@@ -270,6 +281,7 @@ GRANT INSERT ON kpi.anomaly TO kpi_job;
 GRANT UPDATE ON kpi.anomaly (context, superseded_at) TO kpi_job;
 GRANT INSERT, UPDATE ON kpi.notification TO kpi_job;
 GRANT UPDATE ON OBJECT::kpi.notification_poll_sequence TO kpi_job;
+GRANT UPDATE ON kpi.notification_poll_turn TO kpi_job;
 GRANT INSERT ON kpi.notification_log TO kpi_job;
 GRANT INSERT ON kpi.audit_log TO kpi_job;
 GRANT INSERT ON kpi.detection_run TO kpi_job;

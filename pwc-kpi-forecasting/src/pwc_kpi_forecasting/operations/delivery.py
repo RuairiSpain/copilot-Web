@@ -40,6 +40,7 @@ QUEUE_LIMIT = timedelta(hours=24)
 POLL_LIMIT = 10
 POLL_REQUEST_SECONDS = 5
 ESCALATION_BATCH = 1000
+UNTICKETED_BATCH = 1000
 
 Clock = Callable[[], datetime]
 
@@ -350,6 +351,7 @@ class Courier:
                 else:
                     report_unconfirmed(message)
 
+        self.store.assign_missing_poll_orders(UNTICKETED_BATCH)
         unknown = self.store.in_state(
             state.UNKNOWN, updated_before=now - UNKNOWN_GRACE, limit=POLL_LIMIT, poll_order=True
         )
@@ -431,9 +433,10 @@ def render_admin_alert(count: int, minutes: int, policy: NotificationSettings) -
     """Counts only: the administrators may have no access to the KPIs themselves."""
     link = f"{policy.dashboard_base_url.rstrip('/')}/dead-letters"
     text = (
-        f"{count} KPI notifications require delivery reconciliation or remain dead-lettered. "
+        f"{count} KPI notifications are dead-lettered or have unconfirmed delivery. "
         f"The oldest has waited {minutes} "
-        f"minutes. Inspect the backlog here: {link}. Unconfirmed submissions cannot "
+        f"minutes. Inspect the backlog here: {link}. Aged accepted or submitted operations "
+        "may not be listed individually until escalated. Unconfirmed submissions cannot "
         "currently be resolved or safely retried."
     )
     return RenderedEmail(

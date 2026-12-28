@@ -361,7 +361,7 @@ class PortalData:
             """
             SELECT state, COUNT(*) FROM kpi.notification
             WHERE created_at > DATEADD(day, -30, SYSUTCDATETIME())
-                OR state IN ('dead_lettered', 'reconciliation_required', 'submitted')
+                OR state IN ('dead_lettered', 'reconciliation_required', 'submitted', 'accepted')
             GROUP BY state ORDER BY state
             """
         )

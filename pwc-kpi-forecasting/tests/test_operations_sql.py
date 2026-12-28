@@ -150,6 +150,7 @@ def test_schema_adds_poll_rotation_to_existing_outbox(world):
     world.detect()
     with world.admin.transaction() as cursor:
         cursor.execute("ALTER TABLE kpi.notification DROP COLUMN status_poll_order")
+        cursor.execute("DROP TABLE kpi.notification_poll_turn")
     world.admin.apply_schema()
     world.admin.apply_schema()
     assert world.admin.query("SELECT COUNT(*) FROM kpi.notification")[0][0] == 1
@@ -357,6 +358,121 @@ def test_one_poll_slot_alternates_states_across_courier_runs(world):
         )[0][0]
         == 2
     )
+
+
+def _enqueue_accepted(world, count):
+    with world.admin.transaction() as cursor:
+        for _ in range(count):
+            cursor.execute(
+                """
+                INSERT kpi.notification
+                    (notification_id, anomaly_id, subscription_id, user_id, description,
+                     threshold_percent, direction, state, attempts, next_attempt_at, created_at,
+                     queued_at, updated_at)
+                SELECT TOP (1) NEWID(), anomaly_id, subscription_id, user_id, description,
+                    threshold_percent, direction, 'queued', 0, ?, ?, ?, ?
+                FROM kpi.notification
+                """,
+                (world.now.replace(tzinfo=None),) * 4,
+            )
+    for _ in range(count):
+        message = world.store.claim(now=world.now, lease_seconds=600, actor="test")
+        assert message is not None
+        world.store.move(
+            message, DeliveryState.PROCESSING, DeliveryState.ACCEPTED, now=world.now, actor="test"
+        )
+
+
+def test_legacy_unticketed_operations_are_assigned_in_bounded_batches(world):
+    for _ in range(3):
+        world.person()
+    world.detect()
+    with world.admin.transaction() as cursor:
+        cursor.execute(
+            """UPDATE kpi.notification SET state = 'accepted', operation_id = NEWID(),
+               status_poll_order = NULL"""
+        )
+    world.store.assign_missing_poll_orders(1)
+    ticketed = world.store.in_state(
+        DeliveryState.ACCEPTED, updated_before=world.now, poll_order=True
+    )
+    assert len(ticketed) == 1
+    world.store.assign_missing_poll_orders(1)
+    assert (
+        len(world.store.in_state(DeliveryState.ACCEPTED, updated_before=world.now, poll_order=True))
+        == 2
+    )
+
+
+def test_sustained_new_accepted_operations_do_not_starve_running_operation(world):
+    world.person()
+    world.detect()
+    polled = []
+
+    def status(operation):
+        polled.append(operation)
+        return "running"
+
+    world.status = status
+    world.courier().run()
+    old_operation = world.sent[0][0]
+    polled.clear()
+    for _ in range(4):
+        _enqueue_accepted(world, 10)
+        world.courier().confirm()
+    assert polled.count(old_operation) >= 2
+
+
+def test_incoming_accepted_tickets_do_not_steal_single_poll_turn(world):
+    world.person()
+    world.person()
+    world.detect()
+    ids = [row[0] for row in world.admin.query("SELECT notification_id FROM kpi.notification")]
+    with world.admin.transaction() as cursor:
+        for state, identifier in zip(("provider_submission_unknown", "accepted"), ids, strict=True):
+            cursor.execute(
+                """UPDATE kpi.notification SET state = ?, operation_id = NEWID(), updated_at = ?
+                   WHERE notification_id = ?""",
+                (state, (world.now - timedelta(minutes=2)).replace(tzinfo=None), str(identifier)),
+            )
+    polled = []
+
+    def slow_status(operation):
+        polled.append(operation)
+        world.now += timedelta(seconds=5)
+        return "unavailable"
+
+    world.status = slow_status
+    world.courier(budget=10).confirm()
+    _enqueue_accepted(world, 10)
+    world.courier(budget=10).confirm()
+    accepted = {
+        str(row[0]).lower()
+        for row in world.admin.query(
+            "SELECT operation_id FROM kpi.notification WHERE state = 'accepted'"
+        )
+    }
+    assert len(polled) == 2 and str(polled[1]) in accepted
+
+
+def test_aged_accepted_is_alerted_without_a_delivery_claim(world):
+    for _ in range(2):
+        world.person()
+    world.detect()
+    ids = [row[0] for row in world.admin.query("SELECT notification_id FROM kpi.notification")]
+    old = world.now - timedelta(hours=25)
+    with world.admin.transaction() as cursor:
+        for identifier, at in zip(ids, (old, world.now), strict=True):
+            cursor.execute(
+                """UPDATE kpi.notification SET state = 'accepted', operation_id = NEWID(),
+                   updated_at = ? WHERE notification_id = ?""",
+                (at.replace(tzinfo=None), str(identifier)),
+            )
+    assert world.store.unresolved_delivery_backlog(
+        submitted_before=world.now - timedelta(hours=24)
+    ) == (1, old)
+    assert world.courier().alert_administrators()
+    assert world.states() == ["accepted", "accepted"]
 
 
 def test_aged_submitted_are_alerted_and_escalated_in_bulk(world):
