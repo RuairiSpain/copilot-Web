@@ -108,7 +108,7 @@
 
 ### Project identity has required data roles — SKIPPED
 
-- Rule: `FND-IDN-002` (version 2)
+- Rule: `FND-IDN-002` (version 3)
 - Mandatory: true
 - Evidence basis: none
 - Why this state: Skipped\: input\-unavailable\: compiled ARM model unavailable\.

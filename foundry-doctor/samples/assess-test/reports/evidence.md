@@ -517,7 +517,7 @@ None.
 
 ### Project identity has required data roles
 
-- Rule: `FND-IDN-002` (version 2)
+- Rule: `FND-IDN-002` (version 3)
 - Pillar: Security
 - Mandatory: true
 - Evidence basis: none

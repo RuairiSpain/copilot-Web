@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -228,5 +229,84 @@ func TestCost004CachedEstimatorMissingCacheReportsUnpriced(t *testing.T) {
 	}
 	if len(got.Findings) != 0 || got.Skipped == nil || !strings.HasPrefix(got.Skipped.Reason, "price-cache-missing-and-offline") {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+// The cache lives in the scanned project, so it is untrusted input: only a regular file within the size bound is read.
+func TestCost004CachedEstimatorRefusesUnsafeCacheFiles(t *testing.T) {
+	arm := model{projectRes("acct/p"), searchRes("search")}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real.json")
+	if err := os.WriteFile(target, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.json")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	big := filepath.Join(dir, "big.json")
+	f, err := os.Create(big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(maxPriceCacheBytes + 1); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	for name, path := range map[string]string{"symlink": link, "directory": dir, "oversize": big} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := CachedEstimator(path)(context.Background(), arm, "foundry-prod"); err == nil {
+				t.Fatal("expected the cache to be refused")
+			}
+			got := run004(t, Providers{Estimate: CachedEstimator(path)}, &sdk.Input{ARM: arm})
+			if len(got.Findings) != 0 || got.Skipped == nil || !strings.HasPrefix(got.Skipped.Reason, sdk.SkipInputUnavailable) {
+				t.Fatalf("an unsafe cache must be a skip, got %+v", got)
+			}
+		})
+	}
+	if _, err := CachedEstimator(filepath.Join(dir, "absent.json"))(context.Background(), arm, "foundry-prod"); err != nil {
+		t.Fatalf("a missing cache is an empty cache, not an error: %v", err)
+	}
+}
+
+// A symbolic link anywhere below the project directory on the way to the cache is refused.
+func TestCost004ProjectCachedEstimatorRefusesSymlinkedComponents(t *testing.T) {
+	arm := model{projectRes("acct/p"), searchRes("search")}
+	outside := t.TempDir()
+	for _, tc := range []struct {
+		name  string
+		build func(project string) error
+	}{
+		{"state directory", func(p string) error { return os.Symlink(outside, filepath.Join(p, ".foundry-doctor")) }},
+		{"cache directory", func(p string) error {
+			if err := os.MkdirAll(filepath.Join(p, ".foundry-doctor"), 0o755); err != nil {
+				return err
+			}
+			return os.Symlink(outside, filepath.Join(p, ".foundry-doctor", "cache"))
+		}},
+		{"cache file", func(p string) error {
+			if err := os.MkdirAll(filepath.Join(p, ".foundry-doctor", "cache"), 0o755); err != nil {
+				return err
+			}
+			target := filepath.Join(outside, "prices.json")
+			if err := os.WriteFile(target, []byte(`{}`), 0o600); err != nil {
+				return err
+			}
+			return os.Symlink(target, filepath.Join(p, ".foundry-doctor", "cache", "prices.json"))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			project := t.TempDir()
+			if err := tc.build(project); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			if _, err := ProjectCachedEstimator(project)(context.Background(), arm, "foundry-prod"); err == nil || !strings.Contains(err.Error(), "refused") && !strings.Contains(err.Error(), "regular file") {
+				t.Fatalf("expected a refusal, got %v", err)
+			}
+		})
+	}
+	// no cache at all is an empty cache, not an error
+	if _, err := ProjectCachedEstimator(t.TempDir())(context.Background(), arm, "foundry-prod"); err != nil {
+		t.Fatalf("a project without a cache must not fail: %v", err)
 	}
 }

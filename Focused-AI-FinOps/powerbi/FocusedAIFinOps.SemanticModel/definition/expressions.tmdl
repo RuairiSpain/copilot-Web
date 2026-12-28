@@ -1,0 +1,9 @@
+expression AnalyticsServer = "" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression AnalyticsDatabase = "" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression ReportingTable = "" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression ReportingBatch = "" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression GrantsTable = "" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]

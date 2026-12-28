@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "CLI that sets up and operates an Azure AI Foundry voice agent on a Teams Phone resource account."
 requires-python = ">=3.10"
 dependencies = [
-    "azure-ai-projects>=2.7.0",
+    "azure-ai-projects>=2.10.0,<2.11",
     "azure-identity>=1.17.0",
 ]
 

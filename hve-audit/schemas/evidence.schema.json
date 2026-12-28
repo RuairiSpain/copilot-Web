@@ -1,0 +1,498 @@
+{
+  "$defs": {
+    "ApprovalRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "title": "Approved At",
+          "type": "string"
+        },
+        "approver": {
+          "title": "Approver",
+          "type": "string"
+        },
+        "artifact_sha256": {
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "github_review_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Github Review Id"
+        },
+        "pull_request_number": {
+          "minimum": 1,
+          "title": "Pull Request Number",
+          "type": "integer"
+        },
+        "review_state": {
+          "enum": [
+            "approved",
+            "changes_requested",
+            "commented",
+            "dismissed"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "source_commit_sha": {
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+          "title": "Source Commit Sha",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approver",
+        "role",
+        "approved_at",
+        "artifact_sha256",
+        "source_commit_sha",
+        "pull_request_number",
+        "review_state"
+      ],
+      "title": "ApprovalRecord",
+      "type": "object"
+    },
+    "ArtifactKind": {
+      "enum": [
+        "work_item",
+        "implementation_summary",
+        "research",
+        "plan",
+        "architecture",
+        "review",
+        "security",
+        "tests",
+        "approval",
+        "implementation",
+        "release",
+        "exception",
+        "operation"
+      ],
+      "title": "ArtifactKind",
+      "type": "string"
+    },
+    "EvidenceArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ArtifactKind"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "sha256",
+        "generated_at"
+      ],
+      "title": "EvidenceArtifact",
+      "type": "object"
+    },
+    "EvidenceChange": {
+      "additionalProperties": false,
+      "properties": {
+        "base_sha": {
+          "anyOf": [
+            {
+              "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Sha"
+        },
+        "changed_files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Changed Files",
+          "type": "array"
+        },
+        "final_head_sha": {
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+          "title": "Final Head Sha",
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "production_impact": {
+          "default": false,
+          "title": "Production Impact",
+          "type": "boolean"
+        },
+        "pull_request_number": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pull Request Number"
+        },
+        "reviewed_commit_sha": {
+          "anyOf": [
+            {
+              "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed Commit Sha"
+        },
+        "test_execution_sha": {
+          "anyOf": [
+            {
+              "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Test Execution Sha"
+        },
+        "work_item_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Work Item Ids",
+          "type": "array"
+        },
+        "work_item_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Work Item Type"
+        }
+      },
+      "required": [
+        "final_head_sha"
+      ],
+      "title": "EvidenceChange",
+      "type": "object"
+    },
+    "EvidenceSource": {
+      "additionalProperties": false,
+      "properties": {
+        "commit_sha": {
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+          "title": "Commit Sha",
+          "type": "string"
+        },
+        "repository": {
+          "title": "Repository",
+          "type": "string"
+        },
+        "tree_sha": {
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+          "title": "Tree Sha",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "commit_sha",
+        "tree_sha"
+      ],
+      "title": "EvidenceSource",
+      "type": "object"
+    },
+    "ExceptionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "title": "Approved At",
+          "type": "string"
+        },
+        "approved_by": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Approved By",
+          "type": "string"
+        },
+        "approved_commit_sha": {
+          "anyOf": [
+            {
+              "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved Commit Sha"
+        },
+        "approved_tree_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[a-fA-F0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved Tree Hash"
+        },
+        "artifact_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-fA-F0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Sha256"
+        },
+        "exception_id": {
+          "pattern": "^[a-f0-9]{24}$",
+          "title": "Exception Id",
+          "type": "string"
+        },
+        "exception_type": {
+          "$ref": "#/$defs/ExceptionType"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "follow_up_due": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Follow Up Due"
+        },
+        "follow_up_required": {
+          "default": true,
+          "title": "Follow Up Required",
+          "type": "boolean"
+        },
+        "github_review_id": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Github Review Id"
+        },
+        "pull_request_number": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pull Request Number"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "minLength": 8,
+          "title": "Reason",
+          "type": "string"
+        },
+        "repository": {
+          "title": "Repository",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exception_id",
+        "repository",
+        "exception_type",
+        "reason",
+        "approved_by",
+        "approved_at",
+        "expires_at"
+      ],
+      "title": "ExceptionRecord",
+      "type": "object"
+    },
+    "ExceptionType": {
+      "enum": [
+        "emergency_hotfix",
+        "automated_update",
+        "documentation_only",
+        "security_remediation",
+        "generated_code",
+        "legacy_migration",
+        "other"
+      ],
+      "title": "ExceptionType",
+      "type": "string"
+    }
+  },
+  "$id": "evidence.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Generated from the HVE Audit IQ Pydantic contract. Runtime behavior is enforced by the package.",
+  "properties": {
+    "active": {
+      "default": false,
+      "title": "Active",
+      "type": "boolean"
+    },
+    "approvals": {
+      "items": {
+        "$ref": "#/$defs/ApprovalRecord"
+      },
+      "title": "Approvals",
+      "type": "array"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/EvidenceArtifact"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "category": {
+      "default": "unmerged",
+      "enum": [
+        "merged",
+        "unmerged",
+        "abandoned",
+        "failed",
+        "operational"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "change": {
+      "$ref": "#/$defs/EvidenceChange"
+    },
+    "exception": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExceptionRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "hve_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Hve Version"
+    },
+    "metadata": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Metadata",
+      "type": "object"
+    },
+    "protected": {
+      "default": false,
+      "title": "Protected",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "snapshot_id": {
+      "pattern": "^[a-f0-9]{24}$",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/EvidenceSource"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "source",
+    "change",
+    "generated_at"
+  ],
+  "title": "EvidenceSnapshot",
+  "type": "object"
+}

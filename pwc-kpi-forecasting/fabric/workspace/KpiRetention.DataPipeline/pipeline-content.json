@@ -1,0 +1,80 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "Apply retention",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.06:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "2730dd25-0951-5690-8ca1-45693990b4e5",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {}
+        }
+      },
+      {
+        "name": "Report: Retention",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Apply retention",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c41646bd-1843-5c4a-a3da-37a586b5d802",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pipeline": {
+              "value": "KpiRetention",
+              "type": "string"
+            },
+            "step": {
+              "value": "Retention",
+              "type": "string"
+            },
+            "pipeline_run": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Fail: Retention",
+        "type": "Fail",
+        "dependsOn": [
+          {
+            "activity": "Report: Retention",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "message": "Retention failed",
+          "errorCode": "KPI"
+        }
+      }
+    ],
+    "concurrency": 1
+  }
+}

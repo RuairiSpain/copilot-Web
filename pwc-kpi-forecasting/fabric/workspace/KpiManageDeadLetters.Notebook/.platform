@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "KpiManageDeadLetters",
+    "description": "Lists, retries or discards dead letters"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "5f2debb3-b52b-5891-b0b1-f15aa457679f"
+  }
+}

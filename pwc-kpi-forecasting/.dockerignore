@@ -1,0 +1,9 @@
+# Only what the image needs. Data, local settings and secrets can never enter a layer.
+*
+!src/**
+!config/**
+!pyproject.toml
+!requirements-portal.lock
+!requirements-runtime.lock
+**/__pycache__
+**/*.egg-info

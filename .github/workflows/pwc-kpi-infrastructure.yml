@@ -1,0 +1,113 @@
+name: PwC KPI infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment, or the release store shared by Stage and Prod
+        required: true
+        type: choice
+        options: [dev, stage, prod, release-store]
+      action:
+        description: Review the what-if result before you deploy
+        required: true
+        type: choice
+        options: [what-if, deploy]
+
+permissions:
+  contents: read
+
+# Naming the shell turns on pipefail, so a failure before a pipe is not lost.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: pwc-kpi-infrastructure-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  infrastructure:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: ${{ inputs.target == 'release-store' && 'prod-infra' || format('{0}-infra', inputs.target) }}
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: pwc-kpi-forecasting/infra
+    env:
+      TARGET: ${{ inputs.target }}
+      KPI_LOCATION: ${{ vars.KPI_LOCATION }}
+      KPI_ALERT_EMAILS: ${{ secrets.KPI_ALERT_EMAILS }}
+      KPI_FABRIC_WORKSPACE_ID: ${{ secrets.KPI_FABRIC_WORKSPACE_ID }}
+      KPI_FABRIC_PRINCIPAL_ID: ${{ secrets.KPI_FABRIC_PRINCIPAL_ID }}
+      KPI_OPERATOR_PREFIXES: ${{ secrets.KPI_OPERATOR_PREFIXES }}
+      KPI_EVALUATOR_PREFIXES: ${{ secrets.KPI_EVALUATOR_PREFIXES }}
+      KPI_HUB_VNET_ID: ${{ secrets.KPI_HUB_VNET_ID }}
+      KPI_DNS_ZONE_RESOURCE_GROUP_ID: ${{ secrets.KPI_DNS_ZONE_RESOURCE_GROUP_ID }}
+      KPI_RELEASE_STORAGE_ID: ${{ secrets.KPI_RELEASE_STORAGE_ID }}
+      KPI_STAGE_TRAINER_PRINCIPAL_ID: ${{ secrets.KPI_STAGE_TRAINER_PRINCIPAL_ID }}
+      KPI_STAGE_WORKSPACE_PRINCIPAL_ID: ${{ secrets.KPI_STAGE_WORKSPACE_PRINCIPAL_ID }}
+      KPI_PROD_TRAINER_PRINCIPAL_ID: ${{ secrets.KPI_PROD_TRAINER_PRINCIPAL_ID }}
+      KPI_PROD_WORKSPACE_PRINCIPAL_ID: ${{ secrets.KPI_PROD_WORKSPACE_PRINCIPAL_ID }}
+      KPI_PORTAL_PREFIXES: ${{ secrets.KPI_PORTAL_PREFIXES }}
+      KPI_NOTEBOOK_APP_PRINCIPAL_ID: ${{ secrets.KPI_NOTEBOOK_APP_PRINCIPAL_ID }}
+      KPI_EMAIL_DATA_LOCATION: ${{ vars.KPI_EMAIL_DATA_LOCATION || 'Europe' }}
+      KPI_EMAIL_DOMAIN: ${{ secrets.KPI_EMAIL_DOMAIN }}
+      KPI_EMAIL_DOMAIN_VERIFIED: ${{ vars.KPI_EMAIL_DOMAIN_VERIFIED || 'false' }}
+      KPI_LLM_MODEL_NAME: ${{ vars.KPI_LLM_MODEL_NAME }}
+      KPI_LLM_MODEL_VERSION: ${{ vars.KPI_LLM_MODEL_VERSION }}
+      KPI_FABRIC_SCHEDULED: ${{ vars.KPI_FABRIC_SCHEDULED || 'false' }}
+      KPI_FABRIC_SQL_SERVER: ${{ secrets.KPI_FABRIC_SQL_SERVER }}
+      KPI_FABRIC_SQL_DATABASE: ${{ secrets.KPI_FABRIC_SQL_DATABASE }}
+      KPI_PORTAL_SIGN_IN_CLIENT_ID: ${{ secrets.KPI_PORTAL_SIGN_IN_CLIENT_ID }}
+      KPI_PORTAL_IMAGE_DIGEST: ${{ vars.KPI_PORTAL_IMAGE_DIGEST }}
+      KPI_PORTAL_USER_DOMAINS: ${{ secrets.KPI_PORTAL_USER_DOMAINS }}
+      KPI_LOCK_ARCHIVE: ${{ vars.KPI_LOCK_ARCHIVE || 'false' }}
+      KPI_MONTHLY_BUDGET: ${{ vars.KPI_MONTHLY_BUDGET || '0' }}
+      KPI_BUDGET_START_DATE: ${{ vars.KPI_BUDGET_START_DATE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set the address range only when one is configured
+        env:
+          ADDRESS_PREFIX: ${{ secrets.KPI_ADDRESS_PREFIX }}
+        run: |
+          if [ -n "$ADDRESS_PREFIX" ]; then echo "KPI_ADDRESS_PREFIX=$ADDRESS_PREFIX" >> "$GITHUB_ENV"; fi
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Select the target
+        run: |
+          if [ "$TARGET" = release-store ]; then
+            echo "GROUP=rg-kpi-release" >> "$GITHUB_ENV"
+            echo "PARAMETERS=parameters/shared.bicepparam" >> "$GITHUB_ENV"
+          else
+            echo "GROUP=rg-kpi-$TARGET" >> "$GITHUB_ENV"
+            echo "PARAMETERS=parameters/$TARGET.bicepparam" >> "$GITHUB_ENV"
+          fi
+      - name: What-if
+        run: |
+          az deployment group what-if --resource-group "$GROUP" --parameters "$PARAMETERS" \
+            --no-pretty-print --only-show-errors > "$RUNNER_TEMP/what-if.json"
+          # Names and change types only: the full result holds network and contact details.
+          jq -r '.changes[] | select(.changeType != "NoChange" and .changeType != "Ignore")
+            | "\(.changeType)\t\(.resourceId | sub("^/subscriptions/[^/]+/"; ""))"' \
+            "$RUNNER_TEMP/what-if.json" | sort
+          if jq -e '[.changes[] | select(.changeType == "Delete")] | length > 0' "$RUNNER_TEMP/what-if.json" > /dev/null; then
+            echo "::error::The deployment would delete resources. Review it by hand."
+            exit 1
+          fi
+      - name: Deploy
+        if: inputs.action == 'deploy'
+        run: |
+          az deployment group create --name "kpi-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --resource-group "$GROUP" --parameters "$PARAMETERS" \
+            --only-show-errors --query properties.provisioningState --output tsv
+          echo "Read the outputs with: az deployment group show -g $GROUP -n kpi-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT --query properties.outputs"

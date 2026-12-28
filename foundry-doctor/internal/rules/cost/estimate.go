@@ -2,7 +2,11 @@ package cost
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -56,11 +60,67 @@ type Providers struct {
 	Estimate Estimator
 }
 
+// maxPriceCacheBytes bounds the price cache read by doctor. The cache normally lives in the scanned project
+// (.foundry-doctor/cache/prices.json), so it is untrusted input.
+const maxPriceCacheBytes = 16 << 20
+
+// checkCacheFile refuses a price cache that is not a regular file within the size bound, so a project cannot
+// point it at a device, a pipe or a huge file. A missing file is fine: the engine reports it as an empty cache.
+func checkCacheFile(path string) error {
+	if path == "" {
+		return nil
+	}
+	fi, err := os.Lstat(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("price cache is not readable: %w", err)
+	}
+	if !fi.Mode().IsRegular() {
+		return errors.New("price cache is not a regular file (symbolic links and special files are refused)")
+	}
+	if fi.Size() > maxPriceCacheBytes {
+		return fmt.Errorf("price cache is larger than %d bytes", maxPriceCacheBytes)
+	}
+	return nil
+}
+
+// ProjectCachedEstimator is CachedEstimator for the price cache of the project in dir
+// (<dir>/.foundry-doctor/cache/prices.json, the file the cost command writes). The cache belongs to the scanned
+// project, so no component below dir may be a symbolic link: a link would let the project point the read outside
+// its own tree.
+func ProjectCachedEstimator(dir string) Estimator {
+	if dir == "" {
+		dir = "."
+	}
+	rel := []string{".foundry-doctor", "cache", "prices.json"}
+	path := filepath.Join(append([]string{dir}, rel...)...)
+	inner := CachedEstimator(path)
+	return func(ctx context.Context, plan sdk.ARMModel, profile string) (Estimate, error) {
+		cur := dir
+		for _, part := range rel {
+			cur = filepath.Join(cur, part)
+			fi, err := os.Lstat(cur)
+			if err != nil {
+				break // a missing component means no cache; the engine reports an empty cache
+			}
+			if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 { // ModeIrregular: a Windows junction
+				return Estimate{}, fmt.Errorf("price cache path component %q is a symbolic link or junction; it is refused", part)
+			}
+		}
+		return inner(ctx, plan, profile)
+	}
+}
+
 // CachedEstimator prices the plan with internal/cost in offline mode from the
 // price cache at cachePath ("" selects the default cache path). No price is
 // invented: a component without a cached price is returned as Unpriced.
 func CachedEstimator(cachePath string) Estimator {
 	return func(ctx context.Context, plan sdk.ARMModel, profile string) (Estimate, error) {
+		if err := checkCacheFile(cachePath); err != nil {
+			return Estimate{}, err
+		}
 		doc, err := costengine.Engine{}.Estimate(ctx, costengine.Request{
 			Environments:   []costengine.Environment{{Name: "plan", Profile: profile, ARM: plan}},
 			Offline:        true,

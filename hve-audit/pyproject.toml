@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.33.0,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hve-audit"
+version = "0.1.0"
+description = "GitHub-native evidence-driven SDLC governance accelerator"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.14.4,<3",
+  "PyYAML>=6.0.5,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=9.2.0,<10",
+  "ruff>=0.17.8,<0.18",
+]
+
+[project.scripts]
+hve-audit = "hve_audit.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hve_audit"]
+
+[tool.hve-audit]
+policy-schema = "schemas/policy.schema.json"
+evidence-schema = "schemas/evidence.schema.json"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"

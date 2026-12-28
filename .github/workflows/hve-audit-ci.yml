@@ -1,0 +1,42 @@
+name: hve-audit-ci
+
+on:
+  pull_request:
+    paths:
+      - "hve-audit/**"
+      - ".github/workflows/hve-audit-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "hve-audit/**"
+      - ".github/workflows/hve-audit-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold:
+    name: Python ${{ matrix.python-version }} checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: hve-audit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --extra dev
+      - run: uv run python -c "import pathlib, tomllib; tomllib.loads(pathlib.Path('pyproject.toml').read_text())"
+      - run: uv run ruff check src tests
+      - run: uv run pytest
+      - run: uv run python -m compileall -q src tests
+      - run: uv run hve-audit policy validate --file policies/default.yaml
+      - run: uv run hve-audit --version
+      - run: uv run python -m json.tool schemas/policy.schema.json >/dev/null
+      - run: uv run python -m json.tool schemas/evidence.schema.json >/dev/null
