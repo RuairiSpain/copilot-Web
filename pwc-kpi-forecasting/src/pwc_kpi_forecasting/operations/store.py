@@ -71,6 +71,14 @@ class DeadLetter:
     since: datetime
 
 
+@dataclass(frozen=True)
+class Reconciliation:
+    notification_id: UUID
+    recipient: str
+    last_error: str | None
+    since: datetime
+
+
 def access_token_attribute(token: str) -> dict[int, bytes]:
     encoded = token.encode("utf-16-le")
     return {ACCESS_TOKEN_ATTRIBUTE: struct.pack(f"<I{len(encoded)}s", len(encoded), encoded)}
@@ -215,13 +223,14 @@ class Store:
         now: datetime,
     ) -> None:
         """Replace what the portal shows, in one transaction and touching only changed rows."""
-        parents = dict(
-            zip(
-                hierarchy["node_id"],
-                hierarchy["parent_node_id"].where(hierarchy["parent_node_id"].notna(), None),
-                strict=True,
+        parents = {
+            str(row["node_id"]): (
+                None
+                if pd.isna(row["parent_node_id"])
+                else str(row["parent_node_id"])
             )
-        )
+            for _, row in hierarchy.iterrows()
+        }
         paths = []
         for node in parents:
             ancestor = node
@@ -709,6 +718,91 @@ class Store:
             "SELECT COUNT(*), MIN(updated_at) FROM kpi.notification WHERE state = 'dead_lettered'"
         )[0]
         return row[0], _aware(row[1]) if row[1] else None
+
+    def reconciliation_backlog(self) -> tuple[int, datetime | None]:
+        row = self.query(
+            """
+            SELECT COUNT(*), MIN(updated_at)
+            FROM kpi.notification
+            WHERE state = 'reconciliation_required'
+            """
+        )[0]
+        return row[0], _aware(row[1]) if row[1] else None
+
+    def reconciliations(self, limit: int) -> list[Reconciliation]:
+        rows = self.query(
+            """
+            SELECT TOP (?) item.notification_id, person.email, item.last_error, item.updated_at
+            FROM kpi.notification AS item
+            JOIN kpi.app_user AS person ON person.user_id = item.user_id
+            WHERE item.state = 'reconciliation_required'
+            ORDER BY item.updated_at
+            """,
+            limit,
+        )
+        return [Reconciliation(_guid(row[0]), row[1], row[2], _aware(row[3])) for row in rows]
+
+    def unresolved_delivery_backlog(self) -> tuple[int, datetime | None]:
+        row = self.query(
+            """
+            SELECT COUNT(*), MIN(updated_at)
+            FROM kpi.notification
+            WHERE state IN ('dead_lettered', 'reconciliation_required')
+            """
+        )[0]
+        return row[0], _aware(row[1]) if row[1] else None
+
+    def resolve_reconciliation(
+        self,
+        identifiers: Sequence[UUID],
+        *,
+        target: DeliveryState,
+        actor: str,
+        reason: str,
+        now: datetime,
+    ) -> int:
+        """Operator reconciliation without any automatic resend or delivery claim."""
+        if target not in {
+            DeliveryState.SUBMITTED,
+            DeliveryState.DEAD_LETTERED,
+            DeliveryState.DISCARDED,
+        }:
+            raise ValueError("Reconciliation target must be submitted, dead_lettered or discarded")
+        delivery_transition(DeliveryState.RECONCILIATION_REQUIRED, target)
+        if not reason.strip():
+            raise ValueError("A reason is required")
+        done = 0
+        at = _naive(now)
+        with self.transaction() as cursor:
+            for identifier in identifiers:
+                row = cursor.execute(
+                    """
+                    UPDATE kpi.notification SET state = ?, last_error = ?, updated_at = ?
+                    OUTPUT inserted.notification_id
+                    WHERE notification_id = ? AND state = 'reconciliation_required'
+                    """,
+                    (str(target), reason[:100], at, str(identifier)),
+                ).fetchone()
+                if row is None:
+                    continue
+                self._log(
+                    cursor,
+                    identifier,
+                    DeliveryState.RECONCILIATION_REQUIRED,
+                    target,
+                    0,
+                    actor,
+                    reason,
+                )
+                audit(
+                    cursor,
+                    actor,
+                    f"reconciliation_{str(target)}",
+                    str(identifier),
+                    {"reason": reason},
+                )
+                done += 1
+        return done
 
     def resolve_dead_letters(
         self,

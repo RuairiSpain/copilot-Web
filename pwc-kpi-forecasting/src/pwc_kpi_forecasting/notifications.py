@@ -232,7 +232,11 @@ def delivery_transition(
             DeliveryState.PERMANENT_FAILURE,
             DeliveryState.RECONCILIATION_REQUIRED,
         },
-        DeliveryState.RECONCILIATION_REQUIRED: set(),
+        DeliveryState.RECONCILIATION_REQUIRED: {
+            DeliveryState.SUBMITTED,
+            DeliveryState.DEAD_LETTERED,
+            DeliveryState.DISCARDED,
+        },
         DeliveryState.TRANSIENT_FAILURE: {DeliveryState.QUEUED, DeliveryState.DEAD_LETTERED},
         DeliveryState.PERMANENT_FAILURE: {DeliveryState.DEAD_LETTERED},
         DeliveryState.DEAD_LETTERED: {DeliveryState.QUEUED, DeliveryState.DISCARDED},

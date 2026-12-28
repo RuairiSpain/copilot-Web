@@ -8,7 +8,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
 from random import Random
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pwc_kpi_forecasting.contracts import Threshold, compare_values, utc_now
 from pwc_kpi_forecasting.environment import NotificationSettings
@@ -124,6 +124,7 @@ class Courier:
         self.random = random
         self.deadline = now() + timedelta(seconds=budget_seconds)
         self.counts: Counter[str] = Counter()
+        self._reported_unconfirmed: set[UUID] = set()
 
     def run(self) -> dict[str, int]:
         """Work until the queue is empty or the time is used; the next run continues."""
@@ -255,6 +256,21 @@ class Courier:
         state = DeliveryState
         now = self.now()
 
+        def report_unconfirmed(message: Message) -> None:
+            identifier = message.notification_id
+            if identifier in self._reported_unconfirmed:
+                return
+            self._reported_unconfirmed.add(identifier)
+            self.counts["unconfirmed_submission"] += 1
+            LOGGER.warning(
+                "Submission delivery remains unconfirmed",
+                extra={
+                    "event_code": "recipient_delivery_unconfirmed",
+                    "notification_id": str(identifier),
+                    "operation_id": str(message.operation_id),
+                },
+            )
+
         def finish_if_current(message: Message, *states: DeliveryState, **details: object) -> bool:
             try:
                 self._finish(message, *states, **details)
@@ -295,7 +311,7 @@ class Courier:
                         reason="ambiguous_submission_age",
                     )
                 else:
-                    self.counts["unconfirmed_submission"] += 1
+                    report_unconfirmed(message)
             elif status == "unavailable":
                 if now - message.updated_at > UNKNOWN_LIMIT:
                     finish_if_current(
@@ -305,7 +321,7 @@ class Courier:
                         reason="provider_status_unavailable",
                     )
                 else:
-                    self.counts["unconfirmed_submission"] += 1
+                    report_unconfirmed(message)
         for message in self.store.in_state(state.ACCEPTED, updated_before=now):
             status = self.email.status(message.operation_id)
             if status == "failed":
@@ -327,7 +343,7 @@ class Courier:
                         reason="provider_status_unconfirmed",
                     )
                 else:
-                    self.counts["unconfirmed_submission"] += 1
+                    report_unconfirmed(message)
         for message in self.store.in_state(
             state.SUBMITTED, updated_before=now - SUBMISSION_CONFIRMATION_LIMIT
         ):
@@ -348,19 +364,23 @@ class Courier:
                     reason="recipient_delivery_unconfirmed",
                 )
         for message in self.store.in_state(state.SUBMITTED, updated_before=now):
-            self.counts["unconfirmed_submission"] += 1
-            LOGGER.warning(
-                "Submission delivery remains unconfirmed",
-                extra={
-                    "event_code": "recipient_delivery_unconfirmed",
-                    "notification_id": str(message.notification_id),
-                    "operation_id": str(message.operation_id),
-                },
-            )
+            report_unconfirmed(message)
+
+        for message in self.store.in_state(state.RECONCILIATION_REQUIRED, updated_before=now):
+            status = self.email.status(message.operation_id)
+            if status == "failed":
+                finish_if_current(
+                    message,
+                    state.RECONCILIATION_REQUIRED,
+                    state.DEAD_LETTERED,
+                    reason="provider_reported_failure",
+                )
+            else:
+                report_unconfirmed(message)
 
     def alert_administrators(self) -> bool:
         """Email the administrators about a backlog, at most once in each cooldown."""
-        count, oldest = self.store.dead_letter_backlog()
+        count, oldest = self.store.unresolved_delivery_backlog()
         now = self.now()
         minutes = int((now - oldest).total_seconds() // 60) if oldest else 0
         if not should_alert_dlq(count, Decimal(max(minutes, 0)), self.policy):
@@ -401,7 +421,8 @@ def render_admin_alert(count: int, minutes: int, policy: NotificationSettings) -
     """Counts only: the administrators may have no access to the KPIs themselves."""
     link = f"{policy.dashboard_base_url.rstrip('/')}/dead-letters"
     text = (
-        f"{count} KPI notifications could not be delivered. The oldest has waited {minutes} "
+        f"{count} KPI notifications require delivery reconciliation or remain dead-lettered. "
+        f"The oldest has waited {minutes} "
         f"minutes. Retry or discard them here: {link}"
     )
     return RenderedEmail(

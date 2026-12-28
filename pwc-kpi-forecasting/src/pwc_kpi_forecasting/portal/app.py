@@ -140,6 +140,12 @@ class DeadLetterBody(Body):
     reason: Line = Field(min_length=5, max_length=500)
 
 
+class ReconciliationBody(Body):
+    action: Literal["submitted", "dead_letter", "discard"]
+    ids: list[UUID] = Field(min_length=1, max_length=1000)
+    reason: Line = Field(min_length=5, max_length=500)
+
+
 class ActivationBody(Body):
     active: bool
 
@@ -282,6 +288,24 @@ def create_app(settings: PortalSettings, open_store: Callable[[], Store]) -> Fas
         done = data.store.resolve_dead_letters(
             body.ids,
             target=DeliveryState.QUEUED if retry else DeliveryState.DISCARDED,
+            actor=data.user,
+            reason=body.reason,
+            now=utc_now(),
+        )
+        return {"changed": done}
+
+    @app.post("/api/reconciliations")
+    def reconcile(data: Operator, body: ReconciliationBody) -> dict[str, int]:
+        if len(body.ids) > settings.replay_max_items:
+            raise HTTPException(422, f"Select at most {settings.replay_max_items} emails")
+        target = {
+            "submitted": DeliveryState.SUBMITTED,
+            "dead_letter": DeliveryState.DEAD_LETTERED,
+            "discard": DeliveryState.DISCARDED,
+        }[body.action]
+        done = data.store.resolve_reconciliation(
+            body.ids,
+            target=target,
             actor=data.user,
             reason=body.reason,
             now=utc_now(),

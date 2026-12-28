@@ -365,8 +365,17 @@ class PortalData:
             """
         )
         letters = self.store.dead_letters(limit)
+        reconciliations = self.store.reconciliations(limit)
         return {
             "states": {row[0]: row[1] for row in states},
+            "reconciliations": [
+                {
+                    "id": str(item.notification_id),
+                    "error": item.last_error,
+                    "since": item.since,
+                }
+                for item in reconciliations
+            ],
             "dead_letters": [
                 {
                     "id": str(letter.notification_id),

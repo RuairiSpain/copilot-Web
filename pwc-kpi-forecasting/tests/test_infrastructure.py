@@ -41,13 +41,14 @@ def test_lake_and_delivery_alerts_have_independent_guards():
     assert "'blobDelegator'" in storage
 
 
-def test_retention_keeps_accepted_notifications():
+def test_retention_keeps_unreconciled_notifications():
     project = Path(__file__).parents[1]
     schema = (project / "src/pwc_kpi_forecasting/operations/schema.sql").read_text()
     delivery = (project / "src/pwc_kpi_forecasting/operations/delivery.py").read_text()
     assert "('delivered', 'suppressed', 'discarded')" in schema
     retention_clause = schema[schema.index("item.state IN") : schema.index("@notifications int")]
-    assert "'accepted'" not in retention_clause
+    assert "'submitted'" not in retention_clause
+    assert "'reconciliation_required'" not in retention_clause
     assert "except StoreConflict:" in delivery
 
 

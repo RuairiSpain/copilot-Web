@@ -211,7 +211,7 @@ def test_email_is_submitted_with_table_and_shared_text(world):
     assert "One unit explains most of it." in email.text_body and "<table>" in email.html_body
     assert "Your threshold: 5% (either)" in email.text_body and "Mine" in email.html_body
     assert world.log().count("submitted") == 2
-    assert world.courier(explainer).run() == {}
+    assert world.courier(explainer).run() == {"unconfirmed_submission": 2}
 
 
 def test_a_broken_language_model_does_not_stop_the_alert(world):
@@ -277,11 +277,32 @@ def test_aged_ambiguous_submission_is_escalated_without_resend(world):
     result = world.courier().run()
     assert result["submitted"] == 1
     assert len(world.sent) == 1
+
+
+def test_reconciliation_backlog_is_listed_and_resolved_audibly(world):
+    world.person()
+    world.detect()
+    world.courier().run()
+    world.now += timedelta(hours=25)
+    world.courier().run()
+    item = world.store.reconciliations(10)[0]
+    assert item.notification_id
+    assert world.store.reconciliation_backlog()[0] == 1
+    done = world.store.resolve_reconciliation(
+        [item.notification_id],
+        target=DeliveryState.SUBMITTED,
+        actor="operator",
+        reason="Provider submission confirmed by support record",
+        now=world.now,
+    )
+    assert done == 1
+    assert world.states() == ["submitted"]
+    assert sum(address != "admin@example.com" for _, address, _ in world.sent) == 1
     world.now += timedelta(hours=25)
     result = world.courier().run()
     assert "reconciliation_required" in result
     assert world.states() == ["reconciliation_required"]
-    assert len(world.sent) == 1
+    assert sum(address != "admin@example.com" for _, address, _ in world.sent) == 1
 
 
 def test_aged_unknown_status_is_escalated_without_resend(world):
@@ -295,7 +316,7 @@ def test_aged_unknown_status_is_escalated_without_resend(world):
     result = world.courier().run()
     assert "reconciliation_required" in result
     assert world.states() == ["reconciliation_required"]
-    assert len(world.sent) == 1
+    assert sum(address != "admin@example.com" for _, address, _ in world.sent) == 1
 
 
 def test_an_unknown_outcome_that_arrived_is_never_repeated(world):
@@ -391,7 +412,7 @@ def test_dead_letters_alert_once_and_can_be_retried_or_discarded(world):
     assert resolve(letters[0], DeliveryState.QUEUED) == 0
     assert resolve(letters[1], DeliveryState.DISCARDED) == 1
     world.courier().run()
-    assert world.states() == ["submitted", "discarded"]
+    assert world.states() == ["discarded", "submitted"]
     audit = world.admin.query("SELECT action, details FROM kpi.audit_log ORDER BY log_id")
     assert [row[0] for row in audit] == ["dead_letter_retry", "dead_letter_discard"]
     assert world.parent in audit[1][1] and "2026-11" in audit[1][1]
@@ -425,7 +446,7 @@ def test_purge_keeps_held_recent_and_unfinished_evidence(world):
     with world.admin.transaction() as cursor:
         cursor.execute("UPDATE kpi.notification SET state = 'submitted'")
     assert purge(["load-1"])["notifications"] == 0
-    assert purge() == {"notifications": 1, "anomalies": 1, "log_entries": 1}
+    assert purge() == {"notifications": 0, "anomalies": 0, "log_entries": 0}
     with pytest.raises(Exception, match="too short"):
         world.store.purge(
             notifications_before=pd.Timestamp.now("UTC").to_pydatetime(),
@@ -540,6 +561,7 @@ def test_a_failed_pipeline_is_reported_once_even_without_a_database(world):
             raise OSError("communications unavailable")
 
     unavailable_report = {**report, "email": UnavailableEmail()}
+    world.now += timedelta(hours=25)
     with pytest.raises(DeliveryError, match="failure report"):
         jobs(lambda: world.store).report_failure(**unavailable_report)
 
