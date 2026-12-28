@@ -5,7 +5,7 @@
  * setup does not cover this folder, so this test is the enforcement, in two parts:
  *   1. acorn parses every file as ES5, which rejects all newer syntax (arrow functions, let and const,
  *      default parameters, destructuring, for...of, template literals, classes, spread, async).
- *   2. A scan of the code, with comments and strings removed, for built-ins that parse fine
+ *   2. A scan of the code, with comments, strings and regex literals blanked using acorn's tokenizer, for built-ins that parse fine
  *      but do not exist in an ES5 runtime (Number.isInteger, Array.prototype.fill, Map, Promise...).
  * Both parts are checked against known-bad snippets below, so the gate cannot quietly go blind.
  */
@@ -18,34 +18,35 @@ var acorn = require('acorn');
 
 var LIB = path.join(__dirname, '..', 'lib');
 
+/*
+ * The code with comments, string literals and regular expression literals blanked out (same length, so
+ * positions and line breaks survive). The ranges come from acorn's own tokenizer, not from scanning
+ * characters, so a quote inside a regex or a comment cannot be mistaken for the start of a string.
+ * Returns null when the text does not tokenize (the syntax check reports that case).
+ */
 function stripCommentsAndStrings(src) {
-    var out = '';
-    var i = 0;
-    var c, n, quote;
-    while (i < src.length) {
-        c = src.charAt(i);
-        n = src.charAt(i + 1);
-        if (c === '/' && n === '/') {
-            while (i < src.length && src.charAt(i) !== '\n') { i++; }
-        } else if (c === '/' && n === '*') {
-            i += 2;
-            while (i < src.length && !(src.charAt(i) === '*' && src.charAt(i + 1) === '/')) { out += src.charAt(i) === '\n' ? '\n' : ''; i++; }
-            i += 2;
-        } else if (c === '\'' || c === '"') {
-            quote = c;
-            i++;
-            while (i < src.length && src.charAt(i) !== quote) { i += src.charAt(i) === '\\' ? 2 : 1; }
-            i++;
-            out += '""';
-        } else if (c === '`') {
-            out += '`';
-            i++;
-        } else {
-            out += c;
-            i++;
+    var ranges = [];
+    var out = src.split('');
+    var tokens, token, i, k;
+    try {
+        tokens = acorn.tokenizer(src, {
+            ecmaVersion: 5,
+            onComment: function (block, text, start, end) { ranges.push([start, end]); }
+        });
+        for (token = tokens.getToken(); token.type !== acorn.tokTypes.eof; token = tokens.getToken()) {
+            if (token.type === acorn.tokTypes.string || token.type === acorn.tokTypes.regexp) {
+                ranges.push([token.start, token.end]);
+            }
+        }
+    } catch (e) {
+        return null;
+    }
+    for (i = 0; i < ranges.length; i++) {
+        for (k = ranges[i][0]; k < ranges[i][1]; k++) {
+            if (out[k] !== '\n') { out[k] = ' '; }
         }
     }
-    return out;
+    return out.join('');
 }
 
 var BUILTINS = [
@@ -68,6 +69,10 @@ function problemsIn(source) {
         problems.push('not ES5 syntax: ' + e.message);
     }
     code = stripCommentsAndStrings(source);
+    if (code === null) {
+        /* The syntax check above already reported why; scan the raw text so a built-in is still caught. */
+        code = source;
+    }
     BUILTINS.forEach(function (rule) {
         if (rule[0].test(code)) { problems.push(rule[1]); }
     });
@@ -119,4 +124,28 @@ test('the gate rejects built-ins that parse as ES5 but do not exist in an ES5 ru
 
 test('the gate accepts ordinary ES5', function () {
     assert.deepEqual(problemsIn('var x = []; x.forEach(function (v) { return Object.keys({}).indexOf(v); }); JSON.stringify(x);'), []);
+});
+
+test('a quote inside a regex literal or a comment cannot hide a built-in from the scan', function () {
+    [
+        'var apostrophe = /\'/; Number.isInteger(1);',
+        'var quote = /"/; list.fill(0);',
+        'var both = /[\'"]/g; Array.from(x);',
+        '/* it\'s a comment */ Number.isInteger(1);',
+        '// don\'t\nNumber.isInteger(1);',
+        'var s = "it\'s"; Number.isInteger(1);'
+    ].forEach(function (snippet) {
+        assert.ok(problemsIn(snippet).some(function (p) { return /ES2015/.test(p); }), snippet);
+    });
+});
+
+test('a built-in named only inside a string, comment or regex is not a problem', function () {
+    [
+        'var s = "Number.isInteger"; var t = \'list.fill(0)\';',
+        '/* Number.isInteger and Map */ var x = 1;',
+        '// Array.from(x)\nvar y = 2;',
+        'var r = /Number.isInteger/;'
+    ].forEach(function (snippet) {
+        assert.deepEqual(problemsIn(snippet), [], snippet);
+    });
 });
