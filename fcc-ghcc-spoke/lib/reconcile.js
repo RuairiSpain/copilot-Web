@@ -27,6 +27,7 @@ function reconcileRecords(detected, existing, trackedStates, openStates) {
         if (openStates.indexOf(r.state) !== -1) { open[r.key] = true; }
     });
     detected.forEach(function (d) {
+        if (seen[d.key]) { return; }
         seen[d.key] = true;
         (tracked[d.key] ? unchanged : create).push(d);
     });

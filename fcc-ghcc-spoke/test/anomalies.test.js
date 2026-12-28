@@ -543,3 +543,39 @@ test('a repo property finding resolves only for a repo that was read in the late
     assert.match(resolved[0], /^repo_property:Repo:acme-platform\/b:/);
     assert.ok(result.resolve.every(function (k) { return k.indexOf('Repo:acme-platform/a:') === -1; }), 'a was never read, so its finding stays open');
 });
+
+test('budget and pool thresholds use accurate fractional monthly sums at boundaries', function () {
+    var o = clean();
+    var rows = range('2026-10-01', '2026-10-30').map(function (date) {
+        return { date: date, costCenter: 'Platform', usd: 0.7 };
+    });
+    o.budgets[0].budget_amount = 28;
+    var items = detect(o, { daily: rows, pools: { Platform: 21 } });
+    var budget = one(items, 'budget_threshold');
+    var pool = one(items, 'pool_threshold');
+    assert.equal(budget.details.level, 75);
+    assert.equal(budget.details.percent, 75);
+    assert.match(budget.message, /at 75%/);
+    assert.equal(pool.details.level, 100);
+    assert.equal(pool.details.percent, 100);
+    assert.match(pool.message, /at 100%/);
+    rows[0].usd = 0.699999;
+    items = detect(o, { daily: rows, pools: { Platform: 21 } });
+    assert.equal(one(items, 'budget_threshold'), undefined);
+    assert.equal(one(items, 'pool_threshold').details.level, 90);
+    assert.equal(one(items, 'pool_threshold').details.percent, 99);
+});
+
+test('null and undefined team member lists are treated as empty', function () {
+    var d = f.desired();
+    var o = clean();
+    d.teamMembers['platform-eng'] = null;
+    d.teamMembers.empty = undefined;
+    d.fundingTeams.push({ slug: 'empty', costCenter: 'Platform' });
+    o.costCenters[1].resources.push({ type: 'Team', name: 'empty' });
+    [true, false].forEach(function (teamsSupported) {
+        var opts = { policy: f.policy({ teamsSupported: teamsSupported }) };
+        assert.doesNotThrow(function () { detect(o, {}, opts, d); });
+        assert.doesNotThrow(function () { lib.plan(d, o, opts.policy, f.TODAY); });
+    });
+});

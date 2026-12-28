@@ -131,6 +131,98 @@ test('a budget deleted in GitHub is missing and is recreated', function () {
     assert.equal(d[0].remediation.operations[0].kind, 'create_budget');
 });
 
+test('unmapped budget scopes fail detection before records can be resolved', function () {
+    var o = f.observedMatching();
+    o.budgets = [];
+    assert.throws(function () {
+        detect(o, { policy: f.policy({ budgetScopeMap: { enterprise: 'enterprise' } }),
+            modes: { defaults: { missing_object: 'auto' } } });
+    }, function (e) { return e.kind === 'precondition'; });
+    var desired = f.desired();
+    desired.budgets = [{ scope: 'constructor', amount: 100, preventUsage: true }];
+    assert.throws(function () { detect(o, { policy: f.policy({ budgetScopeMap: {} }) }, desired); },
+        function (e) { return e.kind === 'precondition'; });
+});
+
+test('invalid configured modes fall back to report with a note', function () {
+    var o = f.observedMatching();
+    o.budgets[0].budget_amount = 5000;
+    ['Auto', 'constructor', '', null].forEach(function (value) {
+        var item = detect(o, { modes: { defaults: { budget_changed: value } } })[0];
+        assert.equal(item.configuredMode, value);
+        assert.equal(item.mode, 'report');
+        assert.match(item.modeNote, /invalid mode/);
+        assert.equal(item.autoRemediate, false);
+    });
+});
+
+test('implicit fallback repos are not offered for removal from their org fallback', function () {
+    var o = f.observedMatching();
+    var desired = f.desired();
+    desired.repos[0].costCenterValue = '';
+    o.costCenters[1].resources = o.costCenters[1].resources.filter(function (r) { return r.type !== 'Repo'; });
+    o.costCenters[0].resources.push({ type: 'Repo', name: 'acme-platform/api' });
+    assert.equal(detect(o, {}, desired).some(function (i) { return i.subject === 'Repo:acme-platform/api' && i.type === 'membership_changed'; }), false);
+    desired.repos[0].costCenterValue = 'not-a-center';
+    assert.equal(detect(o, {}, desired).some(function (i) { return i.subject === 'Repo:acme-platform/api' && i.type === 'membership_changed'; }), false);
+    assert.equal(lib.plan(desired, o, f.policy(), f.TODAY).operations.some(function (op) {
+        return op.kind === 'remove_resources' && op.resources.some(function (r) { return r.name === 'acme-platform/api'; });
+    }), false);
+    o.costCenters[0].resources = o.costCenters[0].resources.filter(function (r) { return r.type !== 'Repo'; });
+    o.costCenters[1].resources.push({ type: 'Repo', name: 'acme-platform/api' });
+    assert.equal(detect(o, {}, desired).some(function (i) { return i.subject === 'Repo:acme-platform/api' && i.type === 'membership_changed'; }), true);
+});
+
+test('prototype names are treated as ordinary cost center names', function () {
+    var o = f.observedMatching();
+    o.costCenters.push({ id: 'cc-constructor', name: 'constructor', resources: [] });
+    o.repoProperties = [{ org: 'acme-platform', repo: 'other', value: 'constructor' }];
+    var items = detect(o);
+    assert.ok(items.some(function (i) { return i.subject === 'CostCenter:constructor' && i.type === 'unmanaged_object'; }));
+    assert.equal(items.some(function (i) { return i.subject === 'Repo:acme-platform/other'; }), false, 'a repo ServiceNow does not track is the repo_property anomaly, not drift');
+    var anomalies = function (desiredState) {
+        return lib.detectAnomalies(desiredState, o, {}, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.check === 'repo_property'; });
+    };
+    assert.equal(anomalies(f.desired()).length, 0, 'the cost center exists in GitHub, so the anomaly accepts the value; drift reports the unmanaged cost center');
+    o.repoProperties = [{ org: 'acme-platform', repo: 'other', value: 'Platfrom' }];
+    assert.equal(anomalies(f.desired()).length, 1, 'a value that matches no cost center on an untracked repo is the anomaly');
+    o.repoProperties = [{ org: 'acme-platform', repo: 'other', value: 'constructor' }];
+    var desired = f.desired();
+    desired.costCenters.push({ name: 'constructor' });
+    items = detect(o, {}, desired);
+    assert.equal(items.some(function (i) { return i.subject === 'CostCenter:constructor'; }), false);
+    assert.equal(items.some(function (i) { return i.subject === 'Repo:acme-platform/other'; }), false);
+    assert.equal(anomalies(desired).length, 0, 'constructor is now a real cost center, so the property value is valid');
+    o.costCenters.pop();
+    assert.ok(detect(o, {}, desired).some(function (i) { return i.subject === 'CostCenter:constructor' && i.type === 'missing_object'; }));
+    desired.users[2].directCostCenter = 'constructor';
+    o.costCenters[1].resources = o.costCenters[1].resources.filter(function (r) { return r.name !== 'linus'; });
+    var plan = lib.plan(desired, o, f.policy(), f.TODAY);
+    assert.equal(plan.blocked, false);
+    assert.ok(plan.operations.some(function (op) { return op.kind === 'add_resources' && op.costCenter === 'constructor'; }));
+});
+
+test('apply can address a prototype-named cost center', function () {
+    var t = h.setup({ supportTeams: true });
+    var desired = f.desired();
+    desired.costCenters.push({ name: '__proto__', managed: true });
+    desired.users[2].directCostCenter = '__proto__';
+    var plan = lib.plan(desired, lib.observe(t.client), f.policy(), f.TODAY);
+    assert.equal(plan.blocked, false);
+    assert.equal(lib.apply(plan, t.client, { requestNumber: 'RITM0201', allowStale: true }).ok, true);
+    assert.ok(t.client.listCostCenters().filter(function (center) { return center.name === '__proto__'; })[0].resources
+        .some(function (resource) { return resource.name === 'linus'; }));
+});
+
+test('prototype-named cost centers still participate in funding-team conflicts', function () {
+    var desired = f.desired();
+    desired.costCenters.push({ name: '__proto__' });
+    desired.fundingTeams.push({ slug: 'other', costCenter: '__proto__' });
+    desired.teamMembers.other = ['ada'];
+    var plan = lib.plan(desired, f.observedMatching(), f.policy(), f.TODAY);
+    assert.ok(plan.errors.some(function (e) { return e.code === 'user_in_teams_of_different_cost_centers'; }));
+});
+
 test('cost centers and budgets GitHub has but ServiceNow does not are unmanaged: adopt or accept, never removed', function () {
     var o = f.observedMatching();
     o.costCenters.push({ id: 'cc-9', name: 'Pilot', state: 'active', resources: [{ type: 'User', name: 'someone' }] });
@@ -272,6 +364,16 @@ test('a tracked repo typo has a correction as well as the option to accept its o
     assert.equal(anomalies[0].details.proposed, 'Platform');
 });
 
+test('repo matching is case-insensitive and handles duplicate desired entries', function () {
+    var desired = f.desired();
+    desired.repos.push({ org: 'ACME-PLATFORM', repo: 'API', costCenterValue: 'Platform' });
+    var o = f.observedMatching();
+    o.repoProperties = [{ org: 'Acme-Platform', repo: 'API', value: 'Platfrom' }];
+    var items = detect(o, {}, desired).filter(function (item) { return item.type === 'repo_property_drift'; });
+    assert.equal(items.length, 2);
+    items.forEach(function (item) { assert.equal(item.suggestion.proposed, 'Platform'); });
+});
+
 test('reconciliation resolves property drift only for observed subjects', function () {
     var o = f.observedMatching();
     o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Platfrom' }];
@@ -307,6 +409,39 @@ test('detection is deterministic and each drift has a stable key', function () {
     assert.equal(new Set(a.map(function (i) { return i.key; })).size, a.length);
     o.budgets[0].budget_amount = 6000;
     assert.notEqual(find(detect(o), 'budget_changed').key, find(a, 'budget_changed').key, 'a different observed value is a different drift');
+});
+
+test('property keys distinguish hash collisions, while unmanaged IDs survive changes', function () {
+    var o = f.observedMatching();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'ab' }];
+    o.costCenters.push({ id: 'cc-9', name: 'Pilot', resources: [] });
+    o.budgets.push({ id: 'b-9', budget_scope: 'enterprise', budget_amount: 9000, prevent_further_usage: true });
+    var before = detect(o);
+    var property = find(before, 'repo_property_drift');
+    var unmanaged = before.filter(function (i) { return i.type === 'unmanaged_object'; });
+    o.repoProperties[0].value = 'bA';
+    o.costCenters[2].resources.push({ type: 'User', name: 'someone' });
+    o.budgets[1].budget_amount = 8000;
+    var after = detect(o);
+    assert.notEqual(find(after, 'repo_property_drift').key, property.key);
+    assert.deepEqual(after.filter(function (i) { return i.type === 'unmanaged_object'; }).map(function (i) { return i.key; }),
+        unmanaged.map(function (i) { return i.key; }));
+    var dismissed = unmanaged.map(function (i) { return { key: i.key, state: 'dismissed' }; });
+    assert.equal(lib.reconcileDrift(after.filter(function (i) { return i.type === 'unmanaged_object'; }), dismissed).create.length, 0);
+});
+
+test('reconciliation rejects legacy keys until migrated', function () {
+    assert.throws(function () { lib.reconcileDrift([], [{ key: 'budget_changed:Budget:cost_center:Platform:abc123', state: 'dismissed' }]); },
+        function (e) { return e.kind === 'precondition'; });
+});
+
+test('approve mode fails closed for budget repairs', function () {
+    var o = f.observedMatching();
+    o.budgets[0].budget_amount = 5000;
+    var item = detect(o, { modes: { defaults: { budget_changed: 'approve' } } })[0];
+    assert.equal(item.remediation.requiresApproval, true);
+    assert.throws(function () { lib.apply(item.remediation, {}, { requestNumber: 'DR-2' }); },
+        function (e) { return e.kind === 'precondition'; });
 });
 
 test('reconcile: a repeated sync creates nothing new and resolves what has gone (X4)', function () {
@@ -361,7 +496,7 @@ test('remediating budget drift through apply() against the mock restores GitHub,
     assert.match(t.changeLog.entries[t.changeLog.entries.length - 1].operation, /^op-1: Restore budget/);
 });
 
-test('remediating a missing cost center and a membership change through apply() restores GitHub', function () {
+test('membership remediation fails closed until an approval verifier is available', function () {
     var t = h.setup({ supportTeams: true });
     var REQ = { requestNumber: 'RITM0200' };
     lib.apply(lib.plan(f.desired(), lib.observe(t.client), f.policy(), f.TODAY), t.client, { requestNumber: 'RITM0100', allowStale: true });
@@ -369,8 +504,47 @@ test('remediating a missing cost center and a membership change through apply() 
     t.client.removeResources(platform.id, { users: ['linus'] }, { requestNumber: 'GITHUB-UI' });
     var drift = lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY });
     assert.deepEqual(types(drift), ['membership_changed']);
-    assert.equal(lib.apply(drift[0].remediation, t.client, { requestNumber: 'DR-0002', allowStale: true }).ok, true);
-    assert.deepEqual(lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY }), []);
+    assert.throws(function () { lib.apply(drift[0].remediation, t.client, { requestNumber: 'DR-0002' }); },
+        function (e) { return e.kind === 'precondition'; });
+    assert.equal(lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY })[0].type, 'membership_changed');
+});
+
+test('remediations are blocked by cost center limits and override policy', function () {
+    var o = f.observedMatching();
+    o.costCenters = o.costCenters.filter(function (c) { return c.name !== 'Platform'; });
+    o.costCenters.push({ id: 'unmanaged', name: 'Other', resources: [] });
+    var options = { policy: f.policy({ maxCostCenters: 2 }), modes: { defaults: { missing_object: 'auto' } } };
+    var item = detect(o, options).filter(function (i) { return i.subject === 'CostCenter:Platform'; })[0];
+    assert.equal(item.remediation.blocked, true);
+    assert.ok(item.remediation.errors.some(function (e) { return e.code === 'too_many_cost_centers'; }));
+    assert.equal(item.autoRemediate, false);
+    assert.throws(function () { lib.apply(item.remediation, {}, { requestNumber: 'DR-001' }); }, function (e) { return e.kind === 'precondition'; });
+
+    var desired = f.desired();
+    desired.budgets.push({ scope: 'override', user: 'linus', amount: 300, preventUsage: true, expiry: '2027-01-01', requesterRole: 'team_manager' });
+    item = detect(f.observedMatching(), { modes: { defaults: { missing_object: 'auto' } } }, desired)
+        .filter(function (i) { return i.subject === 'Budget:override:linus'; })[0];
+    assert.equal(item.remediation.blocked, true);
+    assert.ok(item.remediation.errors.some(function (e) { return e.code === 'override_above_cap'; }));
+    assert.equal(item.autoRemediate, false);
+});
+
+test('independent center repairs are blocked if their combined desired state exceeds the limit', function () {
+    var desired = f.desired();
+    desired.orgs = [];
+    desired.costCenters = [{ name: 'Platform' }, { name: 'Other' }];
+    desired.fundingTeams = [];
+    desired.teamMembers = {};
+    desired.users = [];
+    desired.repos = [];
+    desired.budgets = [];
+    var o = { costCenters: [{ id: 'existing', name: 'Existing', resources: [] }], budgets: [] };
+    var items = detect(o, { policy: f.policy({ maxCostCenters: 2 }) }, desired);
+    assert.equal(items.filter(function (i) { return i.type === 'missing_object'; }).every(function (i) { return i.remediation.blocked; }), true);
+    desired.costCenters.push({ name: 'Retiring', state: 'retired' });
+    o.costCenters.push({ id: 'retiring', name: 'Retiring', resources: [] });
+    items = detect(o, { policy: f.policy({ maxCostCenters: 3 }) }, desired);
+    assert.equal(items.filter(function (i) { return i.type === 'missing_object'; }).every(function (i) { return i.remediation.blocked; }), true);
 });
 
 test('defence in depth: even if the mode cap were raised, a fix that needs approval never auto-remediates', function () {

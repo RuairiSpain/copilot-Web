@@ -5,6 +5,8 @@ var budgetmap = require('./budgetmap');
 var resolveMod = require('./resolve');
 var planMod = require('./plan');
 var reconcileMod = require('./reconcile');
+var validateMod = require('./validate');
+var errors = require('./errors');
 
 var lower = util.lower;
 var key = util.key;
@@ -55,6 +57,16 @@ function budgetText(amount, prevent) {
     return util.money(amount) + ', stop usage ' + (prevent ? 'on' : 'off');
 }
 
+function exactIdentity(values) {
+    var text = JSON.stringify(values);
+    var out = '';
+    var i;
+    for (i = 0; i < text.length; i++) {
+        out += ('0000' + text.charCodeAt(i).toString(16)).slice(-4);
+    }
+    return out;
+}
+
 /* The repos whose property was actually read: see util.repoPropertyRows. */
 function checkedRepos(observed) {
     var out = util.dict();
@@ -102,6 +114,10 @@ function detectDrift(desired, observed, options) {
     var observedBudgetById = util.dict();
     var knownValues = util.dict();
     var itemKeys = util.dict();
+    var policyCheck = validateMod.validate(desired, observed, policy, resolution, {
+        today: today, known: centers.known, approved: centers.approved,
+        retired: centers.retired, observedActive: centers.observedActive
+    });
 
     (observed.budgets || []).forEach(function (o) { observedBudgetById[budgetmap.identityOfObserved(o)] = o; });
     (desired.costCenters || []).forEach(function (c) {
@@ -110,24 +126,56 @@ function detectDrift(desired, observed, options) {
     });
 
     function modeFor(type, org) {
-        var configured = (org && util.own(util.own(modes.orgs, org), type)) || util.own(modes.defaults, type) || 'report';
+        var orgModes = org && modes.orgs && modes.orgs[org];
+        var configured = orgModes && Object.prototype.hasOwnProperty.call(orgModes, type) ? orgModes[type] :
+            modes.defaults && Object.prototype.hasOwnProperty.call(modes.defaults, type) ? modes.defaults[type] : 'report';
         var max = MAX_MODE[type];
-        var effective = MODE_RANK[configured] > MODE_RANK[max] ? max : configured;
+        var effective;
+        if (typeof configured !== 'string' || !Object.prototype.hasOwnProperty.call(MODE_RANK, configured)) {
+            return { configured: configured, effective: 'report', note: 'invalid mode ' + String(configured) + ': using report' };
+        }
+        effective = MODE_RANK[configured] > MODE_RANK[max] ? max : configured;
         return { configured: configured, effective: effective, note: effective !== configured ? 'lowered from ' + configured + ': ' + type + ' can run at most in ' + max + ' mode' : null };
     }
 
     function remediation(ops, requiresApproval) {
-        var numbered = ops.map(function (o, i) {
+        var known = Object.create(null);
+        var check = policyCheck;
+        var validationErrors;
+        var additionalKnown = false;
+        var numbered;
+        var result;
+        Object.keys(centers.known).forEach(function (n) { known[n] = true; });
+        ops.forEach(function (op) {
+            if (op.kind === 'create_cost_center' && !centers.observedActive[lower(op.costCenter)]) {
+                if (!known[lower(op.costCenter)]) {
+                    known[lower(op.costCenter)] = true;
+                    additionalKnown = true;
+                }
+            }
+        });
+        if (additionalKnown) {
+            check = validateMod.validate(desired, observed, policy, resolution, {
+                today: today, known: known, approved: centers.approved,
+                retired: centers.retired, observedActive: centers.observedActive
+            });
+        }
+        validationErrors = resolution.errors.concat(check.errors);
+        if (Object.keys(known).length > policy.maxCostCenters) {
+            validationErrors.push(util.issue('too_many_cost_centers',
+                'The remediation would exceed the active cost center limit of ' + policy.maxCostCenters, null));
+        }
+        numbered = ops.map(function (o, i) {
             var out = { id: 'op-' + (i + 1) };
             var k;
             for (k in o) { if (Object.prototype.hasOwnProperty.call(o, k)) { out[k] = o[k]; } }
             return out;
         });
-        var result = {
+        result = {
             operations: numbered,
-            errors: [],
-            warnings: [],
-            blocked: false,
+            errors: validationErrors,
+            warnings: resolution.warnings.concat(check.warnings),
+            blocked: validationErrors.length > 0,
             requiresApproval: requiresApproval === true
         };
         result.fingerprint = util.planFingerprint(result);
@@ -139,7 +187,10 @@ function detectDrift(desired, observed, options) {
         var m = modeFor(type, x.org);
         var rem = x.remediation || null;
         var actions = [];
-        var itemKey = type + ':' + subject + ':' + util.hash(desiredText + '|' + observedText);
+        var itemKey = type === TYPES.UNMANAGED_OBJECT && x.adopt && x.adopt.githubId !== undefined && x.adopt.githubId !== null ?
+            type + ':GitHub:v2-' + exactIdentity([x.objectType, x.adopt.githubId]) :
+            type + ':' + subject + ':v2-' + exactIdentity([desiredText, observedText]);
+        if (rem && m.effective === 'approve') { rem.requiresApproval = true; }
         if (itemKeys[itemKey]) { return; }
         itemKeys[itemKey] = true;
         if (rem) { actions.push('remediate'); }
@@ -162,7 +213,7 @@ function detectDrift(desired, observed, options) {
             accept: x.accept || null,
             suggestion: x.suggestion || null,
             actions: actions,
-            autoRemediate: m.effective === 'auto' && rem !== null && rem.requiresApproval !== true
+            autoRemediate: m.effective === 'auto' && rem !== null && !rem.blocked && rem.requiresApproval !== true
         });
     }
 
@@ -197,11 +248,15 @@ function detectDrift(desired, observed, options) {
     (desired.budgets || []).forEach(function (b) {
         var s = util.stateOf(b);
         var mapped, id, obs, subject;
+        if (s === 'draft') { return; }
+        mapped = budgetmap.toGithub(b, policy.budgetScopeMap);
+        if (!mapped.budget_scope) {
+            throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'budget scope "' + b.scope + '" has no valid GitHub scope mapping');
+        }
         if (s !== 'approved' || (b.scope === 'override' && b.expiry && b.expiry < today)) {
-            if (s !== 'draft') { desiredBudgetIds[budgetmap.identityOfMapped(budgetmap.toGithub(b, policy.budgetScopeMap))] = true; }
+            desiredBudgetIds[budgetmap.identityOfMapped(mapped)] = true;
             return;
         }
-        mapped = budgetmap.toGithub(b, policy.budgetScopeMap);
         id = budgetmap.identityOfMapped(mapped);
         desiredBudgetIds[id] = true;
         subject = 'Budget:' + b.scope + ':' + (b.entity || b.user || 'all');
@@ -224,7 +279,7 @@ function detectDrift(desired, observed, options) {
         var id = budgetmap.identityOfObserved(o);
         if (!desiredBudgetIds[id]) {
             add(TYPES.UNMANAGED_OBJECT, 'Budget:' + o.budget_scope + ':' + (o.budget_entity_name || o.user || 'all'), 'not in ServiceNow', budgetText(o.budget_amount, o.prevent_further_usage),
-                { adopt: { description: 'Adopt this budget as an unmanaged record', githubId: o.id }, accept: null });
+                { objectType: 'budget', adopt: { description: 'Adopt this budget as an unmanaged record', githubId: o.id }, accept: null });
         }
     });
 
@@ -252,7 +307,7 @@ function detectDrift(desired, observed, options) {
         var name = centers.approved[n].name;
         if (!obs || centers.approved[n].managed !== true) { return; }
         (obs.resources || []).forEach(function (r) {
-            if (!assigned[key(r.type, r.name)]) {
+            if (!assigned[key(r.type, r.name)] && resolution.implicitFallback[key(r.type, r.name)] !== n) {
                 add(TYPES.MEMBERSHIP_CHANGED, r.type + ':' + r.name, 'not in "' + name + '"', 'in "' + name + '"', {
                     remediation: remediation([{ kind: 'remove_resources', costCenter: name, resources: [{ type: r.type, name: r.name }],
                         description: 'Remove ' + r.type + ' ' + r.name + ' from "' + name + '"' }], true),
@@ -267,7 +322,7 @@ function detectDrift(desired, observed, options) {
         if (!desiredNames[n]) {
             add(TYPES.UNMANAGED_OBJECT, 'CostCenter:' + centers.observedActive[n].name, 'not in ServiceNow',
                 'exists with ' + (centers.observedActive[n].resources || []).length + ' resources',
-                { adopt: { description: 'Adopt this cost center as an unmanaged record', githubId: centers.observedActive[n].id } });
+                { objectType: 'cost_center', adopt: { description: 'Adopt this cost center as an unmanaged record', githubId: centers.observedActive[n].id } });
         }
     });
 
@@ -314,7 +369,7 @@ function detectDrift(desired, observed, options) {
  */
 function reconcile(detected, existing, observed) {
     var coverage = observed || {};
-    var result = reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval', 'dismissed']);
+    var result;
 
     function checked(k) {
         var subject, org;
@@ -329,6 +384,12 @@ function reconcile(detected, existing, observed) {
         }
         return true;
     }
+    (existing || []).forEach(function (r) {
+        if (/^[0-9a-z]+$/.test(r.key.slice(r.key.lastIndexOf(':') + 1))) {
+            throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'legacy drift keys require migration before reconciliation');
+        }
+    });
+    result = reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval', 'dismissed']);
     result.resolve = result.resolve.filter(checked);
     return result;
 }

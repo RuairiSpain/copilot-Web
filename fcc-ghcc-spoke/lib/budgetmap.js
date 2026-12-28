@@ -23,7 +23,7 @@ var COST_CENTER_SCOPES = { cost_center: true, cost_center_user: true };
 
 function toGithub(budget, scopeMap) {
     var map = scopeMap || DEFAULT_SCOPE_MAP;
-    var scope = util.own(map, budget.scope);
+    var scope = Object.prototype.hasOwnProperty.call(map, budget.scope) && typeof map[budget.scope] === 'string' ? map[budget.scope] : undefined;
     var out = {
         budget_scope: scope,
         budget_entity_name: '',
