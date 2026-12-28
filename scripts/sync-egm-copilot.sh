@@ -27,17 +27,21 @@ map_tools() {
 }
 
 emit() { # $1 = dest, content on stdin
-  local tmp
-  tmp="$(mktemp)"
-  cat >"$tmp"
   if [ "$check" = 1 ]; then
-    cmp -s "$tmp" "$1" || { echo "stale: $1"; stale=1; }
-    rm -f "$tmp"
+    cmp -s "$1" - || { echo "stale: $1"; stale=1; }
   else
     mkdir -p "$(dirname "$1")"
-    mv "$tmp" "$1"
+    cat >"$1"
     echo "wrote $1"
   fi
+}
+
+generate_agent() {
+  awk -v tools="$2" '
+    /^---$/ { n++ }
+    /^tools:/ && n == 1 { if (tools != "") print "tools: [\"" tools "\"]"; next }
+    { print }
+  ' "$1"
 }
 
 for src in .claude/agents/egm-*.md; do
@@ -45,11 +49,17 @@ for src in .claude/agents/egm-*.md; do
   mapped="$(map_tools "$tools")"
   # Agents that need to edit files get no explicit list (all tools).
   case "$tools" in *Edit*|*Write*) mapped="" ;; esac
-  awk -v tools="$mapped" '
-    /^---$/ { n++ }
-    /^tools:/ && n == 1 { if (tools != "") print "tools: [\"" tools "\"]"; next }
-    { print }
-  ' "$src" | emit ".github/agents/$(basename "$src")"
+  dest=".github/agents/$(basename "$src")"
+  if [ "$check" = 1 ]; then
+    generate_agent "$src" "$mapped" | cmp -s "$dest" - || {
+      echo "stale: $dest"
+      stale=1
+    }
+  else
+    mkdir -p "$(dirname "$dest")"
+    generate_agent "$src" "$mapped" >"$dest"
+    echo "wrote $dest"
+  fi
 done
 
 for src in .claude/skills/egm-*/SKILL.md; do

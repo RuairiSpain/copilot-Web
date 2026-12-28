@@ -17,6 +17,10 @@ Read the design the user names. Stop and say so if:
 
 Work on a feature branch, not the default branch.
 
+The packet planner and independent reviewers and verifier require fresh
+subagents. If the harness cannot invoke them, stop before implementation and
+report the workflow as blocked; do not substitute a main-session review.
+
 ## 1. Plan the packets
 
 Run `egm-packet-planner` with the design path. It returns verification commands, packets with exclusive file ownership, an order, and a criterion-to-test table. Check that:
@@ -31,7 +35,7 @@ If it lists design gaps, ask the user to resolve them (and update the design) be
 
 Launch packets that have no dependency on each other **in parallel**, in one step: one `egm-implementer` per packet, plus one `egm-test-writer` for the test packet. Each prompt gives: the design path, its packet (goal, owned files, criteria), and the verification commands. Packets that depend on earlier ones start after those finish.
 
-How to launch: Claude Code uses the `Agent` tool with `subagent_type` set to the agent name. GitHub Copilot uses the agent/subagent tool with the custom agent name. If the harness cannot run subagents, work through the packets yourself in order, keeping to each packet's file ownership.
+How to launch: Claude Code uses the `Agent` tool with `subagent_type` set to the agent name. GitHub Copilot uses the agent/subagent tool with the custom agent name. If a required subagent cannot run, stop and report it as not run.
 
 Collect the reports. A `DEVIATION:` line is a design question: show it to the user and update the design if they agree. If an implementer needed a file it did not own, assign the change to the owning packet or a follow-up packet.
 
@@ -48,6 +52,9 @@ Launch these **in parallel**, each as a new subagent. Give each only what is lis
 - `egm-test-adversary`: the design path, the base branch and the test command. It injects faults in a throwaway worktree and reports which no test catches.
 
 Then run `egm-verifier` with the design path, the base branch and the verification commands.
+
+If a required reviewer or verifier fails or returns no report, mark it `not run`
+and do not claim independent verification or a `ready` verdict.
 
 Treat reviewer output as leads: check each finding that cites code before acting on it. Send Blocker and Major findings, and surviving faults, back through step 2 (surviving faults go to `egm-test-writer`). Verify again. Allow two rounds.
 

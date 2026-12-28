@@ -70,6 +70,7 @@ scripts/sync-egm-copilot.sh --check  # fail if stale, for CI
 ## Limits
 
 - A review needs a harness that can start fresh subagents. If it cannot, `egm-plan` stops instead of reviewing in the main session.
+- `egm-implement` also stops before implementation when its required fresh subagents cannot be invoked. A missing reviewer or verifier is reported as not run, not as a ready verdict.
 - Custom agent availability depends on the active harness and session. If the `egm-*` agents cannot be invoked, the required independent reviews cannot be verified; report them as not run.
 - Reviewer output is advice. The Elephant checks claims that cite code, and you decide what changes.
 - Neither skill commits, pushes or opens a pull request unless you ask.
