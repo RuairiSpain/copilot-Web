@@ -184,6 +184,55 @@ def test_customer_lifecycle_is_limited_to_the_as_of_cutoff():
     assert lifecycle.iloc[0]["last_observed"] == pd.Timestamp("2025-02-01")
 
 
+def test_mixed_actual_forecast_debt_days_use_both_component_aggregates():
+    history_month = pd.Timestamp("2026-12-01")
+    forecast_month = pd.Timestamp("2027-05-01")
+    history = pd.DataFrame(
+        [
+            {"node_id": "P", "kpi": "Revenue", "month_start": history_month, "actual_value": 100.0},
+            {
+                "node_id": "P",
+                "kpi": "DebtorDays",
+                "month_start": history_month,
+                "actual_value": 10.0,
+            },
+        ]
+    )
+    monthly = pd.DataFrame(
+        [
+            {
+                "node_id": "P",
+                "kpi": "Revenue",
+                "month_start": forecast_month,
+                "forecast_value": 50.0,
+            },
+            {
+                "node_id": "P",
+                "kpi": "DebtorDays",
+                "month_start": forecast_month,
+                "forecast_value": 100.0,
+            },
+            {
+                "node_id": "P",
+                "kpi": "PositiveRevenueWeight",
+                "month_start": forecast_month,
+                "forecast_value": 50.0,
+            },
+            {
+                "node_id": "P",
+                "kpi": "DebtorNumerator",
+                "month_start": forecast_month,
+                "forecast_value": 5000.0,
+            },
+        ]
+    )
+    future = monthly.rename(columns={"forecast_value": "value"}).assign(budget_fy_total=None)
+    result = financial_year_projection(history, monthly, future)
+    debt = result[(result["node_id"] == "P") & (result["kpi"] == "DebtorDays")]
+    assert debt["projected_fy_actual"].notna().all()
+    assert debt["projected_fy_actual"].iloc[0] == pytest.approx((1000.0 + 5000.0) / (100.0 + 50.0))
+
+
 def test_annual_debt_days_preserve_positive_revenue_components():
     month = pd.Timestamp("2027-05-01")
     history = pd.DataFrame(
@@ -214,7 +263,7 @@ def test_annual_debt_days_preserve_positive_revenue_components():
     result = financial_year_projection(history, monthly, future)
     debt = result[(result["node_id"] == "P") & (result["kpi"] == "DebtorDays")]
     assert debt["projected_fy_actual"].notna().any()
-    assert debt["projected_fy_actual"].iloc[0] == pytest.approx(55.0)
+    assert debt["projected_fy_actual"].iloc[0] == pytest.approx(43.75)
 
 
 def test_additive_financial_year_projection():

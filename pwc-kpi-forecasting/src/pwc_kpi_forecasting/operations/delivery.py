@@ -36,7 +36,6 @@ LEASE_SECONDS = 600
 # The provider may register an operation shortly after it lost the answer.
 UNKNOWN_GRACE = timedelta(seconds=60)
 UNKNOWN_LIMIT = timedelta(hours=6)
-CONFIRMATION_LIMIT = timedelta(hours=24)
 QUEUE_LIMIT = timedelta(hours=24)
 
 Clock = Callable[[], datetime]
@@ -273,7 +272,7 @@ class Courier:
                             self._finish(
                                 message,
                                 state.UNKNOWN,
-                                state.ACCEPTED,
+                                state.SUBMITTED,
                                 state.DELIVERED,
                                 reason="recipient_delivery_report",
                             )
@@ -281,6 +280,14 @@ class Courier:
                             self._finish(
                                 message,
                                 state.ACCEPTED,
+                                state.SUBMITTED,
+                                state.DELIVERED,
+                                reason="recipient_delivery_report",
+                            )
+                        elif message_state == state.SUBMITTED:
+                            self._finish(
+                                message,
+                                state.SUBMITTED,
                                 state.DELIVERED,
                                 reason="recipient_delivery_report",
                             )
@@ -302,6 +309,14 @@ class Courier:
                             self._finish(
                                 message,
                                 state.ACCEPTED,
+                                state.PERMANENT_FAILURE,
+                                state.DEAD_LETTERED,
+                                reason=f"recipient_{report.status.lower()}",
+                            )
+                        elif message_state == state.SUBMITTED:
+                            self._finish(
+                                message,
+                                state.SUBMITTED,
                                 state.PERMANENT_FAILURE,
                                 state.DEAD_LETTERED,
                                 reason=f"recipient_{report.status.lower()}",
@@ -342,24 +357,25 @@ class Courier:
                     message, state.UNKNOWN, state.DEAD_LETTERED, reason="provider_reported_failure"
                 )
             elif status == "running":
-                finish_if_current(message, state.UNKNOWN, state.ACCEPTED)
+                finish_if_current(message, state.UNKNOWN, state.SUBMITTED)
             elif now - message.updated_at > UNKNOWN_LIMIT:
                 finish_if_current(
                     message, state.UNKNOWN, state.DEAD_LETTERED, reason="outcome_unknown"
                 )
         for message in self.store.in_state(state.ACCEPTED, updated_before=now):
             status = self.email.status(message.operation_id)
-            late = now - message.updated_at > CONFIRMATION_LIMIT
             if status == "delivered":
                 finish_if_current(message, state.ACCEPTED, state.DELIVERED)
-            elif status == "failed" or late:
+            elif status == "failed":
                 finish_if_current(
                     message,
                     state.ACCEPTED,
                     state.PERMANENT_FAILURE,
                     state.DEAD_LETTERED,
-                    reason="provider_reported_failure" if status == "failed" else "not_confirmed",
+                    reason="provider_reported_failure",
                 )
+            elif status == "running":
+                finish_if_current(message, state.ACCEPTED, state.SUBMITTED)
 
     def alert_administrators(self) -> bool:
         """Email the administrators about a backlog, at most once in each cooldown."""

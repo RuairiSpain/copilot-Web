@@ -509,6 +509,22 @@ def financial_year_projection(
     actual = history.rename(columns={"actual_value": "value"}).assign(part="ytd")[columns]
     ahead = monthly.rename(columns={"forecast_value": "value"}).assign(part="remaining")[columns]
     data = pd.concat([actual, ahead], ignore_index=True)
+    actual_wide = history.pivot(
+        index=["node_id", "month_start"], columns="kpi", values="actual_value"
+    ).reindex(columns=list(KPIS))
+    actual_weight = actual_wide["Revenue"].clip(lower=0).where(actual_wide["DebtorDays"].notna())
+    actual_components = pd.concat(
+        [
+            actual_weight.rename("PositiveRevenueWeight"),
+            (actual_wide["DebtorDays"] * actual_weight).rename("DebtorNumerator"),
+        ],
+        axis=1,
+    ).stack(future_stack=True)
+    actual_components = actual_components.rename("value").reset_index()
+    if "kpi" not in actual_components.columns and "level_2" in actual_components.columns:
+        actual_components = actual_components.rename(columns={"level_2": "kpi"})
+    actual_components = actual_components.assign(part="ytd")[columns]
+    data = pd.concat([data, actual_components], ignore_index=True)
     if debt_components is not None and not debt_components.empty:
         components = debt_components.rename(columns={"value": "value"}).assign(part="remaining")[
             columns

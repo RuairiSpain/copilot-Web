@@ -240,6 +240,14 @@ def test_succeeded_email_operation_is_submission_not_delivery(monkeypatch):
     assert client.status(UUID(int=6)) == "running"
 
 
+def test_submission_success_is_terminal_but_not_recipient_delivery():
+    from pwc_kpi_forecasting.notifications import DeliveryState, delivery_transition
+
+    delivery_transition(DeliveryState.UNKNOWN, DeliveryState.SUBMITTED)
+    delivery_transition(DeliveryState.ACCEPTED, DeliveryState.SUBMITTED)
+    delivery_transition(DeliveryState.SUBMITTED, DeliveryState.DELIVERED)
+
+
 def test_email_delivery_report_parser_requires_recipient_event():
     report = services.parse_delivery_report(
         json.dumps(
