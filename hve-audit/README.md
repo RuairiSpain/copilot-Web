@@ -67,6 +67,9 @@ repository overrides are restricted by the organization policy's
 Reports accept the same policy-file options and `--root` to locate the local
 repository policy. Security and Copilot usage refreshes require their respective
 integration opt-ins; cached security findings remain available if refresh fails.
+For security refreshes, the repository policy applies only to the repository
+identified by the root's Git origin; other repositories use organization and
+central policy.
 
 Before using a profile that requires human approval, configure the authorized
 reviewer identities in the organization-owned policy. For Critical, configure

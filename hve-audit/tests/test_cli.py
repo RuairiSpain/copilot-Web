@@ -178,6 +178,48 @@ class CliTests(unittest.TestCase):
                 )
                 client.return_value.get_copilot_metrics.assert_called_once_with("example")
 
+    def test_security_repository_opt_in_is_not_applied_to_other_repositories(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store_path = root / "store"
+            store = LocalArchive(store_path)
+            for name in ("app", "other"):
+                store.register_repository(
+                    RepositoryRegistration(
+                        tenant="example",
+                        repository=f"example/{name}",
+                        onboarded_at=datetime.now(UTC),
+                    )
+                )
+            (root / ".hve-audit.yaml").write_text(
+                "hve_audit:\n  integrations:\n    code_scanning: true\n"
+            )
+            organization = root / "organization.yaml"
+            organization.write_text("allowed_repo_overrides:\n  - integrations\n")
+            args = [
+                "--store",
+                str(store_path),
+                "report",
+                "security",
+                "--tenant",
+                "example",
+                "--root",
+                str(root),
+                "--organization-policy",
+                str(organization),
+            ]
+            with (
+                patch("hve_audit.cli.GitHubClient") as client,
+                patch("hve_audit.cli.GitRepository") as git,
+                redirect_stdout(io.StringIO()),
+            ):
+                git.return_value.remote_repository.return_value = "example/app"
+                client.return_value.list_security_alerts.return_value = []
+                self.assertEqual(main(args), 0)
+                client.return_value.list_security_alerts.assert_called_once_with(
+                    "example/app", "code_scanning"
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

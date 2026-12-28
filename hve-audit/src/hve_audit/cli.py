@@ -8,6 +8,7 @@ import json
 import re
 import sys
 from collections.abc import Sequence
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -676,28 +677,45 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             except GitHubError:
                 finops_data = None
         elif args.view == "security":
-            enabled = (
-                policy.integrations.code_scanning
-                or policy.integrations.secret_scanning
-                or policy.integrations.dependabot
+            base_policy = _effective_policy(
+                argparse.Namespace(
+                    organization_policy=args.organization_policy,
+                    central_policy=args.central_policy,
+                    repository_policy=None,
+                )
             )
-            registrations = [
-                item for item in store.list_registrations(tenant=tenant) if item.enabled
-            ]
-            if enabled and registrations:
+            local_repository = None
+            if args.repository_policy or (args.root / ".hve-audit.yaml").is_file():
+                with suppress(GitError):
+                    local_repository = GitRepository(args.root).remote_repository().casefold()
+            refresh = []
+            for registration in store.list_registrations(tenant=tenant):
+                repo_policy = (
+                    policy
+                    if registration.repository.casefold() == local_repository
+                    else base_policy
+                )
+                integrations = repo_policy.integrations
+                if registration.enabled and (
+                    integrations.code_scanning
+                    or integrations.secret_scanning
+                    or integrations.dependabot
+                ):
+                    refresh.append((registration, repo_policy))
+            if refresh:
                 try:
                     client = GitHubClient()
                 except GitHubError as exc:
                     print(f"Security refresh unavailable (HTTP {exc.status})", file=sys.stderr)
                 else:
-                    for registration in registrations:
+                    for registration, repo_policy in refresh:
                         try:
                             sync_security_findings(
                                 client,
                                 store,
                                 registration.repository,
                                 tenant=tenant,
-                                policy=policy,
+                                policy=repo_policy,
                             )
                         except GitHubError as exc:
                             print(
