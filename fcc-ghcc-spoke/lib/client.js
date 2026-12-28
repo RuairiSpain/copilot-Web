@@ -17,7 +17,8 @@ var KINDS = errors.KINDS;
  *                 Authorization header itself; this file never sees the token.
  *   changeLog     { begin(entry) -> id, finish(id, result) } (required for writes)
  *   killSwitch    function () -> boolean; true halts all writes
- *   sleep, now    injected for tests; defaults use real time
+ *   sleep         synchronous function (required when a retry waits)
+ *   now           function returning milliseconds; defaults to real time
  *   pageSize (100), maxPages (1000), maxAttempts (4), baseDelayMs (1000),
  *   maxDelayMs (60000), onThrottle(info)
  */
@@ -38,7 +39,7 @@ function GHCCClient(config) {
         maxAttempts: config.maxAttempts || 4,
         baseDelayMs: config.baseDelayMs || 1000,
         maxDelayMs: config.maxDelayMs || 60000,
-        sleep: config.sleep || function () {},
+        sleep: config.sleep,
         now: config.now || function () { return new Date().getTime(); },
         onThrottle: config.onThrottle
     };
@@ -102,9 +103,15 @@ GHCCClient.prototype._call = function (method, path, payload) {
         body: payload === undefined ? undefined : payload
     };
     var result = retry.send(function (r) {
+        if (r.method !== 'GET' && self.killSwitch()) {
+            throw new GHCCError(KINDS.KILL_SWITCH, 'writes are halted by the kill switch');
+        }
         var raw = self.transport(r);
         return { status: raw.status, headers: lowerKeys(raw.headers), body: parseBody(raw.body) };
     }, req, this.retryOpts);
+    if (result.response.status >= 300 && result.response.status < 400) {
+        throw errors.mapError(result.response);
+    }
     return result.response;
 };
 
@@ -172,7 +179,18 @@ GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
         }
         var resp = self._read('GET', path + queryString(q));
         var body = resp.body;
-        var pageItems = Array.isArray(body) ? body : ((body && body[itemsKey]) || []);
+        var pageItems;
+        if (Array.isArray(body)) {
+            pageItems = body;
+        } else if (body && typeof body === 'object' &&
+                Object.prototype.hasOwnProperty.call(body, itemsKey) && Array.isArray(body[itemsKey])) {
+            pageItems = body[itemsKey];
+        } else {
+            throw new GHCCError(KINDS.UNKNOWN, 'unexpected response shape: expected an array or an array in ' + itemsKey, {
+                status: resp.status,
+                body: body
+            });
+        }
         var i;
         for (i = 0; i < pageItems.length; i++) {
             items.push(pageItems[i]);
@@ -293,12 +311,28 @@ GHCCClient.prototype.getBudgetUserStates = function (id) {
     return this._read('GET', endpoints.paths.budgetUserStates(this.enterprise, id)).body;
 };
 
-/* existing is what GitHub returned; wanted is the caller's input. Fields the caller left out are not compared. */
+/* Compare identity using the same fallback values applied when a budget is created. */
 function sameBudgetTarget(existing, wanted) {
+    var defaults = {
+        budget_entity_name: '',
+        budget_type: 'ProductPricing',
+        budget_product_sku: ''
+    };
     var fields = ['budget_scope', 'budget_entity_name', 'budget_type', 'budget_product_sku'];
     var i;
     for (i = 0; i < fields.length; i++) {
-        if (wanted[fields[i]] !== undefined && (existing[fields[i]] || '') !== wanted[fields[i]]) {
+        var field = fields[i];
+        var wantedValue = wanted[field];
+        var existingValue = existing[field];
+        if (field !== 'budget_scope') {
+            if (!wantedValue) {
+                wantedValue = defaults[field];
+            }
+            if (!existingValue) {
+                existingValue = defaults[field];
+            }
+        }
+        if (existingValue !== wantedValue) {
             return false;
         }
     }
@@ -322,7 +356,7 @@ GHCCClient.prototype.createBudget = function (input, meta) {
             created: false,
             budget: existing,
             differs: existing.budget_amount !== input.budget_amount ||
-                existing.prevent_further_usage !== input.prevent_further_usage
+                existing.prevent_further_usage !== (input.prevent_further_usage === undefined ? false : input.prevent_further_usage)
         };
     }
     var body = this._write('POST', endpoints.paths.budgets(this.enterprise), input, meta);

@@ -47,7 +47,8 @@ async function withMock(mockOptions, fn) {
         SPIKE_ORG: 'acme',
         SPIKE_REPO: 'api',
         SPIKE_USER: 'ada',
-        SPIKE_POLL_SECONDS: '0'
+        SPIKE_POLL_SECONDS: '0',
+        SPIKE_CONFIRM_UNASSIGNED: 'yes'
     };
     try {
         await fn(mock, env, dir);

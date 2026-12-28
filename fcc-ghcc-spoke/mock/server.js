@@ -16,6 +16,40 @@ var http = require('node:http');
 
 var BUDGET_SCOPES = ['enterprise', 'organization', 'repository', 'cost_center', 'user', 'multi_user'];
 
+function validFaultHeaders(headers) {
+    var names, i, name, value, j;
+    if (headers === undefined) {
+        return true;
+    }
+    if (!headers || typeof headers !== 'object' || Array.isArray(headers)) {
+        return false;
+    }
+    names = Object.keys(headers);
+    for (i = 0; i < names.length; i++) {
+        name = names[i];
+        value = headers[name];
+        try {
+            http.validateHeaderName(name);
+            if (Array.isArray(value)) {
+                for (j = 0; j < value.length; j++) {
+                    if (typeof value[j] !== 'string') {
+                        return false;
+                    }
+                    http.validateHeaderValue(name, value[j]);
+                }
+            } else if (typeof value === 'string' ||
+                    (typeof value === 'number' && isFinite(value))) {
+                http.validateHeaderValue(name, value);
+            } else {
+                return false;
+            }
+        } catch (e) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function createMock(options) {
     var opts = options || {};
     var config = {
@@ -349,9 +383,37 @@ function createMock(options) {
     }
 
     function routeProperties(method, url, body) {
+        var schemaCollection = url.pathname.match(/^\/orgs\/([^/]+)\/properties\/schema$/);
         var org = url.pathname.match(/^\/orgs\/([^/]+)\/properties\/(?:schema\/([^/]+)|values)$/);
         var repo = url.pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/properties\/values$/);
-        var values, out, k;
+        var values, out, k, prefix, name, definition, property, field;
+        if (schemaCollection && method === 'GET') {
+            prefix = schemaCollection[1] + '/';
+            out = [];
+            for (k in state.properties.schema) {
+                if (Object.prototype.hasOwnProperty.call(state.properties.schema, k) && k.indexOf(prefix) === 0) {
+                    name = k.substring(prefix.length);
+                    definition = state.properties.schema[k] || {};
+                    property = { property_name: name, value_type: 'string' };
+                    if (typeof definition === 'object' && !Array.isArray(definition)) {
+                        for (field in definition) {
+                            if (Object.prototype.hasOwnProperty.call(definition, field)) {
+                                property[field] = definition[field];
+                            }
+                        }
+                    }
+                    property.property_name = name;
+                    property.value_type = property.value_type || 'string';
+                    out.push(property);
+                }
+            }
+            out.sort(function (a, b) {
+                if (a.property_name < b.property_name) { return -1; }
+                if (a.property_name > b.property_name) { return 1; }
+                return 0;
+            });
+            return reply(200, out);
+        }
         if (org && org[2] && method === 'PUT') {
             state.properties.schema[org[1] + '/' + org[2]] = body || {};
             return reply(200, { property_name: org[2], value_type: (body && body.value_type) || 'string' });
@@ -399,6 +461,7 @@ function createMock(options) {
             }
             item = find(state.costCenters, itemId);
             if (!item) { return err(404, 'Not Found'); }
+            if (sub && sub !== 'resource') { return err(404, 'Not Found'); }
             if (sub === 'resource') {
                 if (method === 'POST') { return addResources(item, body); }
                 if (method === 'DELETE') { return removeResources(item, body); }
@@ -417,6 +480,7 @@ function createMock(options) {
         }
         item = find(state.budgets, itemId);
         if (!item) { return err(404, 'Not Found'); }
+        if (sub && sub !== 'user-states') { return err(404, 'Not Found'); }
         if (sub === 'user-states') {
             return method === 'GET' ? userStates(item) : err(405, 'Method Not Allowed');
         }
@@ -476,6 +540,17 @@ function createMock(options) {
         token: config.token,
         /* fault: { status, method?, pathIncludes?, headers?, body?, times? } */
         addFault: function (fault) {
+            if (!fault || typeof fault !== 'object' || Array.isArray(fault) ||
+                    typeof fault.status !== 'number' || Math.floor(fault.status) !== fault.status ||
+                    fault.status < 200 || fault.status > 599 ||
+                    (fault.method !== undefined &&
+                        (typeof fault.method !== 'string' || !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(fault.method))) ||
+                    (fault.pathIncludes !== undefined && typeof fault.pathIncludes !== 'string') ||
+                    !validFaultHeaders(fault.headers) ||
+                    (fault.times !== undefined && (typeof fault.times !== 'number' ||
+                        !isFinite(fault.times) || Math.floor(fault.times) !== fault.times || fault.times < 1))) {
+                throw new TypeError('Invalid mock fault');
+            }
             faults.push({
                 status: fault.status,
                 method: fault.method,
@@ -536,17 +611,23 @@ function startServer(mock, port) {
                 res.end();
                 return;
             }
-            if (url.pathname === '/__mock/fault' && req.method === 'POST') {
-                mock.addFault(JSON.parse(text));
-                res.writeHead(204);
-                res.end();
-                return;
-            }
             try {
                 body = text ? JSON.parse(text) : undefined;
             } catch (e) {
                 res.writeHead(400, { 'content-type': 'application/json' });
                 res.end(JSON.stringify({ message: 'Problems parsing JSON' }));
+                return;
+            }
+            if (url.pathname === '/__mock/fault' && req.method === 'POST') {
+                try {
+                    mock.addFault(body);
+                } catch (e) {
+                    res.writeHead(400, { 'content-type': 'application/json' });
+                    res.end(JSON.stringify({ message: 'Invalid mock fault' }));
+                    return;
+                }
+                res.writeHead(204);
+                res.end();
                 return;
             }
             out = mock.handle({ method: req.method, path: req.url, headers: req.headers, body: body });
