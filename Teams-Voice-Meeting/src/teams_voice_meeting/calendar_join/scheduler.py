@@ -19,19 +19,31 @@ KEEPALIVE_EVERY = timedelta(minutes=15)
 
 
 class StateStore:
-    """JSON file so a restart does not rejoin meetings or forget calls to leave."""
+    """JSON file so a restart does not rejoin meetings or forget calls to leave.
+
+    Only a missing file means "no history". A corrupt file stops the run, because treating it as empty would
+    rejoin meetings and lose the call IDs needed to leave them.
+    """
 
     def __init__(self, path: str) -> None:
         self.path = path
         try:
             with open(path) as f:
-                self.data: dict[str, dict] = json.load(f)
-        except (FileNotFoundError, ValueError):
-            self.data = {}
+                data = json.load(f)
+        except FileNotFoundError:
+            data = {}
+        except ValueError as exc:
+            raise RuntimeError(f"State file {path} is not valid JSON ({exc}). Fix or remove it; it is not ignored.") from exc
+        if not isinstance(data, dict):
+            raise RuntimeError(f"State file {path} must hold a JSON object")
+        self.data: dict[str, dict] = data
 
     def save(self) -> None:
+        # Meeting subjects and call IDs: owner-only, whatever the umask, and also for a stale temporary file.
         tmp = f"{self.path}.tmp"
-        with open(tmp, "w") as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            os.fchmod(f.fileno(), 0o600)  # an existing temporary file keeps its old mode otherwise
             json.dump(self.data, f, indent=1)
         os.replace(tmp, self.path)
 
@@ -64,6 +76,7 @@ class CalendarScheduler:
                 entry["status"] == "failed" and entry["attempts"] < self.s.max_join_attempts)
             if retry and m.start - lead <= now < m.end:
                 self._join(m, entry["attempts"] if entry else 0)
+        self._reconcile_tracked(now)
         self._maintain_calls(now)
         self._leave_finished(now)
         self.store.save()
@@ -121,13 +134,60 @@ class CalendarScheduler:
                     self.graph.keep_alive(e["call_id"])
                     e["last_keepalive"] = now.isoformat()
             except GraphError as exc:
-                if exc.status in (404, 410):  # the call is gone
-                    e.update(status="failed", error="call no longer exists")
-                    log.error("call for %r no longer exists", e.get("subject"))
+                if exc.status in (404, 410):
+                    # It was established and is now gone: the organizer removed the bot or the meeting ended.
+                    # Terminal on purpose; retries are for calls that never established.
+                    e.update(status="ended", error="call ended after it was established")
+                    log.warning("call for %r ended after it was established; not rejoining", e.get("subject"))
                 else:
                     log.warning("call %s check failed: %s", e["call_id"], exc)
             except Exception as exc:
                 log.warning("call %s check failed: %s", e["call_id"], exc)
+
+    def _end_call(self, e: dict, reason: str) -> bool:
+        """Leave now. True when the call is gone (also when Graph says it already was)."""
+        try:
+            self.graph.delete_call(e["call_id"])
+        except GraphError as exc:
+            if exc.status not in (404, 410):
+                log.warning("leave %s failed; will retry: %s", e["call_id"], exc)
+                return False
+        except Exception as exc:
+            log.warning("leave %s: %s", e["call_id"], exc)
+            return False
+        e["status"] = "left"
+        e["reason"] = reason
+        log.info("left %r (%s)", e.get("subject"), reason)
+        return True
+
+    def _reconcile_tracked(self, now: datetime) -> None:
+        """Re-read each joined meeting by ID, because the short discovery window cannot see it change.
+
+        Cancelled or declined: leave now. Postponed beyond the join lead: leave and forget it, so it is joined
+        at the new start. Otherwise take the current end time, so an extension is honoured.
+        """
+        lead = timedelta(seconds=self.s.join_lead_seconds)
+        for key, e in list(self.store.data.items()):
+            if e["status"] != "joined":
+                continue
+            try:
+                events = [self.graph.get_event(self.s.agent_mailbox, key)]
+            except GraphError as exc:
+                if exc.status not in (404, 410):
+                    log.warning("could not refresh %r: %s", e.get("subject"), exc)
+                    continue
+                events = []  # the event was deleted
+            except Exception as exc:
+                log.warning("could not refresh %r: %s", e.get("subject"), exc)
+                continue
+            meetings = meetings_from_events(events)
+            if not meetings:
+                self._end_call(e, "meeting cancelled, declined or deleted")
+            elif meetings[0].start - lead > now:
+                if self._end_call(e, "meeting postponed"):
+                    del self.store.data[key]
+            else:
+                e["end"], e["subject"] = meetings[0].end.isoformat(), meetings[0].subject
 
     def _leave_finished(self, now: datetime) -> None:
         grace = timedelta(seconds=self.s.leave_after_end_seconds)

@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
 
-NAME=tvm LOCATION=westeurope SUBSCRIPTION="" MAILBOX="" CALLBACK="" GRANT_CONSENT=false ENTRA_CAL=false
+NAME=tvm LOCATION=westeurope SUBSCRIPTION="" MAILBOX="" CALLBACK="" GRANT_CONSENT=false ENTRA_CAL=false ROTATE=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) shift 2 ;;
@@ -21,11 +21,17 @@ while [[ $# -gt 0 ]]; do
     --callback-url) CALLBACK="$2"; shift 2 ;;
     --grant-consent) GRANT_CONSENT=true; shift ;;
     --entra-calendar-read) ENTRA_CAL=true; shift ;;
+    --rotate-secret) ROTATE=true; shift ;;
     -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 [[ -n "$MAILBOX" && -n "$CALLBACK" ]] || { echo "--agent-mailbox and --callback-url are required" >&2; exit 2; }
+[[ "$ENTRA_CAL" == true && "$GRANT_CONSENT" == true ]] && {
+  echo "--entra-calendar-read and --grant-consent cannot be combined: consent for Calendars.Read is tenant-wide until an" >&2
+  echo "application access policy limits it to $MAILBOX. Deploy first, create the policy, then grant consent separately." >&2
+  exit 2
+}
 [[ "$CALLBACK" == https://* ]] || { echo "--callback-url must be https://" >&2; exit 2; }
 
 log()  { printf '\n==> %s\n' "$*"; }
@@ -55,13 +61,26 @@ role_id() { az ad sp show --id "$GRAPH_APP" --query "appRoles[?value=='$1' && co
 JOIN_ROLE="$(role_id Calls.JoinGroupCall.All)"
 [[ -n "$JOIN_ROLE" ]] || { echo "Could not find the Graph app role Calls.JoinGroupCall.All; check you can read service principals" >&2; exit 1; }
 PERMS=("$JOIN_ROLE=Role")
+SP_OID="$(az ad sp show --id "$APP_ID" --query id -o tsv)"
+CAL_ROLE="$(role_id Calendars.Read)"
+if [[ "$ENTRA_CAL" != true && -n "$CAL_ROLE" ]]; then
+  # `az ad app permission add` keeps what is already requested, so an app made earlier with --entra-calendar-read
+  # still asks for (and may hold) tenant-wide calendar read. Refuse to treat it as mailbox-scoped.
+  GRANTED="$(az rest --method get --url "https://graph.microsoft.com/v1.0/servicePrincipals/$SP_OID/appRoleAssignments" \
+             --query "value[?appRoleId=='$CAL_ROLE'].id | [0]" -o tsv 2>/dev/null || true)"
+  if [[ -n "$GRANTED" ]]; then
+    echo "This app already holds a tenant-wide Calendars.Read grant, which makes mailbox-scoped RBAC meaningless." >&2
+    echo "Revoke it, then re-run:  az rest --method delete --url https://graph.microsoft.com/v1.0/servicePrincipals/$SP_OID/appRoleAssignments/$GRANTED" >&2
+    exit 1
+  fi
+  az ad app permission delete --id "$APP_ID" --api "$GRAPH_APP" --api-permissions "$CAL_ROLE" >/dev/null 2>&1 || true  # drop a leftover request
+fi
 # Calendar read. Exchange RBAC for Applications is ADDITIVE with Entra consent, so an Entra Calendars.Read grant
 # would make every mailbox readable whatever RBAC scope you set. The default therefore requests no Entra calendar
 # permission: an Exchange admin grants calendar read on the agent mailbox only, through RBAC for Applications.
 # --entra-calendar-read requests Calendars.Read instead (the application access policy route, tenant-wide until
 # such a policy exists).
 if [[ "$ENTRA_CAL" == true ]]; then
-  CAL_ROLE="$(role_id Calendars.Read)"
   [[ -n "$CAL_ROLE" ]] || { echo "Could not find the Graph app role Calendars.Read" >&2; exit 1; }
   PERMS+=("$CAL_ROLE=Role")
 fi
@@ -77,18 +96,27 @@ az deployment group create --resource-group "$RG" --name teams-voice-calendar --
   --parameters prefix="$NAME" botAppId="$APP_ID" callbackUrl="$CALLBACK" >/dev/null
 
 ENV_FILE="$ROOT/.env.calendar"
-# Reuse a saved secret only if it belongs to THIS app and tenant (a second --name creates a different app).
-SECRET=""
-if [[ -f "$ENV_FILE" ]]; then
-  SECRET="$( . "$ENV_FILE" 2>/dev/null
-             [[ "${AZURE_CLIENT_ID:-}" == "$APP_ID" && "${AZURE_TENANT_ID:-}" == "$TENANT_ID" ]] && printf '%s' "${AZURE_CLIENT_SECRET:-}" || true )"
+# Reuse a saved secret only if it belongs to THIS app and tenant, is under 300 days old (secrets last a year), and
+# --rotate-secret was not given.
+SECRET="" CREATED_AT=""
+if [[ -f "$ENV_FILE" && "$ROTATE" != true ]]; then
+  SAVED="$( . "$ENV_FILE" 2>/dev/null
+            [[ "${AZURE_CLIENT_ID:-}" == "$APP_ID" && "${AZURE_TENANT_ID:-}" == "$TENANT_ID" ]] || exit 0
+            age=$(( $(date +%s) - ${AZURE_CLIENT_SECRET_CREATED:-0} ))
+            (( age >= 0 && age < 300 * 86400 )) || exit 0
+            printf '%s\n%s' "${AZURE_CLIENT_SECRET_CREATED:-}" "${AZURE_CLIENT_SECRET:-}" )"
+  CREATED_AT="${SAVED%%$'\n'*}"; SECRET="${SAVED#*$'\n'}"
+  [[ -n "$SAVED" ]] || { CREATED_AT=""; SECRET=""; }
 fi
 if [[ -z "$SECRET" ]]; then
   log "Creating a client secret (stored only in $ENV_FILE)"
   SECRET="$(az ad app credential reset --id "$APP_ID" --append --display-name teams-voice-calendar --years 1 --query password -o tsv)"
+  CREATED_AT="$(date +%s)"
 fi
 # The file is sourced by a shell, so every value is shell-quoted (a callback URL with '&' would otherwise break it).
-umask 077
+# Make it owner-only BEFORE the secret goes in: umask does not change the mode of a file that already exists.
+( umask 077; : > "$ENV_FILE" )
+chmod 600 "$ENV_FILE"
 {
   printf 'JOIN_MODE=%q\n' calendar
   printf 'AGENT_MAILBOX=%q\n' "$MAILBOX"
@@ -97,6 +125,7 @@ umask 077
   printf 'AZURE_TENANT_ID=%q\n' "$TENANT_ID"
   printf 'AZURE_CLIENT_ID=%q\n' "$APP_ID"
   printf 'AZURE_CLIENT_SECRET=%q\n' "$SECRET"
+  printf 'AZURE_CLIENT_SECRET_CREATED=%q\n' "$CREATED_AT"
 } > "$ENV_FILE"
 
 log "Python CLI"

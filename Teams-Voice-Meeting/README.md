@@ -48,7 +48,11 @@ leaves the RBAC scope with no effect. The script therefore requests **no** calen
 `--entra-calendar-read`. The default route: an Exchange admin grants calendar read on the agent mailbox only, through
 [RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), and sets the mailbox to
 auto-accept invites. With `--entra-calendar-read`, create an application access policy for the mailbox before anyone grants
-consent. Consent is never granted unless you pass `--grant-consent`.
+consent. Consent is never granted unless you pass `--grant-consent`, and `--entra-calendar-read` cannot be combined with it:
+grant calendar consent as a separate step once the policy exists. Re-running the script on an app that earlier
+requested `Calendars.Read` removes that request, and stops if a grant already exists (it prints the command to revoke it).
+`.env.calendar` is created owner-only (mode 600) before the secret is written. A saved secret is reused only while it is
+under 300 days old; `--rotate-secret` forces a new one.
 
 **The scheduler skips meetings whose tenant cannot be verified as local** (anyone who can invite the mailbox could
 otherwise send the agent into any meeting). It compares the tenant ID in long join URLs with `GRAPH_TENANT_ID`;
@@ -65,10 +69,14 @@ What `teams-voice calendar run` does:
 4. Confirms the call reached `established` (a call ID only means Graph accepted the request; a call that ends first is
    retried up to `MAX_JOIN_ATTEMPTS`), and sends Graph a `keepAlive` every 15 minutes, because Graph drops a call that has had
    no request for 45 minutes. Both continue when the calendar read fails.
-5. Attempts to leave `LEAVE_AFTER_END_SECONDS` after the scheduled end; failed requests are retried on later ticks. A meeting
+5. Re-reads each joined meeting by event ID, because the short discovery window cannot see it change: a cancelled, declined
+   or deleted meeting is left at once; one postponed beyond the join lead is left and forgotten so it is joined at its new
+   start; an extended end time is honoured. A call that disappears after it was established is final (the organizer
+   removed the agent), so it is not rejoined; retries are only for calls that never established.
+6. Attempts to leave `LEAVE_AFTER_END_SECONDS` after the scheduled end; failed requests are retried on later ticks. A meeting
    is tracked by its calendar event ID, so rescheduling does not cause a second join, and an extended end time is picked up.
    Meetings skipped by the tenant guard are re-checked each poll, so changing the policy takes effect without clearing state.
-   State is kept in `.calendar-state.json` so a normal restart neither rejoins nor forgets to leave. A crash between a
+   State is kept in `.calendar-state.json` (owner-only; a corrupt file stops the run instead of being treated as empty history) so a normal restart neither rejoins nor forgets to leave. A crash between a
    successful join and saving the state can still cause a duplicate join.
 
 Other commands: `teams-voice calendar list` shows the meetings it sees; `teams-voice calendar join-url <url>` joins one now.
@@ -79,7 +87,7 @@ Windows with a public IP, ports and a certificate) bridging 16 kHz PCM audio to 
 Until it is, use calendar mode to prove the scheduling and join, or use `invite` mode for a working voice.
 
 **Unverified in calendar mode:** the organizer-meeting join body (built the way the EchoBot sample does), whether the
-callback must authenticate Graph's notifications (this MVP does not authenticate them and only logs them; the receiver bounds its memory, times out stalled clients and answers malformed payloads with 400, but it is still a public unauthenticated endpoint), the `keepAlive` request and its interval, the
+callback must authenticate Graph's notifications (this MVP does not authenticate them and only logs them; the receiver bounds its memory, times out stalled clients and answers malformed payloads with 400, it caps concurrent connections at 32 and total request time at 30 seconds, escapes call IDs in logs, but it is still a public unauthenticated endpoint, so also limit it at your HTTPS ingress), the `keepAlive` request and its interval, the
 permission set a real tenant needs, and Entra Agent ID mailboxes (any mailbox you can read with `Calendars.Read` works).
 
 ## Deploy (invite mode)

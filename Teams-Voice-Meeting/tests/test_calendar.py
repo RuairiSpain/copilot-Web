@@ -5,6 +5,7 @@ from urllib.parse import quote
 import pytest
 
 from teams_voice_meeting.calendar_join.callback import CallRegistry
+from teams_voice_meeting.calendar_join.graph import GraphError
 from teams_voice_meeting.calendar_join.joiner import build_join_request
 from teams_voice_meeting.calendar_join.meetings import (
     meetings_from_events, parse_graph_time, parse_join_url)
@@ -68,7 +69,7 @@ def test_join_request_shape():
 class FakeGraph:
     def __init__(self, events):
         self.events, self.joined, self.deleted, self.fail = events, [], [], 0
-        self.call_state, self.keepalives = "established", []
+        self.call_state, self.keepalives, self.keepalive_error = "established", [], None
 
     def calendar_view(self, mailbox, start, end):
         return [e for e in self.events]
@@ -84,7 +85,15 @@ class FakeGraph:
         return {"state": self.call_state}
 
     def keep_alive(self, call_id):
+        if self.keepalive_error:
+            raise self.keepalive_error
         self.keepalives.append(call_id)
+
+    def get_event(self, mailbox, event_id):
+        for e in self.events:
+            if e["id"] == event_id:
+                return e
+        raise GraphError("not found", 404)
 
     def delete_call(self, call_id):
         self.deleted.append(call_id)
@@ -252,14 +261,6 @@ def test_callback_bad_content_length_is_400():
         srv.shutdown()
 
 
-def test_env_example_can_be_sourced_by_a_shell():
-    import pathlib, shlex
-    text = (pathlib.Path(__file__).parent.parent / ".env.example").read_text()
-    for line in text.splitlines():
-        if line.strip() and not line.startswith("#"):
-            assert len(shlex.split(line)) == 1, f"value needs quotes: {line}"
-
-
 def test_rescheduled_meeting_is_not_joined_twice_and_extension_keeps_the_call(tmp_path):
     g, clock = FakeGraph([event()]), [T0]
     sch = scheduler(tmp_path, g, clock)
@@ -314,7 +315,7 @@ def test_established_calls_get_keepalive_every_15_minutes(tmp_path):
 
 
 def test_preexisting_call_without_keepalive_timestamp_is_pinged_after_restart(tmp_path):
-    g, clock = FakeGraph([]), [T0]
+    g, clock = FakeGraph([event("old", minutes=120)]), [T0]   # the tracked meeting still exists
     sch = scheduler(tmp_path, g, clock)
     sch.store.data["old"] = {"status": "joined", "call_id": "old-call",
                              "end": (T0 + timedelta(hours=2)).isoformat(), "attempts": 1}
@@ -338,7 +339,7 @@ def test_keepalive_continues_when_call_confirmation_and_calendar_fail(tmp_path):
 
 
 def test_failed_keepalive_retries_without_blocking_other_calls(tmp_path):
-    g, clock = FakeGraph([]), [T0]
+    g, clock = FakeGraph([event("first", minutes=120), event("second", minutes=120)]), [T0]
     sch = scheduler(tmp_path, g, clock)
     for call_id in ("first", "second"):
         sch.store.data[call_id] = {"status": "joined", "call_id": call_id, "confirmed": True,
@@ -408,3 +409,114 @@ def test_calendar_run_fails_fast_without_a_callback_url(monkeypatch):
     monkeypatch.delenv("CALLBACK_URL", raising=False)
     with pytest.raises(RuntimeError, match="CALLBACK_URL"):
         run_calendar()
+
+
+def only_entry(sch):
+    return next(iter(sch.store.data.values()))
+
+
+def test_cancelled_declined_or_deleted_meeting_is_left_immediately(tmp_path):
+    for i, change in enumerate((dict(isCancelled=True), dict(responseStatus={"response": "declined"}), None)):
+        d = tmp_path / str(i); d.mkdir()
+        g, clock = FakeGraph([event()]), [T0]
+        sch = scheduler(d, g, clock)
+        sch.tick()
+        assert g.deleted == []
+        g.events = [event(**change)] if change else []      # the event is changed, or deleted (404)
+        clock[0] = T0 + timedelta(minutes=5)
+        sch.tick()
+        assert g.deleted == ["call-1"] and only_entry(sch)["status"] == "left", change
+
+
+def test_postponed_meeting_is_left_and_rejoined_at_its_new_start(tmp_path):
+    g, clock = FakeGraph([event()]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    sch.tick()
+    g.events = [event(start=T0 + timedelta(hours=3))]
+    clock[0] = T0 + timedelta(minutes=5)
+    sch.tick()
+    assert g.deleted == ["call-1"] and sch.store.data == {}        # forgotten, so it can be joined again
+    clock[0] = T0 + timedelta(hours=3)
+    sch.tick()
+    assert len(g.joined) == 2
+
+
+def test_call_that_disappears_after_it_was_established_is_not_rejoined(tmp_path):
+    g, clock = FakeGraph([event(minutes=120)]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    sch.tick()                                                  # joined and confirmed
+    g.keepalive_error = GraphError("gone", 404)                 # the organizer removed the bot
+    clock[0] = T0 + timedelta(minutes=16)
+    sch.tick()
+    assert only_entry(sch)["status"] == "ended"
+    clock[0] = T0 + timedelta(minutes=20)
+    sch.tick(); sch.tick()
+    assert len(g.joined) == 1
+
+
+def test_corrupt_state_file_is_an_error_not_an_empty_history(tmp_path):
+    path = tmp_path / "state.json"
+    assert StateStore(str(path)).data == {}                     # missing file: empty
+    path.write_text("{not json")
+    with pytest.raises(RuntimeError, match="not valid JSON"):
+        StateStore(str(path))
+    path.write_text("[1, 2]")
+    with pytest.raises(RuntimeError, match="JSON object"):
+        StateStore(str(path))
+
+
+def test_state_file_is_owner_only_even_with_a_loose_umask_and_a_stale_temp_file(tmp_path):
+    import os, stat
+    old = os.umask(0o022)
+    try:
+        path = tmp_path / "state.json"
+        (tmp_path / "state.json.tmp").write_text("stale")
+        os.chmod(tmp_path / "state.json.tmp", 0o644)
+        store = StateStore(str(path))
+        store.data["k"] = {"status": "joined", "subject": "Board call"}
+        store.save()
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
+def test_callback_server_caps_connections_and_total_request_time():
+    import socket, threading, time
+    from teams_voice_meeting.calendar_join.callback import make_server
+    srv = make_server("127.0.0.1", 0, CallRegistry(), max_connections=2, request_deadline=1.0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    try:
+        held = [socket.create_connection(("127.0.0.1", port)) for _ in range(2)]   # idle clients occupy both slots
+        time.sleep(0.3)
+        extra = socket.create_connection(("127.0.0.1", port))
+        extra.settimeout(3)
+        assert extra.recv(100).startswith(b"HTTP/1.1 503")                          # the third is refused
+        drip = held[0]                                                              # sends a byte now and then
+        end = time.time() + 4
+        closed = False
+        while time.time() < end and not closed:
+            try:
+                drip.sendall(b"x")
+                time.sleep(0.2)
+            except OSError:
+                closed = True
+        assert closed, "a slow client must be cut off at the request deadline"
+    finally:
+        srv.shutdown()
+
+
+def test_call_ids_from_the_network_are_logged_escaped(caplog):
+    r = CallRegistry()
+    with caplog.at_level("INFO"):
+        r.update({"value": [{"resourceUrl": "/communications/calls/x\nFAKE LOG LINE", "resourceData": {"state": "up"}}]})
+    assert "\n" not in caplog.records[0].getMessage() and "FAKE LOG LINE" in caplog.text
+
+
+def test_env_example_really_sources_in_bash(tmp_path):
+    import pathlib, subprocess
+    example = pathlib.Path(__file__).parent.parent / ".env.example"
+    out = subprocess.run(["bash", "-c", 'set -a; . "$1"; set +a; printf "%s|%s" "$FOUNDRY_PROJECT_ENDPOINT" "$WAKE_WORDS"', "_", str(example)],
+                         cwd=tmp_path, capture_output=True, text=True)
+    assert out.returncode == 0 and out.stderr == "", out.stderr
+    assert out.stdout == "https://<account>.services.ai.azure.com/api/projects/<project>|hey assistant"

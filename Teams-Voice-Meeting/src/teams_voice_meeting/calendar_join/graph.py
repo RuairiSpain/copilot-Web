@@ -58,6 +58,11 @@ class GraphClient:
             yield from page.get("value", [])
             url = page.get("@odata.nextLink")
 
+    def get_event(self, mailbox: str, event_id: str) -> dict:
+        """One event by ID, times in UTC. Raises GraphError with status 404 when it no longer exists."""
+        url = f"{GRAPH}/users/{quote(mailbox)}/events/{quote(event_id, safe='')}?$select={EVENT_FIELDS}"
+        return self.request("GET", url, headers={"Prefer": 'outlook.timezone="UTC"'})
+
     def join_call(self, body: dict) -> dict:
         return self.request("POST", f"{GRAPH}/communications/calls", body)
 
