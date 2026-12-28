@@ -1,0 +1,31 @@
+name: fcc-ghcc-spoke
+
+# The ServiceNow spoke library is plain Node with one dev dependency (acorn), so pushes to main only run it when it changes.
+on:
+  push:
+    branches: [main]
+    paths: ["fcc-ghcc-spoke/**", ".github/workflows/fcc-ghcc-spoke.yml"]
+  # No path filter on pull requests, so the check always reports and can be made required.
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: fcc-ghcc-spoke
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+
+      # The only dependency is acorn, a dev dependency that test/es5.test.js uses to keep lib/ ES5-only.
+      - run: npm ci
+
+      - run: npm test

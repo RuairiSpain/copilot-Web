@@ -32,19 +32,34 @@ function GHCCClient(config) {
     this.transport = config.transport;
     this.changeLog = config.changeLog || null;
     this.killSwitch = config.killSwitch || function () { return false; };
-    this.pageSize = config.pageSize || 100;
-    this.maxPages = config.maxPages || 1000;
+    if (typeof config.sleep !== 'function') {
+        /* Without a real wait, retries would fire back to back and make rate limiting worse. */
+        throw new GHCCError(KINDS.PRECONDITION, 'sleep is required (in ServiceNow, a function that calls gs.sleep(ms))');
+    }
+    /*
+     * What a list with no paging signal and a repeated page means. By default it is an error, because a server
+     * that caps results and ignores `page` would hand back a truncated list that looks complete. Set true only
+     * for an endpoint confirmed to return its whole list in one response (Phase 0).
+     */
+    this.trustUnpaginated = config.trustUnpaginated === true;
+    this.pageSize = pick(config.pageSize, 100);
+    this.maxPages = pick(config.maxPages, 1000);
     this.retryOpts = {
-        maxAttempts: config.maxAttempts || 4,
-        baseDelayMs: config.baseDelayMs || 1000,
-        maxDelayMs: config.maxDelayMs || 60000,
-        sleep: config.sleep || function () {},
+        maxAttempts: pick(config.maxAttempts, 4),
+        baseDelayMs: pick(config.baseDelayMs, 1000),
+        maxDelayMs: pick(config.maxDelayMs, 60000),
+        sleep: config.sleep,
         now: config.now || function () { return new Date().getTime(); },
         onThrottle: config.onThrottle
     };
 }
 
 /* ---------- helpers ---------- */
+
+/* A configured number wins, including 0; only undefined falls back. */
+function pick(value, fallback) {
+    return value === undefined || value === null ? fallback : value;
+}
 
 function lowerKeys(headers) {
     var out = {};
@@ -120,8 +135,11 @@ GHCCClient.prototype._read = function (method, path) {
  * Every write goes through here: precondition, kill switch, change_log
  * before and after, error mapping. Returns the response body.
  * meta: { requestNumber, operation }
+ * recover: optional function () -> object|null. Called when the write fails ambiguously (HTTP 5xx), so a
+ *   create that may have gone through can be read back. When it returns something, the change log entry is
+ *   finished as recovered, with the original failure kept as a diagnostic, and the result is { recovered: object }.
  */
-GHCCClient.prototype._write = function (method, path, payload, meta) {
+GHCCClient.prototype._write = function (method, path, payload, meta, recover) {
     if (!meta || !meta.requestNumber) {
         throw new GHCCError(KINDS.PRECONDITION, 'a request or change number is required for every write');
     }
@@ -147,6 +165,18 @@ GHCCClient.prototype._write = function (method, path, payload, meta) {
     }
     if (resp.status >= 400) {
         var err = errors.mapError(resp);
+        var found = null;
+        if (recover && err.kind === KINDS.TRANSIENT) {
+            try {
+                found = recover();
+            } catch (readBackError) {
+                found = null;
+            }
+            if (found) {
+                this.changeLog.finish(logId, { status: resp.status, response: resp.body, recovered: true, diagnostic: err.message });
+                return { recovered: found };
+            }
+        }
         this.changeLog.finish(logId, { status: resp.status, response: resp.body, error: err.message });
         throw err;
     }
@@ -154,8 +184,14 @@ GHCCClient.prototype._write = function (method, path, payload, meta) {
     return resp.body;
 };
 
+/* Identity of a list item, to notice a server that keeps returning the same page. */
+function itemKey(item) {
+    return item && item.id !== undefined ? 'id:' + item.id : 'json:' + JSON.stringify(item);
+}
+
 GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
     var items = [];
+    var seen = Object.create(null);
     var page = 1;
     var self = this;
     while (true) {
@@ -173,9 +209,14 @@ GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
         var resp = self._read('GET', path + queryString(q));
         var body = resp.body;
         var pageItems = Array.isArray(body) ? body : ((body && body[itemsKey]) || []);
-        var i;
+        var i, fresh = 0, k;
         for (i = 0; i < pageItems.length; i++) {
-            items.push(pageItems[i]);
+            k = itemKey(pageItems[i]);
+            if (!seen[k]) {
+                seen[k] = true;
+                fresh++;
+                items.push(pageItems[i]);
+            }
         }
         if (!paginate) {
             return items;
@@ -186,7 +227,20 @@ GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
         } else if (resp.headers.link) {
             more = hasLinkNext(resp.headers);
         } else {
-            more = pageItems.length >= self.pageSize;
+            /*
+             * No signal from the server. A short page does not prove the last one, because the server may cap the
+             * page size, so read until a page is empty. A non-empty page that adds nothing new means the server
+             * ignores `page`. That is either a complete unpaginated list or a capped one, and the two look the
+             * same, so fail unless the endpoint is known to return everything.
+             */
+            if (pageItems.length > 0 && fresh === 0) {
+                if (!self.trustUnpaginated) {
+                    throw new GHCCError(KINDS.UNKNOWN, 'GitHub returned the same page twice and gave no paging signal, so the list may be truncated. ' +
+                        'Confirm how this endpoint paginates (Phase 0) before relying on it, or set trustUnpaginated for an endpoint that returns its whole list.');
+                }
+                return items;
+            }
+            more = fresh > 0;
         }
         if (!more) {
             return items;
@@ -212,7 +266,7 @@ function findBy(list, predicate) {
 
 GHCCClient.prototype.listCostCenters = function (opts) {
     var state = opts && opts.state;
-    return this._list(endpoints.paths.costCenters(this.enterprise), endpoints.keys.costCenterList, { state: state }, false);
+    return this._list(endpoints.paths.costCenters(this.enterprise), endpoints.keys.costCenterList, { state: state }, true);
 };
 
 GHCCClient.prototype.getCostCenter = function (id) {
@@ -227,8 +281,17 @@ GHCCClient.prototype.createCostCenter = function (input, meta) {
     if (existing) {
         return { created: false, costCenter: existing };
     }
-    var body = this._write('POST', endpoints.paths.costCenters(this.enterprise), { name: input.name }, meta);
-    return { created: true, costCenter: body };
+    var self = this;
+    var out = this._write('POST', endpoints.paths.costCenters(this.enterprise), { name: input.name }, meta, function () {
+        /* A gateway error on POST is not retried, because the create may have succeeded. Read back before giving up. */
+        return findBy(self.listCostCenters({ state: 'active' }), function (c) {
+            return c.name === input.name;
+        });
+    });
+    if (out && out.recovered) {
+        return { created: true, costCenter: out.recovered, recovered: true };
+    }
+    return { created: true, costCenter: out };
 };
 
 GHCCClient.prototype.updateCostCenter = function (id, input, meta) {
@@ -325,8 +388,18 @@ GHCCClient.prototype.createBudget = function (input, meta) {
                 existing.prevent_further_usage !== input.prevent_further_usage
         };
     }
-    var body = this._write('POST', endpoints.paths.budgets(this.enterprise), input, meta);
-    return { created: true, budget: unwrap(body, endpoints.keys.budget) };
+    var self = this;
+    var out = this._write('POST', endpoints.paths.budgets(this.enterprise), input, meta, function () {
+        /* See createCostCenter. A budget that appeared in the meantime only counts as ours if it protects as asked. */
+        var found = findBy(self.listBudgets({ scope: input.budget_scope }), function (b) {
+            return sameBudgetTarget(b, input) && (input.user === undefined || b.user === input.user);
+        });
+        return found && found.budget_amount === input.budget_amount && found.prevent_further_usage === input.prevent_further_usage ? found : null;
+    });
+    if (out && out.recovered) {
+        return { created: true, budget: out.recovered, recovered: true };
+    }
+    return { created: true, budget: unwrap(out, endpoints.keys.budget) };
 };
 
 GHCCClient.prototype.updateBudget = function (id, input, meta) {

@@ -36,7 +36,7 @@ test('a clean estate has no anomalies', function () {
 });
 
 test('today is required, because the engine never reads a clock', function () {
-    assert.throws(function () { lib.detectAnomalies(f.desired(), clean(), {}, {}); }, /options\.today is required/);
+    assert.throws(function () { lib.detectAnomalies(f.desired(), clean(), {}, {}); }, /detectAnomalies: today is required/);
 });
 
 test('today must be a real canonical calendar date', function () {
@@ -331,6 +331,29 @@ test('usage dated later in the same month than today is ignored', function () {
     assert.equal(one(detect(clean(), usage, { today: '2026-10-25' }), 'budget_threshold').details.level, 100);
 });
 
+test('a repo ServiceNow has a record for is reported once, as drift, not also as an anomaly', function () {
+    var o = clean();
+    o.repoProperties = [
+        { org: 'acme-platform', repo: 'api', value: 'Platfrom' },
+        { org: 'acme-platform', repo: 'stray', value: 'Platfrom' }
+    ];
+    var items = detect(o).filter(function (i) { return i.check === 'repo_property'; });
+    assert.deepEqual(items.map(function (i) { return i.subject; }), ['Repo:acme-platform/stray']);
+    var drift = lib.detectDrift(f.desired(), o, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.type === 'repo_property_drift'; });
+    assert.deepEqual(drift.map(function (i) { return i.subject; }), ['Repo:acme-platform/api']);
+});
+
+test('a known repo whose missing or invalid property matches ServiceNow is still an anomaly, because drift is silent', function () {
+    var o = clean();
+    var d = f.desired();
+    d.repos = [{ org: 'acme-platform', repo: 'api', costCenterValue: '' }, { org: 'acme-platform', repo: 'web', costCenterValue: 'Platfrom' }];
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: '' }, { org: 'acme-platform', repo: 'web', value: 'Platfrom' }];
+    var items = detect(o, {}, undefined, d).filter(function (i) { return i.check === 'repo_property'; });
+    assert.deepEqual(items.map(function (i) { return i.subject; }).sort(), ['Repo:acme-platform/api', 'Repo:acme-platform/web']);
+    var drift = lib.detectDrift(d, o, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.type === 'repo_property_drift'; });
+    assert.deepEqual(drift, []);
+});
+
 test('usage and duplicate-budget keys are stable across case and input order', function () {
     var first = clean();
     var second = clean();
@@ -527,6 +550,41 @@ test('usage series safely accept prototype-named logins', function () {
     });
     var spikes = detect(clean(), { userDaily: rows }).filter(function (i) { return i.check === 'spend_spike'; });
     assert.deepEqual(spikes.map(function (i) { return i.subject; }), ['User:__proto__', 'User:constructor']);
+});
+
+test('a repo that was read and has no property row is a missing-property anomaly when drift is silent', function () {
+    var o = clean();
+    var d = f.desired();
+    d.repos = [{ org: 'acme-platform', repo: 'api', costCenterValue: '' }];
+    o.checkedRepos = [{ org: 'acme-platform', repo: 'api' }, { org: 'acme-platform', repo: 'stray' }];
+    var items = detect(o, {}, undefined, d).filter(function (i) { return i.check === 'repo_property'; });
+    assert.deepEqual(items.map(function (i) { return i.subject; }).sort(), ['Repo:acme-platform/api', 'Repo:acme-platform/stray']);
+    assert.equal(items[0].details.value, null);
+    assert.equal(detect(o, {}, undefined, d).availability.repo, true, 'the repo check counts as run, so reconcile can resolve its findings');
+});
+
+test('a repo listed both as a row and as checked is reported once', function () {
+    var o = clean();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'stray', value: 'Nowhere' }];
+    o.checkedRepos = [{ org: 'acme-platform', repo: 'stray' }];
+    var items = detect(o).filter(function (i) { return i.check === 'repo_property'; });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].details.value, 'Nowhere');
+});
+
+test('a repo property finding resolves only for a repo that was read in the later sync', function () {
+    var first = clean();
+    first.repoProperties = [{ org: 'acme-platform', repo: 'a', value: 'Nowhere' }, { org: 'acme-platform', repo: 'b', value: 'Elsewhere' }];
+    var open = detect(first).filter(function (i) { return i.check === 'repo_property'; }).map(function (i) { return { key: i.key, state: 'open' }; });
+    assert.equal(open.length, 2);
+
+    var later = clean();
+    later.checkedRepos = [{ org: 'acme-platform', repo: 'b' }];
+    var result = lib.reconcileAnomalies(detect(later), open);
+    var resolved = result.resolve.filter(function (k) { return k.indexOf('repo_property:') === 0; });
+    assert.equal(resolved.length, 1, 'b was read and now has no property row, so its old finding resolves (a new missing-property one is raised)');
+    assert.match(resolved[0], /^repo_property:Repo:acme-platform\/b:/);
+    assert.ok(result.resolve.every(function (k) { return k.indexOf('Repo:acme-platform/a:') === -1; }), 'a was never read, so its finding stays open');
 });
 
 test('budget and pool thresholds use accurate fractional monthly sums at boundaries', function () {

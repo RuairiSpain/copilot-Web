@@ -71,7 +71,7 @@ function repoIdentity(org, repo) {
 function availabilityValue(observed, usage) {
     var coverage = Object.create(null);
     var repoCoverage = [];
-    (observed.repoProperties || []).forEach(function (r) {
+    (util.repoPropertyRows(observed) || []).forEach(function (r) {
         var id = repoIdentity(r.org, r.repo);
         if (!coverage[id]) {
             coverage[id] = true;
@@ -80,7 +80,7 @@ function availabilityValue(observed, usage) {
     });
     repoCoverage.sort();
     return {
-        repo: Array.isArray(observed.repoProperties),
+        repo: util.repoPropertyRows(observed) !== null,
         repoCoverage: repoCoverage,
         centerUsage: Array.isArray(usage.daily),
         userUsage: Array.isArray(usage.userDaily),
@@ -134,7 +134,7 @@ function withDefaults(options) {
  * Looks for misconfigurations and unusual spend (PRD 4.6). Pure: no clock, no network.
  *
  *   desired   as for plan()
- *   observed  as for plan(); observed.repoProperties is optional
+ *   observed  as for plan(); observed.repoProperties and observed.checkedRepos are optional
  *   usage     { daily: [{ date, costCenter, usd }], userDaily: [{ date, login, usd }], pools: { costCenterName: limitUsd } }
  *             every part is optional; checks that need missing data are skipped
  *   options   { policy, today (YYYY-MM-DD, required), thresholds: [75, 90, 100],
@@ -152,24 +152,17 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     var resolution = resolveMod.resolve(desired, o.policy);
     var scopeMap = o.policy.budgetScopeMap || budgetmap.DEFAULT_SCOPE_MAP;
     var items = [];
-    var itemKeys = Object.create(null);
-    var location = {};
-    var budgetsByIdentity = {};
-    var centerBudget = Object.create(null);
-    var knownValues = Object.create(null);
-    var teamCenter = Object.create(null);
-    var conflictTeamsByLogin = Object.create(null);
-    var currentOverrideConfigurations = Object.create(null);
-    var fallbackCenters = Object.create(null);
+    var itemKeys = util.dict();
+    var location = util.dict();
+    var budgetsByIdentity = util.dict();
+    var centerBudget = util.dict();
+    var knownValues = util.dict();
+    var teamCenter = util.dict();
+    var conflictTeamsByLogin = util.dict();
+    var currentOverrideConfigurations = util.dict();
+    var fallbackCenters = util.dict();
 
-    if (!today) {
-        throw new Error('options.today is required (YYYY-MM-DD)');
-    }
-    var comparisonDate = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ?
-        new Date(today + 'T00:00:00Z') : null;
-    if (!comparisonDate || isNaN(comparisonDate.getTime()) || comparisonDate.toISOString().slice(0, 10) !== today) {
-        throw new Error('options.today must be a valid YYYY-MM-DD date');
-    }
+    util.requireToday(today, 'detectAnomalies');
 
     function add(check, subject, severity, message, discriminator, details, keySubject) {
         var itemKey = check + ':' + (keySubject || subject) + ':' +
@@ -186,6 +179,10 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         });
     }
 
+    Object.keys(centers.location).forEach(function (k) {
+        location[k] = centers.observedActive[centers.location[k]].name;
+    });
+
     function identityOfObservedBudget(budget) {
         if (budget.budget_scope === scopeMap.override && budget.user) {
             return budgetmap.identityOfObserved({
@@ -198,9 +195,6 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     }
 
     Object.keys(centers.observedActive).forEach(function (n) {
-        (centers.observedActive[n].resources || []).forEach(function (r) {
-            location[key(r.type, r.name)] = centers.observedActive[n].name;
-        });
         knownValues[n] = centers.observedActive[n].name;
     });
     Object.keys(centers.approved).forEach(function (n) { knownValues[n] = centers.approved[n].name; });
@@ -218,7 +212,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     Object.keys(desired.teamMembers || {}).sort().forEach(function (slug) {
         var center = location[key('Team', slug)];
         if (!center) { return; }
-        (desired.teamMembers[slug] || []).forEach(function (login) {
+        (util.own(desired.teamMembers, slug) || []).forEach(function (login) {
             if (!teamCenter[lower(login)]) { teamCenter[lower(login)] = center; }
         });
     });
@@ -310,22 +304,26 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     });
 
     /* Repos with no property or an invalid value, with a likely intended value when one is close. */
-    (observed.repoProperties || []).forEach(function (r) {
-        var best = null;
-        var bestDistance = 3;
-        var name, d, subject;
-        if (r.value && knownValues[lower(r.value)]) { return; }
-        subject = 'Repo:' + r.org + '/' + r.repo;
-        for (name in knownValues) {
-            if (r.value && Object.prototype.hasOwnProperty.call(knownValues, name)) {
-                d = util.distance(lower(r.value), name);
-                if (d < bestDistance) { bestDistance = d; best = knownValues[name]; }
-            }
-        }
-        add(CHECKS.REPO_PROPERTY, subject, 'medium',
-            r.value ? subject + ' has cost_center "' + r.value + '", which matches no cost center' + (best ? '; did you mean "' + best + '"?' : '') : subject + ' has no cost_center property',
-            r.value || '', { value: r.value || null, proposed: best });
-    });
+    (function () {
+        var desiredValue = util.dict();
+        (desired.repos || []).forEach(function (r) { desiredValue[lower(r.org) + '/' + lower(r.repo)] = lower(r.costCenterValue); });
+        (util.repoPropertyRows(observed) || []).forEach(function (r) {
+            var best, subject, wanted;
+            /*
+             * When ServiceNow has a record for the repo and GitHub differs from it, drift reports that
+             * (repo_property_drift), so it is not raised twice. When they agree, drift is silent, so a
+             * missing or invalid value that both sides share is still an anomaly.
+             */
+            wanted = desiredValue[lower(r.org) + '/' + lower(r.repo)];
+            if (wanted !== undefined && wanted !== lower(r.value)) { return; }
+            if (r.value && knownValues[lower(r.value)]) { return; }
+            subject = 'Repo:' + r.org + '/' + r.repo;
+            best = util.nearestName(r.value, knownValues);
+            add(CHECKS.REPO_PROPERTY, subject, 'medium',
+                r.value ? subject + ' has cost_center "' + r.value + '", which matches no cost center' + (best ? '; did you mean "' + best + '"?' : '') : subject + ' has no cost_center property',
+                r.value || '', { value: r.value || null, proposed: best });
+        });
+    }());
 
     (desired.budgets || []).forEach(function (other) {
         var live, id;
@@ -354,10 +352,10 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     /* Spend against budget and pool, and spend spikes. */
     (function usageChecks() {
         var month = today.slice(0, 7);
-        var spendByCenter = Object.create(null);
-        var spendRemainder = Object.create(null);
-        var pools = Object.create(null);
-        var series = { center: Object.create(null), user: Object.create(null) };
+        var spendByCenter = util.dict();
+        var spendRemainder = util.dict();
+        var pools = util.dict();
+        var series = { center: util.dict(), user: util.dict() };
 
         Object.keys(u.pools || {}).sort().forEach(function (name) {
             var n = lower(name);
@@ -369,7 +367,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
                 var subject = lower(r[field]);
                 var previous, adjusted, total;
                 if (r.date > today) { return; }
-                series[kind][subject] = series[kind][subject] || { name: r[field], byDate: Object.create(null) };
+                series[kind][subject] = series[kind][subject] || { name: r[field], byDate: util.dict() };
                 series[kind][subject].byDate[r.date] = (series[kind][subject].byDate[r.date] || 0) + r.usd;
                 if (kind === 'center' && r.date.slice(0, 7) === month) {
                     previous = spendByCenter[subject] || 0;

@@ -179,12 +179,20 @@ test('prototype names are treated as ordinary cost center names', function () {
     o.repoProperties = [{ org: 'acme-platform', repo: 'other', value: 'constructor' }];
     var items = detect(o);
     assert.ok(items.some(function (i) { return i.subject === 'CostCenter:constructor' && i.type === 'unmanaged_object'; }));
-    assert.ok(items.some(function (i) { return i.subject === 'Repo:acme-platform/other' && i.type === 'repo_property_drift'; }));
+    assert.equal(items.some(function (i) { return i.subject === 'Repo:acme-platform/other'; }), false, 'a repo ServiceNow does not track is the repo_property anomaly, not drift');
+    var anomalies = function (desiredState) {
+        return lib.detectAnomalies(desiredState, o, {}, { policy: f.policy(), today: f.TODAY }).filter(function (i) { return i.check === 'repo_property'; });
+    };
+    assert.equal(anomalies(f.desired()).length, 0, 'the cost center exists in GitHub, so the anomaly accepts the value; drift reports the unmanaged cost center');
+    o.repoProperties = [{ org: 'acme-platform', repo: 'other', value: 'Platfrom' }];
+    assert.equal(anomalies(f.desired()).length, 1, 'a value that matches no cost center on an untracked repo is the anomaly');
+    o.repoProperties = [{ org: 'acme-platform', repo: 'other', value: 'constructor' }];
     var desired = f.desired();
     desired.costCenters.push({ name: 'constructor' });
     items = detect(o, {}, desired);
     assert.equal(items.some(function (i) { return i.subject === 'CostCenter:constructor'; }), false);
     assert.equal(items.some(function (i) { return i.subject === 'Repo:acme-platform/other'; }), false);
+    assert.equal(anomalies(desired).length, 0, 'constructor is now a real cost center, so the property value is valid');
     o.costCenters.pop();
     assert.ok(detect(o, {}, desired).some(function (i) { return i.subject === 'CostCenter:constructor' && i.type === 'missing_object'; }));
     desired.users[2].directCostCenter = 'constructor';
@@ -201,7 +209,7 @@ test('apply can address a prototype-named cost center', function () {
     desired.users[2].directCostCenter = '__proto__';
     var plan = lib.plan(desired, lib.observe(t.client), f.policy(), f.TODAY);
     assert.equal(plan.blocked, false);
-    assert.equal(lib.apply(plan, t.client, { requestNumber: 'RITM0201' }).ok, true);
+    assert.equal(lib.apply(plan, t.client, { requestNumber: 'RITM0201', allowStale: true }).ok, true);
     assert.ok(t.client.listCostCenters().filter(function (center) { return center.name === '__proto__'; })[0].resources
         .some(function (resource) { return resource.name === 'linus'; }));
 });
@@ -286,7 +294,7 @@ test('an org without the cost_center property defined is a baseline problem with
     assert.equal(d[0].remediation, null);
 });
 
-test('repo property drift: edited value, and a mistyped value gets a proposed fix', function () {
+test('repo property drift: a known repo whose property was edited or removed; unknown repos are anomalies, not drift', function () {
     var o = f.observedMatching();
     o.repoProperties = [
         { org: 'acme-platform', repo: 'api', value: 'Data' },
@@ -294,14 +302,45 @@ test('repo property drift: edited value, and a mistyped value gets a proposed fi
         { org: 'acme-platform', repo: 'bare', value: '' }
     ];
     var d = detect(o);
-    assert.deepEqual(types(d), ['repo_property_drift', 'repo_property_drift', 'repo_property_drift']);
-    var bySubject = {};
-    d.forEach(function (i) { bySubject[i.subject] = i; });
-    assert.equal(bySubject['Repo:acme-platform/api'].observed, 'cost_center "Data"');
-    assert.equal(bySubject['Repo:acme-platform/new-thing'].accept.proposed, 'Platform');
-    assert.equal(bySubject['Repo:acme-platform/bare'].accept, null);
-    assert.equal(bySubject['Repo:acme-platform/bare'].observed, 'no cost_center property');
-    assert.equal(bySubject['Repo:acme-platform/api'].org, 'acme-platform');
+    assert.deepEqual(types(d), ['repo_property_drift']);
+    assert.equal(d[0].subject, 'Repo:acme-platform/api');
+    assert.equal(d[0].observed, 'cost_center "Data"');
+    assert.equal(d[0].org, 'acme-platform');
+    o.repoProperties = [];
+    assert.deepEqual(detect(o), [], 'a repo with no row and not listed as checked was not read, so there is nothing to compare');
+    o.checkedRepos = [{ org: 'acme-platform', repo: 'api' }];
+    var gone = detect(o);
+    assert.equal(gone.length, 1);
+    assert.equal(gone[0].observed, 'no cost_center property');
+});
+
+test('reconcile: a repo whose property row disappears is resolved and re-raised as missing only when it was read', function () {
+    var before = f.observedMatching();
+    before.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Data' }];
+    var records = detect(before).map(function (i) { return { key: i.key, state: 'open' }; });
+    assert.equal(records.length, 1);
+
+    var read = f.observedMatching();
+    read.repoProperties = [];
+    read.checkedRepos = [{ org: 'acme-platform', repo: 'api' }];
+    var detected = detect(read);
+    var result = lib.reconcileDrift(detected.filter(function (i) { return i.type === 'repo_property_drift'; }), records, read);
+    assert.equal(result.create.length, 1, 'the missing property is raised');
+    assert.deepEqual(result.resolve, [records[0].key], 'and the old finding is resolved with it');
+
+    var unread = f.observedMatching();
+    unread.repoProperties = [];
+    var none = lib.reconcileDrift(detect(unread).filter(function (i) { return i.type === 'repo_property_drift'; }), records, unread);
+    assert.deepEqual(none.create, []);
+    assert.deepEqual(none.resolve, [], 'an unread repo neither raises nor resolves anything');
+
+    var agreed = f.desired();
+    agreed.repos[0].costCenterValue = '';
+    var onlyProperty = function (list) { return list.filter(function (i) { return i.type === 'repo_property_drift'; }); };
+    var open = onlyProperty(detected).map(function (i) { return { key: i.key, state: 'open' }; });
+    var calm = lib.reconcileDrift(onlyProperty(detect(read, {}, agreed)), open, read);
+    assert.deepEqual(calm.create, []);
+    assert.equal(calm.resolve.length, 1, 'once ServiceNow agrees with the empty value, the missing finding resolves');
 });
 
 test('repo properties are not checked when GitHub properties were not read', function () {
@@ -319,8 +358,10 @@ test('a tracked repo typo has a correction as well as the option to accept its o
     var desired = f.desired();
     desired.repos[0].costCenterValue = 'Platfrom';
     items = detect(o, {}, desired).filter(function (item) { return item.type === 'repo_property_drift'; });
-    assert.equal(items.length, 1);
-    assert.equal(items[0].accept.proposed, 'Platform');
+    assert.equal(items.length, 0, 'ServiceNow and GitHub agree, so there is no drift; the repo_property anomaly reports the bad value');
+    var anomalies = lib.detectAnomalies(desired, o, {}, { policy: f.policy(), today: f.TODAY }).filter(function (item) { return item.check === 'repo_property'; });
+    assert.equal(anomalies.length, 1);
+    assert.equal(anomalies[0].details.proposed, 'Platform');
 });
 
 test('repo matching is case-insensitive and handles duplicate desired entries', function () {
@@ -426,20 +467,29 @@ test('reconcile: a dismissed drift is not raised again, but an accepted or resol
     var d = detect(o);
     assert.equal(lib.reconcileDrift(d, [{ key: d[0].key, state: 'dismissed' }]).create.length, 0);
     assert.equal(lib.reconcileDrift(d, [{ key: d[0].key, state: 'resolved' }]).create.length, 1);
-    assert.equal(lib.reconcileDrift(d, [{ key: d[0].key, state: 'dismissed' }]).resolve.length, 0);
+});
+
+test('reconcile: a dismissed drift resolves when the difference goes, so a recurrence is raised again', function () {
+    var o = f.observedMatching();
+    o.budgets[0].budget_amount = 5000;
+    var d = detect(o);
+    var dismissed = [{ key: d[0].key, state: 'dismissed' }];
+    assert.deepEqual(lib.reconcileDrift(d, dismissed).resolve, []);
+    assert.deepEqual(lib.reconcileDrift([], dismissed).resolve, [d[0].key]);
+    assert.equal(lib.reconcileDrift(d, [{ key: d[0].key, state: 'resolved' }]).create.length, 1);
 });
 
 test('remediating budget drift through apply() against the mock restores GitHub, and drift disappears', function () {
     var t = h.setup({ supportTeams: true });
     var REQ = { requestNumber: 'RITM0200' };
-    assert.equal(lib.apply(lib.plan(f.desired(), lib.observe(t.client), f.policy(), f.TODAY), t.client, REQ).ok, true);
+    assert.equal(lib.apply(lib.plan(f.desired(), lib.observe(t.client), f.policy(), f.TODAY), t.client, { requestNumber: 'RITM0100', allowStale: true }).ok, true);
     assert.deepEqual(lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY }), []);
 
     t.client.updateBudget(t.mock.state.budgets[0].id, { budget_amount: 7777 }, { requestNumber: 'GITHUB-UI' });
     var drift = lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY });
     assert.deepEqual(types(drift), ['budget_changed']);
 
-    var result = lib.apply(drift[0].remediation, t.client, { requestNumber: 'DR-0001' });
+    var result = lib.apply(drift[0].remediation, t.client, { requestNumber: 'DR-0001', allowStale: true });
     assert.equal(result.ok, true, JSON.stringify(result.results));
     assert.equal(t.mock.state.budgets[0].budget_amount, 1000);
     assert.deepEqual(lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY }), []);
@@ -449,7 +499,7 @@ test('remediating budget drift through apply() against the mock restores GitHub,
 test('membership remediation fails closed until an approval verifier is available', function () {
     var t = h.setup({ supportTeams: true });
     var REQ = { requestNumber: 'RITM0200' };
-    lib.apply(lib.plan(f.desired(), lib.observe(t.client), f.policy(), f.TODAY), t.client, REQ);
+    lib.apply(lib.plan(f.desired(), lib.observe(t.client), f.policy(), f.TODAY), t.client, { requestNumber: 'RITM0100', allowStale: true });
     var platform = t.client.listCostCenters().filter(function (c) { return c.name === 'Platform'; })[0];
     t.client.removeResources(platform.id, { users: ['linus'] }, { requestNumber: 'GITHUB-UI' });
     var drift = lib.detectDrift(f.desired(), lib.observe(t.client), { policy: f.policy(), today: f.TODAY });
@@ -510,4 +560,26 @@ test('defence in depth: even if the mode cap were raised, a fix that needs appro
     } finally {
         lib.DRIFT_MAX_MODE.membership_changed = original;
     }
+});
+
+test('checkedRepos alone is enough to compare a tracked repo, and to resolve its old finding', function () {
+    var before = f.observedMatching();
+    before.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Data' }];
+    var records = detect(before).filter(function (i) { return i.type === 'repo_property_drift'; }).map(function (i) { return { key: i.key, state: 'open' }; });
+
+    var read = f.observedMatching();
+    read.checkedRepos = [{ org: 'acme-platform', repo: 'api' }];
+    var found = detect(read).filter(function (i) { return i.type === 'repo_property_drift'; });
+    assert.equal(found.length, 1, 'a tracked repo expecting Platform with no property is drift, with no repoProperties list at all');
+    assert.equal(found[0].observed, 'no cost_center property');
+    var result = lib.reconcileDrift(found, records, read);
+    assert.equal(result.create.length, 1);
+    assert.deepEqual(result.resolve, [records[0].key]);
+});
+
+test('a repo listed both as a row and as checked is compared once', function () {
+    var o = f.observedMatching();
+    o.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Data' }];
+    o.checkedRepos = [{ org: 'ACME-platform', repo: 'API' }];
+    assert.equal(detect(o).filter(function (i) { return i.type === 'repo_property_drift'; }).length, 1);
 });

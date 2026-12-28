@@ -30,7 +30,7 @@ function toGithub(budget, scopeMap) {
         budget_amount: budget.amount,
         prevent_further_usage: budget.preventUsage
     };
-    if (COST_CENTER_SCOPES[budget.scope]) {
+    if (util.own(COST_CENTER_SCOPES, budget.scope)) {
         out.budget_entity_name = budget.entity || '';
     }
     if (budget.scope === 'override') {

@@ -64,13 +64,14 @@ test('repo anomaly reconciliation resolves only repositories actually observed',
 
 test('repo anomaly coverage is case-insensitive and survives availability transport', function () {
     var o = clean();
-    o.repoProperties = [{ org: 'Acme-Platform', repo: 'API', value: 'unknown' }];
+    /* an untracked repo: a repo ServiceNow tracks is reported as drift, not as this anomaly */
+    o.repoProperties = [{ org: 'Acme-Platform', repo: 'OTHER', value: 'unknown' }];
     var detected = detectAnomalies(o);
     var item = detected.filter(function (value) { return value.check === 'repo_property'; })[0];
     var existing = [{ key: item.key, state: 'open' }];
 
     var fixed = clean();
-    fixed.repoProperties = [{ org: 'ACME-PLATFORM', repo: 'api', value: 'Platform' }];
+    fixed.repoProperties = [{ org: 'ACME-PLATFORM', repo: 'other', value: 'Platform' }];
     var fixedDetected = detectAnomalies(fixed);
     var transported = JSON.parse(JSON.stringify(fixedDetected.availability));
 
