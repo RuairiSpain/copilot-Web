@@ -4,9 +4,9 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,7 +15,7 @@ class CliTests(unittest.TestCase):
     def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env["PYTHONPATH"] = str(PROJECT_ROOT / "src")
-        return subprocess.run(
+        return subprocess.run(  # noqa: S603 - fixed executable and test arguments.
             [sys.executable, "-m", "hve_audit", *args],
             cwd=PROJECT_ROOT,
             env=env,
@@ -43,6 +43,40 @@ class CliTests(unittest.TestCase):
                 schema_path = PROJECT_ROOT / "schemas" / schema_name
                 with schema_path.open(encoding="utf-8") as schema_file:
                     json.load(schema_file)
+
+    def test_policy_init_validate_and_profile_update(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            policy_path = Path(directory) / "policy.yaml"
+            store_path = Path(directory) / "store"
+            store_option = ("--store", str(store_path))
+
+            initialized = self.run_cli(
+                *store_option,
+                "init",
+                "--file",
+                str(policy_path),
+                "--profile",
+                "minimal",
+            )
+            self.assertEqual(initialized.returncode, 0, initialized.stderr)
+
+            validated = self.run_cli(
+                *store_option, "policy", "validate", "--file", str(policy_path)
+            )
+            self.assertEqual(validated.returncode, 0, validated.stderr)
+
+            updated = self.run_cli(
+                *store_option,
+                "policy",
+                "set-profile",
+                "--file",
+                str(policy_path),
+                "--profile",
+                "critical",
+            )
+            self.assertEqual(updated.returncode, 0, updated.stderr)
+            content = policy_path.read_text(encoding="utf-8")
+            self.assertIn("profile: critical", content)
 
 
 if __name__ == "__main__":

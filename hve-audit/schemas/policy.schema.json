@@ -1,75 +1,348 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "policy-v1.schema.json",
-  "title": "HVE Audit repository policy",
-  "description": "Proposed configuration contract; runtime enforcement is not implemented yet.",
-  "type": "object",
-  "required": ["hve_audit"],
-  "additionalProperties": false,
-  "properties": {
-    "hve_audit": {
-      "type": "object",
-      "required": ["enabled", "profile"],
+  "$defs": {
+    "ArtifactKind": {
+      "enum": [
+        "work_item",
+        "implementation_summary",
+        "research",
+        "plan",
+        "architecture",
+        "review",
+        "security",
+        "tests",
+        "approval",
+        "implementation",
+        "release",
+        "exception",
+        "operation"
+      ],
+      "title": "ArtifactKind",
+      "type": "string"
+    },
+    "IntegrationSettings": {
       "additionalProperties": false,
       "properties": {
-        "enabled": {
+        "actions": {
+          "default": true,
+          "title": "Actions",
           "type": "boolean"
         },
-        "profile": {
-          "enum": ["minimal", "standard", "critical"]
+        "audit_log": {
+          "default": false,
+          "title": "Audit Log",
+          "type": "boolean"
         },
-        "retention": {
-          "type": "object",
-          "required": ["days"],
-          "additionalProperties": false,
-          "properties": {
-            "days": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 36500
-            }
-          }
+        "azure_devops": {
+          "default": false,
+          "title": "Azure Devops",
+          "type": "boolean"
         },
-        "rules": {
-          "type": "array",
+        "code_scanning": {
+          "default": false,
+          "title": "Code Scanning",
+          "type": "boolean"
+        },
+        "copilot_usage": {
+          "default": false,
+          "title": "Copilot Usage",
+          "type": "boolean"
+        },
+        "dependabot": {
+          "default": false,
+          "title": "Dependabot",
+          "type": "boolean"
+        },
+        "github_issues": {
+          "default": true,
+          "title": "Github Issues",
+          "type": "boolean"
+        },
+        "github_projects": {
+          "default": false,
+          "title": "Github Projects",
+          "type": "boolean"
+        },
+        "releases": {
+          "default": true,
+          "title": "Releases",
+          "type": "boolean"
+        },
+        "secret_scanning": {
+          "default": false,
+          "title": "Secret Scanning",
+          "type": "boolean"
+        }
+      },
+      "title": "IntegrationSettings",
+      "type": "object"
+    },
+    "PathRule": {
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
           "items": {
-            "type": "object",
-            "required": ["paths", "profile"],
-            "additionalProperties": false,
-            "properties": {
-              "paths": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "profile": {
-                "enum": ["minimal", "standard", "critical"]
-              }
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "production_impact": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
             }
-          }
+          ],
+          "default": null,
+          "title": "Production Impact"
+        },
+        "profile": {
+          "$ref": "#/$defs/Profile"
+        },
+        "work_item_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Work Item Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "paths",
+        "profile"
+      ],
+      "title": "PathRule",
+      "type": "object"
+    },
+    "PolicySettings": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_roles": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "title": "Approval Roles",
+          "type": "object"
+        },
+        "approved_hve_versions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Approved Hve Versions",
+          "type": "array"
+        },
+        "artifact_paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Artifact Paths",
+          "type": "array"
+        },
+        "criticality": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Criticality",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "exception_approvers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exception Approvers",
+          "type": "array",
+          "uniqueItems": true
         },
         "integrations": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "github_issues": {
+          "$ref": "#/$defs/IntegrationSettings"
+        },
+        "profile": {
+          "$ref": "#/$defs/Profile",
+          "default": "standard"
+        },
+        "require_human_pr_approval": {
+          "anyOf": [
+            {
               "type": "boolean"
             },
-            "azure_devops": {
-              "type": "boolean"
-            },
-            "code_scanning": {
-              "type": "boolean"
-            },
-            "secret_scanning": {
-              "type": "boolean"
+            {
+              "type": "null"
             }
-          }
+          ],
+          "default": null,
+          "title": "Require Human Pr Approval"
+        },
+        "required_artifacts": {
+          "items": {
+            "$ref": "#/$defs/ArtifactKind"
+          },
+          "title": "Required Artifacts",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "retention": {
+          "$ref": "#/$defs/RetentionSettings"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/PathRule"
+          },
+          "title": "Rules",
+          "type": "array"
         }
-      }
+      },
+      "title": "PolicySettings",
+      "type": "object"
+    },
+    "Profile": {
+      "enum": [
+        "minimal",
+        "standard",
+        "critical"
+      ],
+      "title": "Profile",
+      "type": "string"
+    },
+    "RetentionSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "abandoned_days": {
+          "default": 30,
+          "maximum": 36500,
+          "minimum": 1,
+          "title": "Abandoned Days",
+          "type": "integer"
+        },
+        "days": {
+          "default": 365,
+          "maximum": 36500,
+          "minimum": 1,
+          "title": "Days",
+          "type": "integer"
+        },
+        "failed_days": {
+          "default": 90,
+          "maximum": 36500,
+          "minimum": 1,
+          "title": "Failed Days",
+          "type": "integer"
+        },
+        "merged_days": {
+          "default": 365,
+          "maximum": 36500,
+          "minimum": 1,
+          "title": "Merged Days",
+          "type": "integer"
+        },
+        "operational_days": {
+          "default": 365,
+          "maximum": 36500,
+          "minimum": 1,
+          "title": "Operational Days",
+          "type": "integer"
+        },
+        "partition": {
+          "default": "monthly",
+          "enum": [
+            "monthly",
+            "annual",
+            "none"
+          ],
+          "title": "Partition",
+          "type": "string"
+        },
+        "protect_active": {
+          "default": true,
+          "title": "Protect Active",
+          "type": "boolean"
+        },
+        "unmerged_days": {
+          "default": 90,
+          "maximum": 36500,
+          "minimum": 1,
+          "title": "Unmerged Days",
+          "type": "integer"
+        }
+      },
+      "title": "RetentionSettings",
+      "type": "object"
     }
-  }
+  },
+  "$id": "policy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Generated from the HVE Audit IQ Pydantic contract. Runtime behavior is enforced by the package.",
+  "properties": {
+    "allowed_repo_overrides": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Repo Overrides",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "hve_audit": {
+      "$ref": "#/$defs/PolicySettings"
+    },
+    "organization": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Organization"
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "title": "PolicyDocument",
+  "type": "object"
 }

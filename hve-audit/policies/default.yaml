@@ -1,0 +1,21 @@
+schema_version: 1
+organization: your-github-organization
+hve_audit:
+  enabled: true
+  profile: standard
+  criticality: medium
+  require_human_pr_approval: true
+  approval_roles:
+    pr_reviewer: []
+  retention:
+    days: 365
+    merged_days: 365
+    unmerged_days: 90
+    abandoned_days: 30
+    failed_days: 90
+    operational_days: 365
+    partition: monthly
+    protect_active: true
+allowed_repo_overrides:
+  - profile
+  - rules
