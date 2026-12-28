@@ -56,6 +56,18 @@ function budgetText(amount, prevent) {
 }
 
 /*
+ * The repos whose property was actually read: every row in repoProperties, plus those listed in checkedRepos
+ * (read, and found to have no property). Detection and reconcile share this, so a finding is raised and
+ * resolved for exactly the same repos, and an unread repo is never mistaken for one with no property.
+ */
+function checkedRepos(observed) {
+    var out = util.dict();
+    ((observed && observed.repoProperties) || []).forEach(function (r) { out[lower(r.org) + '/' + lower(r.repo)] = true; });
+    ((observed && observed.checkedRepos) || []).forEach(function (r) { out[lower(r.org) + '/' + lower(r.repo)] = true; });
+    return out;
+}
+
+/*
  * Compares what GitHub holds with what ServiceNow says it should hold, and
  * reports every difference as a drift item.
  *
@@ -64,7 +76,9 @@ function budgetText(amount, prevent) {
  *
  *   observed.costCenters   as for plan()
  *   observed.budgets       as for plan()
- *   observed.repoProperties  optional [{ org, repo, value }]
+ *   observed.repoProperties  optional [{ org, repo, value }]; a row means the repo was read, and an empty value means it has no property
+ *   observed.checkedRepos    optional [{ org, repo }]; repos that were read and have no property row at all. Without it, a repo with no
+ *                            row was not read, so it is neither drift nor resolved by reconcile
  *   observed.orgProperties   optional { orgLogin: { costCenterDefined } }
  *
  *   options.policy   as for plan() (teamsSupported, budgetScopeMap)
@@ -270,11 +284,14 @@ function detectDrift(desired, observed, options) {
     if (observed.repoProperties) {
         (function () {
             var observedByRepo = util.dict();
+            var checked = checkedRepos(observed);
             observed.repoProperties.forEach(function (o) { observedByRepo[lower(o.org) + '/' + lower(o.repo)] = o; });
             (desired.repos || []).forEach(function (r) {
                 var o = observedByRepo[lower(r.org) + '/' + lower(r.repo)];
                 var observedValue = o ? (o.value || '') : '';
                 var best;
+                /* No row and not listed as checked: the repo was not read, so there is nothing to compare. */
+                if (!o && !checked[lower(r.org) + '/' + lower(r.repo)]) { return; }
                 if (lower(observedValue) !== lower(r.costCenterValue)) {
                     best = observedValue && !knownValues[lower(observedValue)] ? util.nearestName(observedValue, knownValues) : null;
                     add(TYPES.REPO_PROPERTY_DRIFT, 'Repo:' + r.org + '/' + r.repo, 'cost_center "' + (r.costCenterValue || '') + '"',
@@ -309,7 +326,7 @@ function reconcile(detected, existing, observed) {
         var subject, org;
         if (k.indexOf('repo_property_drift:Repo:') === 0) {
             subject = k.slice('repo_property_drift:Repo:'.length, k.lastIndexOf(':'));
-            return (coverage.repoProperties || []).some(function (r) { return lower(r.org + '/' + r.repo) === lower(subject); });
+            return checkedRepos(coverage)[lower(subject)] === true;
         }
         if (k.indexOf('org_baseline_missing:Org:') === 0 && k.slice(0, k.lastIndexOf(':')).slice(-9) === '/property') {
             org = k.slice('org_baseline_missing:Org:'.length, k.lastIndexOf(':') - 9);

@@ -215,9 +215,40 @@ test('repo property drift: a known repo whose property was edited or removed; un
     assert.equal(d[0].observed, 'cost_center "Data"');
     assert.equal(d[0].org, 'acme-platform');
     o.repoProperties = [];
+    assert.deepEqual(detect(o), [], 'a repo with no row and not listed as checked was not read, so there is nothing to compare');
+    o.checkedRepos = [{ org: 'acme-platform', repo: 'api' }];
     var gone = detect(o);
     assert.equal(gone.length, 1);
     assert.equal(gone[0].observed, 'no cost_center property');
+});
+
+test('reconcile: a repo whose property row disappears is resolved and re-raised as missing only when it was read', function () {
+    var before = f.observedMatching();
+    before.repoProperties = [{ org: 'acme-platform', repo: 'api', value: 'Data' }];
+    var records = detect(before).map(function (i) { return { key: i.key, state: 'open' }; });
+    assert.equal(records.length, 1);
+
+    var read = f.observedMatching();
+    read.repoProperties = [];
+    read.checkedRepos = [{ org: 'acme-platform', repo: 'api' }];
+    var detected = detect(read);
+    var result = lib.reconcileDrift(detected.filter(function (i) { return i.type === 'repo_property_drift'; }), records, read);
+    assert.equal(result.create.length, 1, 'the missing property is raised');
+    assert.deepEqual(result.resolve, [records[0].key], 'and the old finding is resolved with it');
+
+    var unread = f.observedMatching();
+    unread.repoProperties = [];
+    var none = lib.reconcileDrift(detect(unread).filter(function (i) { return i.type === 'repo_property_drift'; }), records, unread);
+    assert.deepEqual(none.create, []);
+    assert.deepEqual(none.resolve, [], 'an unread repo neither raises nor resolves anything');
+
+    var agreed = f.desired();
+    agreed.repos[0].costCenterValue = '';
+    var onlyProperty = function (list) { return list.filter(function (i) { return i.type === 'repo_property_drift'; }); };
+    var open = onlyProperty(detected).map(function (i) { return { key: i.key, state: 'open' }; });
+    var calm = lib.reconcileDrift(onlyProperty(detect(read, {}, agreed)), open, read);
+    assert.deepEqual(calm.create, []);
+    assert.equal(calm.resolve.length, 1, 'once ServiceNow agrees with the empty value, the missing finding resolves');
 });
 
 test('repo properties are not checked when GitHub properties were not read', function () {
