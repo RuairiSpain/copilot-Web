@@ -3,7 +3,7 @@ from threading import Barrier, Event, Lock
 
 import pytest
 
-from unified_ai_finops.sources.errors import SourceIncompleteError
+from unified_ai_finops.sources.errors import SourceIncompleteError, SourceTransientError
 from unified_ai_finops.sources.foundry_scopes import FoundryScope, collect_scopes
 
 TENANT_A = "00000000-0000-0000-0000-000000000001"
@@ -70,6 +70,18 @@ def test_incomplete_scope_never_contains_partial_rows():
     )
     assert result[0].status == "incomplete"
     assert result[0].rows == ()
+
+
+def test_transient_scope_failure_preserves_retry_after():
+    def transient(**_kwargs):
+        raise SourceTransientError("throttled", retry_after=100)
+
+    result = collect(
+        [FoundryScope(TENANT_A, WORKSPACE, (RESOURCE,))], lambda _: "token", transient
+    )[0]
+    assert result.status == "failed"
+    assert result.rows == ()
+    assert result.retry_after == 100
 
 
 def test_credential_timeout_isolated_to_its_tenant():

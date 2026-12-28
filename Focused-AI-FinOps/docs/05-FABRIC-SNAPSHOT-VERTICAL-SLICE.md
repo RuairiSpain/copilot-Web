@@ -34,11 +34,16 @@ identify each input as a nonempty file of at most 16 MiB. This check does not
 prove that its contents match an approval or that it cannot change. Glob
 metacharacters in input paths are rejected. The read explicitly disables
 skipping missing or corrupt files and checks that every configured file
-contributes at least one row before staging. It rejects identical curated rows
-appearing in different files; it cannot detect semantic overlap when rows use
-different dimensions or quantities, so source-specific deduplication remains
-the caller's responsibility. The input-to-output file lineage is not persisted
-in the curated table. These are point-in-time checks, not proof that the files
+contributes at least one row before staging. It does not deduplicate curated
+rows: multiple source events can share every reporting dimension, and native
+event IDs are intentionally excluded from the projection. Same-dimension rows
+with different or missing quantities are valid inputs and contribute to
+aggregate totals and coverage. The caller must use `curate_token_observations`
+to deduplicate exact token-event replays and quarantine conflicting records by
+externally verified source-native identity before projection; other source
+types require their own source-grain identity rules. Once projected, staging
+cannot distinguish a replay from a distinct event. The input-to-output file
+lineage is not persisted in the curated table. These are point-in-time checks, not proof that the files
 remain unchanged. Spark re-reads the files for
 validation and writing, making external immutability essential throughout
 staging. The operator must independently enforce approved-only analytics
@@ -127,10 +132,10 @@ are not supported and are rejected rather than silently altered. The migration
 helper widens the old `decimal(28,6)` quantity exactly, without rounding.
 
 The caller must ensure records are complete, represent one consistent snapshot,
-and are correctly deduplicated at their source-specific grain. This module cannot
-detect incomplete source runs, repeated records, overlapping series, or
-inter-source relationships. Retain `source`, `series_key`, `grain`, `measure`,
-and `measure_kind` in every downstream grouping: different series or sources
+and are correctly deduplicated at their source-specific grain before projection.
+This module cannot detect incomplete source runs, repeated events, overlapping
+series, or inter-source relationships. Retain `source`, `series_key`, `grain`,
+`measure`, and `measure_kind` in every downstream grouping: different series or sources
 may overlap and must not be added without separately established evidence.
 Input and output token totals, cache categories and reasoning subsets must not
 be added indiscriminately. Credits, requests, tokens, reported amounts and

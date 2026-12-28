@@ -24,7 +24,12 @@ from .publication import (
     _request,
 )
 from .sources import foundry_checkpoint, github_checkpoint, m365_checkpoint
-from .sources.errors import SourceDeniedError, SourceError, SourceIncompleteError
+from .sources.errors import (
+    SourceDeniedError,
+    SourceError,
+    SourceIncompleteError,
+    SourceTransientError,
+)
 from .sources.foundry_scopes import ScopeResult
 from .sources.github_config import GitHubFeedResult
 from .sources.m365_checkpoint import M365UserFeedResult
@@ -68,6 +73,7 @@ class JobOutcome:
     job: CollectionJob
     status: JobStatus
     checkpoint: CloudCheckpoint | None = None
+    retry_after: float | None = None
 
 
 @dataclass(frozen=True)
@@ -186,6 +192,8 @@ def run_collection_batch(
             return JobOutcome(job, "denied")
         except SourceIncompleteError:
             return JobOutcome(job, "incomplete")
+        except SourceTransientError as exc:
+            return JobOutcome(job, "failed", retry_after=exc.retry_after)
         except (SourceError, TimeoutError, ConnectionError):
             return JobOutcome(job, "failed")
         if not isinstance(result, (ScopeResult, GitHubFeedResult, M365UserFeedResult)):
@@ -201,10 +209,12 @@ def run_collection_batch(
         if not matches:
             return JobOutcome(job, "invalid_result")
         if result.status != "complete":
-            return JobOutcome(job, result.status)
+            return JobOutcome(job, result.status, retry_after=result.retry_after)
 
         try:
             access = storage_for(job)
+        except SourceTransientError as exc:
+            return JobOutcome(job, "failed", retry_after=exc.retry_after)
         except (PermissionError, SourceError, TimeoutError, ConnectionError):
             return JobOutcome(job, "failed")
         if not isinstance(access, StorageAccess):

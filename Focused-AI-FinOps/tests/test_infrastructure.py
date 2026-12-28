@@ -127,9 +127,9 @@ def test_complete_powerbi_measure_ignores_coverage_and_quantity_filters():
     for column in (
         "coverage_status",
         "precision_status",
+        "row_count",
         "known_count",
         "missing_count",
-        "known_subtotal",
         "complete_quantity",
         "known_quantity_text",
     ):

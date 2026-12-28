@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from ..models import StrictModel
-from .errors import SourceDeniedError, SourceError, SourceIncompleteError
+from .errors import SourceDeniedError, SourceError, SourceIncompleteError, SourceTransientError
 from .github import SLUG, ReportKind, ScopeKind, fetch_usage
 
 
@@ -98,6 +98,7 @@ class GitHubFeedResult:
     day: date
     status: Literal["complete", "denied", "incomplete", "failed"]
     rows: tuple[dict[str, object], ...]
+    retry_after: float | None = None
 
 
 def collect_feeds(
@@ -127,6 +128,8 @@ def collect_feeds(
             results.append(GitHubFeedResult(feed, day, "denied", ()))
         except SourceIncompleteError:
             results.append(GitHubFeedResult(feed, day, "incomplete", ()))
+        except SourceTransientError as exc:
+            results.append(GitHubFeedResult(feed, day, "failed", (), retry_after=exc.retry_after))
         except (SourceError, TimeoutError, ConnectionError):
             results.append(GitHubFeedResult(feed, day, "failed", ()))
         else:

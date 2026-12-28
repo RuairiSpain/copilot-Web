@@ -527,8 +527,6 @@ def stage_approved_jsonl_batch(
         ),
         tagged_schema,
     )
-    if tagged.groupBy(*DIMENSIONS).count().where(F.col("count") > 1).limit(1).count():
-        raise ValueError("duplicate curated records share a dimension tuple")
     curated = tagged.drop("_source_path")
     if curated.limit(1).count() == 0:
         raise ValueError("approved artifact contains no curated records")

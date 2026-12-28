@@ -10,6 +10,7 @@ import pytest
 from unified_ai_finops.curated import ReportingContext, allocate_github_feed
 from unified_ai_finops.ledger import SnapshotLedger
 from unified_ai_finops.mapping_import import parse_github_cost_center_proposals
+from unified_ai_finops.sources.errors import SourceTransientError
 from unified_ai_finops.sources.github import HttpResult, fetch_usage
 from unified_ai_finops.sources.github_checkpoint import (
     read_github_feed,
@@ -90,6 +91,21 @@ def test_noncomplete_feed_cannot_be_recorded(tmp_path, status):
         )
     with pytest.raises(KeyError):
         ledger.read_inline(ARTIFACT)
+
+
+def test_transient_feed_failure_preserves_retry_after():
+    def transient(**_kwargs):
+        raise SourceTransientError("throttled", retry_after=100)
+
+    result = collect_feeds(
+        feeds=[feed()],
+        day=DAY,
+        token_for_feed=lambda _: "synthetic-token",
+        fetch=transient,
+    )[0]
+    assert result.status == "failed"
+    assert result.rows == ()
+    assert result.retry_after == 100
 
 
 def test_current_and_future_github_days_cannot_be_recorded(tmp_path):

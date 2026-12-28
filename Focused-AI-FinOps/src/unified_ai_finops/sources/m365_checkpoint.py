@@ -30,6 +30,7 @@ class M365UserFeedResult:
     day: date
     status: Literal["complete", "denied", "incomplete", "failed"]
     rows: tuple[dict[str, object], ...]
+    retry_after: float | None = None
 
 
 def _validate_result(result: M365UserFeedResult) -> M365UserFeedResult:

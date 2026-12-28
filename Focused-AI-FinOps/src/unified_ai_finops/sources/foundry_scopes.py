@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
-from .errors import SourceDeniedError, SourceError, SourceIncompleteError
+from .errors import SourceDeniedError, SourceError, SourceIncompleteError, SourceTransientError
 from .foundry import RESOURCE_ID, DiagnosticCategory, fetch_partitioned_diagnostics
 
 
@@ -27,6 +27,7 @@ class ScopeResult:
     end: datetime
     status: Literal["complete", "denied", "incomplete", "failed"]
     rows: tuple[dict[str, object], ...]
+    retry_after: float | None = None
 
 
 def collect_scopes(
@@ -96,6 +97,8 @@ def collect_scopes(
             return ScopeResult(scope, start, end, "denied", ())
         except SourceIncompleteError:
             return ScopeResult(scope, start, end, "incomplete", ())
+        except SourceTransientError as exc:
+            return ScopeResult(scope, start, end, "failed", (), retry_after=exc.retry_after)
         except (SourceError, TimeoutError, ConnectionError):
             return ScopeResult(scope, start, end, "failed", ())
         return ScopeResult(scope, start, end, "complete", tuple(rows))

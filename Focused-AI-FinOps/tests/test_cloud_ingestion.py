@@ -33,6 +33,7 @@ from unified_ai_finops.publication import (
     PublicationOutcomeUnknown,
 )
 from unified_ai_finops.sources import foundry_checkpoint, github_checkpoint
+from unified_ai_finops.sources.errors import SourceTransientError
 from unified_ai_finops.sources.foundry import COLUMNS
 from unified_ai_finops.sources.foundry_scopes import FoundryScope, ScopeResult
 from unified_ai_finops.sources.github_config import GitHubFeed, GitHubFeedResult
@@ -550,6 +551,28 @@ def test_collection_runner_stores_complete_results_and_replays():
     assert blobs.versions == 3
     assert "evidence-token" not in repr(access)
     assert "checkpoint-token" not in repr(access)
+
+
+@pytest.mark.parametrize("as_result", [False, True])
+def test_collection_runner_preserves_retry_after_for_transient_failures(as_result):
+    result = foundry_result()
+    job = collection_job(result, ARTIFACT)
+    access = StorageAccess(
+        OPTIONS["evidence"], "evidence-token", OPTIONS["checkpoints"], "checkpoint-token"
+    )
+
+    def collect(_):
+        if as_result:
+            return replace(result, status="failed", rows=(), retry_after=100)
+        raise SourceTransientError("throttled", retry_after=100)
+
+    outcome = run_collection_batch(
+        jobs=(job,),
+        collect=collect,
+        storage_for=lambda _: access,
+    )[0]
+    assert outcome.status == "failed"
+    assert outcome.retry_after == 100
 
 
 def test_collection_runner_requires_reconciliation_when_replay_evidence_is_missing():

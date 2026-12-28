@@ -8,6 +8,7 @@ import pytest
 
 from unified_ai_finops.fabric_delta import (
     DIMENSIONS,
+    aggregate_curated_usage,
     stage_approved_jsonl,
     stage_approved_jsonl_batch,
     stage_delta_aggregate,
@@ -148,7 +149,13 @@ def test_approved_jsonl_batch_stages_distinct_sources_and_rejects_empty_file(del
     parent = tmp_path / "space path"
     parent.mkdir()
     second = parent / "00000000-0000-0000-0000-000000000002.json"
-    first.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    first.write_text(
+        "\n".join(
+            json.dumps(item) for item in (row, row | {"quantity": "4"}, row | {"quantity": None})
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     second.write_text("", encoding="utf-8")
     paths = (str(first), str(second))
     output = tmp_path / "batch"
@@ -160,15 +167,35 @@ def test_approved_jsonl_batch_stages_distinct_sources_and_rejects_empty_file(del
             output_path=str(output),
         )
     assert not output.exists()
-    conflicting_quantity = row | {"quantity": "4"}
-    second.write_text(json.dumps(conflicting_quantity) + "\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="duplicate curated records"):
-        stage_approved_jsonl_batch(
-            spark=delta_spark,
-            approved_paths=paths,
-            expected_approved_paths=paths,
-            output_path=str(output),
+    second.write_text(
+        json.dumps(
+            row
+            | {
+                "source": "github",
+                "series_key": "github-series",
+                "measure": "requests",
+                "unit": "premium_request",
+                "quantity": "0.5",
+            }
         )
+        + "\n",
+        encoding="utf-8",
+    )
+    multi_request_output = tmp_path / "multi-request"
+    stage_approved_jsonl_batch(
+        spark=delta_spark,
+        approved_paths=paths,
+        expected_approved_paths=paths,
+        output_path=str(multi_request_output),
+    )
+    multi_request = delta_spark.read.format("delta").load(str(multi_request_output))
+    foundry_aggregate = aggregate_curated_usage(multi_request.where("source = 'foundry'")).first()
+    assert (
+        foundry_aggregate.row_count,
+        foundry_aggregate.known_count,
+        foundry_aggregate.missing_count,
+        foundry_aggregate.known_quantity,
+    ) == (3, 2, 1, Decimal(7))
     assert not output.exists()
     github = row | {
         "source": "github",
@@ -213,21 +240,10 @@ def test_approved_jsonl_batch_stages_distinct_sources_and_rejects_empty_file(del
     saved = delta_spark.read.format("delta").load(str(output)).collect()
     assert {(item.source, item.unit, item.quantity) for item in saved} == {
         ("foundry", "token", Decimal(3)),
+        ("foundry", "token", Decimal(4)),
+        ("foundry", "token", None),
         ("github", "premium_request", Decimal("0.5")),
     }
-    first.write_text(
-        json.dumps(row) + "\n" + json.dumps(row | {"quantity": "4"}) + "\n",
-        encoding="utf-8",
-    )
-    duplicate_output = tmp_path / "duplicate-grain"
-    with pytest.raises(ValueError, match="duplicate curated records"):
-        stage_approved_jsonl_batch(
-            spark=delta_spark,
-            approved_paths=paths,
-            expected_approved_paths=paths,
-            output_path=str(duplicate_output),
-        )
-    assert not duplicate_output.exists()
 
 
 def test_pinned_input_and_new_output(delta_spark, tmp_path):

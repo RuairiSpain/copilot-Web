@@ -30,8 +30,14 @@ the writer, timing or authorization of the transfer.
 containing strict curated JSON Lines into a new Delta table for the existing
 aggregate path; `stage_approved_jsonl_batch` can stage up to 1,000 such files
 together. These helpers do not establish approval, immutability, authorization,
-lineage or semantic nonoverlap; they reject exact rows repeated across files
-but not other overlapping source grains. They make no throughput guarantee.
+lineage or semantic nonoverlap. They do not deduplicate: distinct source events
+may legitimately share all reporting dimensions, and source event IDs are
+intentionally absent from the curated projection. Use
+`curate_token_observations` to collapse exact replays and quarantine conflicting
+records by externally verified source-native identity before projecting; use
+its `deduplication.observations` for other projections such as estimates.
+Ensure other source types are likewise deduplicated at their native grain.
+These helpers make no throughput guarantee.
 See the [architecture](docs/02-ARCHITECTURE.md#experimental-approval-bound-artifact-transfer).
 
 `compare_invoices` compares separately supplied invoice totals and financial
@@ -113,8 +119,10 @@ results retain input order. It validates each returned source, partition and
 window before storing; incomplete results never advance a checkpoint.
 Outcomes distinguish completion, replay, denial, incomplete or invalid results,
 missing state, rejected requests, conflicts and failures requiring
-reconciliation. A storage exception after a PUT attempt requires
-reconciliation even if the request may not have succeeded.
+reconciliation. Failed outcomes preserve a source-provided `retry_after`
+duration when a transient collector or source wrapper provides one. A storage
+exception after a PUT attempt requires reconciliation even if the request may
+not have succeeded.
 The caller supplies stable artifact IDs, source configuration, authorization,
 separate storage credentials and source-specific consent, including Graph
 opt-in. Storage retention and access controls must be independently enforced.
