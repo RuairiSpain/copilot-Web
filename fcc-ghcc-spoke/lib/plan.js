@@ -39,21 +39,34 @@ function describeBudget(mapped) {
 }
 
 function indexCenters(desired, observed) {
-    var approved = {};
-    var retired = {};
-    var observedActive = {};
-    var known = {};
+    var approved = Object.create(null);
+    var retired = Object.create(null);
+    var observedActive = Object.create(null);
+    var known = Object.create(null);
+    var duplicateObservedNames = [];
+    var observedNameCounts = Object.create(null);
     (desired.costCenters || []).forEach(function (c) {
         var s = util.stateOf(c);
         if (s === 'approved') { approved[lower(c.name)] = c; }
         if (s === 'retired') { retired[lower(c.name)] = c; }
     });
     (observed.costCenters || []).forEach(function (c) {
-        if (c.state === undefined || c.state === 'active') { observedActive[lower(c.name)] = c; }
+        if (c.state === undefined || c.state === 'active') {
+            var n = lower(c.name);
+            if (observedActive[n]) {
+                if (observedNameCounts[n] === 1) {
+                    duplicateObservedNames.push(n);
+                }
+                observedNameCounts[n]++;
+            } else {
+                observedActive[n] = c;
+                observedNameCounts[n] = 1;
+            }
+        }
     });
     Object.keys(approved).forEach(function (n) { known[n] = true; });
     Object.keys(observedActive).forEach(function (n) { known[n] = true; });
-    return { approved: approved, retired: retired, observedActive: observedActive, known: known };
+    return { approved: approved, retired: retired, observedActive: observedActive, known: known, duplicateObservedNames: duplicateObservedNames };
 }
 
 function displayName(centers, lowerName) {
@@ -73,24 +86,50 @@ function displayName(centers, lowerName) {
  * the operations show what would happen, but apply() refuses to run them.
  */
 function plan(desired, observed, policyIn, today) {
+    if (!util.validDate(today)) {
+        return {
+            operations: [],
+            errors: [util.issue('today_invalid', 'The planning date must be a real date in YYYY-MM-DD format', null)],
+            warnings: [],
+            blocked: true,
+            summary: KIND_ORDER.reduce(function (acc, kind) { acc[kind] = 0; return acc; }, {})
+        };
+    }
     var policy = withDefaults(policyIn);
     var centers = indexCenters(desired, observed);
     var resolution = resolveMod.resolve(desired, policy, centers.observedActive);
+    var duplicateErrors = [];
+    if (centers.duplicateObservedNames && centers.duplicateObservedNames.length) {
+        duplicateErrors.push(util.issue('duplicate_observed_cost_center_names',
+            'Observed active cost centers have duplicate names that differ only by case: ' +
+            util.sortBy(centers.duplicateObservedNames, function (n) { return n; }).join(', '),
+            'CostCenter'));
+    }
     var check = validateMod.validate(desired, observed, policy, resolution, {
         today: today, known: centers.known, approved: centers.approved, retired: centers.retired, observedActive: centers.observedActive
     });
-    var errors = resolution.errors.concat(check.errors);
+    var errors = duplicateErrors.concat(resolution.errors, check.errors);
     var warnings = resolution.warnings.concat(check.warnings);
+    if (duplicateErrors.length) {
+        return {
+            operations: [],
+            errors: errors,
+            warnings: warnings,
+            blocked: true,
+            summary: KIND_ORDER.reduce(function (acc, kind) { acc[kind] = 0; return acc; }, {})
+        };
+    }
     var ops = [];
-    var location = {};
-    var assigned = {};
-    var adds = {};
-    var moves = {};
-    var removes = {};
-    var outgoingApproved = {};
-    var observedBudgets = {};
-    var ambiguousBudgets = {};
-    var seenBudget = {};
+    var location = Object.create(null);
+    var assigned = Object.create(null);
+    var adds = Object.create(null);
+    var moves = Object.create(null);
+    var removes = Object.create(null);
+    var removedResourceKeys = Object.create(null);
+    var outgoingApproved = Object.create(null);
+    var observedBudgets = Object.create(null);
+    var ambiguousBudgets = Object.create(null);
+    var seenBudget = Object.create(null);
 
     /* Create approved cost centers that GitHub does not have yet. */
     util.sortBy(Object.keys(centers.approved), function (n) { return n; }).forEach(function (n) {
@@ -107,10 +146,58 @@ function plan(desired, observed, policyIn, today) {
     });
 
     /* Resources: add what is missing, move what sits in another cost center (needs approval, R5). */
+    var assignmentTargets = Object.create(null);
+    var assignmentList = [];
+    var conflictingAssignments = Object.create(null);
     resolution.assignments.forEach(function (a) {
+        var k = key(a.type, a.name);
+        var target = lower(a.costCenter);
+        var existing = assignmentTargets[k];
+        if (existing !== undefined && existing !== target) {
+            conflictingAssignments[k] = true;
+            errors.push(util.issue('conflicting_resource_assignment',
+                a.type + ' ' + a.name + ' resolves to conflicting cost centers',
+                a.type + ':' + a.name));
+            return;
+        }
+        if (existing === undefined) {
+            assignmentTargets[k] = target;
+            assignmentList.push(a);
+        }
+    });
+    Object.keys(resolution.userCenter || {}).forEach(function (login) {
+        var targetName = resolution.userCenter[login];
+        if (!targetName) {
+            return;
+        }
+        var k = key('User', login);
+        var observedLocation = location[k];
+        if (observedLocation === undefined) {
+            return;
+        }
+        var target = lower(targetName);
+        var existing = assignmentTargets[k];
+        if (existing !== undefined && existing !== target) {
+            conflictingAssignments[k] = true;
+            errors.push(util.issue('conflicting_resource_assignment',
+                'User ' + login + ' resolves to conflicting cost centers',
+                'User:' + login));
+            return;
+        }
+        if (existing === undefined) {
+            assignmentTargets[k] = target;
+            assignmentList.push({ type: 'User', name: login, costCenter: targetName, source: 'resolved' });
+        }
+    });
+
+    assignmentList.forEach(function (a) {
         var target = lower(a.costCenter);
         var k = key(a.type, a.name);
         var from, approved;
+        if (conflictingAssignments[k]) {
+            assigned[k] = true;
+            return;
+        }
         assigned[k] = true;
         if (!centers.known[target] || centers.retired[target]) {
             return;
@@ -165,6 +252,10 @@ function plan(desired, observed, policyIn, today) {
     util.sortBy(Object.keys(removes), function (n) { return n; }).forEach(function (n) {
         ops.push({ kind: 'remove_resources', costCenter: displayName(centers, n), resources: removes[n],
             description: 'Remove ' + removes[n].length + ' resource' + (removes[n].length === 1 ? '' : 's') + ' from "' + displayName(centers, n) + '": ' + listResources(removes[n]) });
+        removedResourceKeys[n] = Object.create(null);
+        removes[n].forEach(function (r) {
+            removedResourceKeys[n][key(r.type, r.name)] = true;
+        });
     });
 
     /* Budgets. */
@@ -235,17 +326,31 @@ function plan(desired, observed, policyIn, today) {
     });
 
     /* Retire cost centers last, after their resources and budgets are handled. */
+    var deletedBudgetIds = Object.create(null);
+    ops.forEach(function (operation) {
+        if (operation.kind === 'delete_budget' && operation.githubId !== undefined && operation.githubId !== null) {
+            deletedBudgetIds[typeof operation.githubId + ':' + operation.githubId] = true;
+        }
+    });
     util.sortBy(Object.keys(centers.retired), function (n) { return n; }).forEach(function (n) {
         var obs = centers.observedActive[n];
         var center = centers.retired[n];
         var clearToRetire = true;
+        var costCenterScopes = Object.create(null);
+        var costCenterMapped = budgetmap.toGithub({ scope: 'cost_center', entity: center.name }, policy.budgetScopeMap);
+        var costCenterUserMapped = budgetmap.toGithub({ scope: 'cost_center_user', entity: center.name }, policy.budgetScopeMap);
+        costCenterScopes[budgetmap.DEFAULT_SCOPE_MAP.cost_center] = true;
+        costCenterScopes[budgetmap.DEFAULT_SCOPE_MAP.cost_center_user] = true;
+        if (costCenterMapped.budget_scope) {
+            costCenterScopes[costCenterMapped.budget_scope] = true;
+        }
+        if (costCenterUserMapped.budget_scope) {
+            costCenterScopes[costCenterUserMapped.budget_scope] = true;
+        }
         if (obs) {
             (obs.resources || []).forEach(function (r) {
                 var k = key(r.type, r.name);
-                var removed = (removes[n] || []).some(function (extra) {
-                    return key(extra.type, extra.name) === k;
-                });
-                if (!outgoingApproved[k] && !removed) {
+                if (!outgoingApproved[k] && !(removedResourceKeys[n] && removedResourceKeys[n][k])) {
                     clearToRetire = false;
                     errors.push(util.issue('retired_cost_center_resources_remain',
                         'Retired cost center "' + center.name + '" still contains ' + r.type + ' ' + r.name,
@@ -253,6 +358,19 @@ function plan(desired, observed, policyIn, today) {
                 }
             });
         }
+        (observed.budgets || []).forEach(function (b) {
+            var observedCenter = lower(b.budget_entity_name);
+            var handled = b.id !== undefined && b.id !== null && deletedBudgetIds[typeof b.id + ':' + b.id];
+            if (observedCenter !== n || !costCenterScopes[b.budget_scope]) {
+                return;
+            }
+            if (!handled) {
+                clearToRetire = false;
+                errors.push(util.issue('retired_cost_center_budgets_remain',
+                    'Retired cost center "' + center.name + '" still has budget "' + (b.id || 'unknown') + '" that is not explicitly handled',
+                    'Budget:' + b.budget_scope + ':' + (b.budget_entity_name || 'all')));
+            }
+        });
         if (obs && clearToRetire) {
             ops.push({ kind: 'delete_cost_center', costCenter: centers.retired[n].name, githubId: centers.observedActive[n].id,
                 description: 'Delete cost center "' + centers.retired[n].name + '"' });

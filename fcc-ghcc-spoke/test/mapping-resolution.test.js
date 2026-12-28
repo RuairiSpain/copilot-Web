@@ -44,3 +44,11 @@ test('repository properties resolve observed centers and still require move appr
         return op.kind === 'remove_resources' && op.resources.some(function (r) { return r.name === 'acme-platform/api'; });
     }), false);
 });
+
+test('Constructor is a valid repository-property center name', function () {
+    var d = f.desired();
+    d.costCenters.push({ name: 'Constructor', state: 'approved', managed: true });
+    d.repos[0].costCenterValue = 'Constructor';
+    var plan = lib.plan(d, f.observedEmpty(), f.policy(), f.TODAY);
+    assert.equal(f.codes(plan.warnings).indexOf('repo_invalid_property'), -1);
+});

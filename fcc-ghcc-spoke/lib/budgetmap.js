@@ -18,11 +18,13 @@ var DEFAULT_SCOPE_MAP = {
 };
 
 /* Scopes whose entity is a cost center name. */
-var COST_CENTER_SCOPES = { cost_center: true, cost_center_user: true };
+var COST_CENTER_SCOPES = Object.create(null);
+COST_CENTER_SCOPES.cost_center = true;
+COST_CENTER_SCOPES.cost_center_user = true;
 
 function toGithub(budget, scopeMap) {
     var map = scopeMap || DEFAULT_SCOPE_MAP;
-    var scope = map[budget.scope];
+    var scope = Object.prototype.hasOwnProperty.call(map, budget.scope) ? map[budget.scope] : undefined;
     var out = {
         budget_scope: scope,
         budget_entity_name: '',

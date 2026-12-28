@@ -38,6 +38,37 @@ test('R2: two teams in the same cost center is only a warning', function () {
     assert.deepEqual(warningsOf(d), ['user_in_multiple_teams_same_center']);
 });
 
+test('prototype-named team slugs ignore inherited team-member values', function () {
+    var d = f.desired();
+    ['constructor', 'prototype', 'toString', '__proto__'].forEach(function (slug) {
+        d.fundingTeams.push({ slug: slug, costCenter: 'Platform' });
+    });
+    var plan = lib.plan(d, f.observedEmpty(), f.policy(), f.TODAY);
+    assert.equal(plan.blocked, false, JSON.stringify(plan.errors));
+    assert.deepEqual(plan.operations.filter(function (op) {
+        return op.kind === 'add_resources' && op.resources.some(function (resource) {
+            return resource.type === 'User' && ['constructor', 'prototype', 'toString', '__proto__'].indexOf(resource.name) !== -1;
+        });
+    }), []);
+});
+
+test('own __proto__ team members are resolved', function () {
+    var d = f.desired();
+    Object.defineProperty(d.teamMembers, '__proto__', {
+        value: ['ada'],
+        enumerable: true,
+        writable: true,
+        configurable: true
+    });
+    d.fundingTeams.push({ slug: '__proto__', costCenter: 'Platform' });
+    var plan = lib.plan(d, f.observedEmpty(), f.policy({ teamsSupported: false }), f.TODAY);
+    assert.equal(plan.operations.some(function (op) {
+        return op.kind === 'add_resources' && op.resources.some(function (resource) {
+            return resource.type === 'User' && resource.name === 'ada';
+        });
+    }), true);
+});
+
 test('R1: an org without an UNALLOCATED cost center blocks the plan', function () {
     var d = f.desired();
     d.costCenters = d.costCenters.filter(function (c) { return c.name !== 'UNALLOCATED-acme-platform'; });
