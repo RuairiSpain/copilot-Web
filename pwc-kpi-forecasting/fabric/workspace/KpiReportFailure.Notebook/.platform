@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "KpiReportFailure",
+    "description": "Emails the administrators that a pipeline step failed"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c41646bd-1843-5c4a-a3da-37a586b5d802"
+  }
+}

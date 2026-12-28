@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "KpiRunScoring",
+    "description": "Forecasts every KPI and node with the approved Azure ML model"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "465d8e27-c4ce-5931-93af-503262b0aea1"
+  }
+}

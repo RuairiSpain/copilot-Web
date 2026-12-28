@@ -1,0 +1,35 @@
+metric: wape
+baseline_source: workbook_data_dictionary_fy2026
+baseline_comparison_tolerance: null
+bias_limits: null
+benchmarks:
+  Billings:
+    Firm: {budget: 0.262, seasonal_naive: 0.061}
+    Line of Service: {budget: 0.293, seasonal_naive: 0.122}
+    Profit Centre: {budget: 0.367, seasonal_naive: 0.272}
+    Customer: {budget: 0.665, seasonal_naive: 0.451}
+  ChargeableHours:
+    Firm: {budget: 0.044, seasonal_naive: 0.032}
+    Line of Service: {budget: 0.083, seasonal_naive: 0.057}
+    Profit Centre: {budget: 0.116, seasonal_naive: 0.103}
+    Customer: {budget: 0.250, seasonal_naive: 0.249}
+  DebtorDays:
+    Firm: {budget: 0.055, seasonal_naive: 0.079}
+    Line of Service: {budget: 0.060, seasonal_naive: 0.076}
+    Profit Centre: {budget: 0.101, seasonal_naive: 0.082}
+    Customer: {budget: 0.112, seasonal_naive: 0.110}
+  GrossMargin:
+    Firm: {budget: 0.026, seasonal_naive: 0.072}
+    Line of Service: {budget: 0.080, seasonal_naive: 0.085}
+    Profit Centre: {budget: 0.120, seasonal_naive: 0.123}
+    Customer: {budget: 0.265, seasonal_naive: 0.285}
+  Revenue:
+    Firm: {budget: 0.014, seasonal_naive: 0.066}
+    Line of Service: {budget: 0.066, seasonal_naive: 0.079}
+    Profit Centre: {budget: 0.108, seasonal_naive: 0.113}
+    Customer: {budget: 0.240, seasonal_naive: 0.254}
+  Utilisation:
+    Firm: {budget: 0.028, seasonal_naive: 0.009}
+    Line of Service: {budget: 0.026, seasonal_naive: 0.010}
+    Profit Centre: {budget: 0.052, seasonal_naive: 0.022}
+    Customer: {budget: 0.056, seasonal_naive: 0.037}

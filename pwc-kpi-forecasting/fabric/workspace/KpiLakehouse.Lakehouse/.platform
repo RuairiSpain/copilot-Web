@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "KpiLakehouse",
+    "description": "Append-only history of loads and forecasts"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "30476f56-868e-5ee3-88c7-f1ee4d1c872c"
+  }
+}

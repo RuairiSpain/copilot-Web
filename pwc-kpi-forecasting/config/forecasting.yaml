@@ -1,0 +1,64 @@
+time_column: month_start
+target_column: actual_value
+series_id_column: node_id
+frequency: MS
+forecast_horizon: 12
+primary_metric: normalized_root_mean_squared_error
+business_metric: wape
+fiscal_year_start_month: 6
+last_closed_month: "2026-11-01"
+reconciliation_tolerance: 0.01
+minimum_history_months: 12
+short_series_policy: seasonal_naive_then_budget
+training:
+  cv_folds: 3
+  cv_step_months: 3
+  minimum_training_months: 24
+  minimum_customer_coverage: 0.9
+  maximum_model_age_months: 3
+  max_trials: 20
+  max_concurrent_trials: 4
+  timeout_minutes: 180
+  trial_timeout_minutes: 30
+hierarchy_columns:
+  - l1_firm
+  - l2_line_of_service
+  - l3_profit_centre
+  - l4_customer
+# training_level: L4 is bottom-up, L3 or L2 middle-out, L1 top-down. Change it from the result of
+# the `compare` operation. Weighted KPIs always use L4.
+kpis:
+  Revenue:
+    unit: EUR
+    aggregation: sum
+    experiment: automl_hierarchical
+    training_level: L4
+  GrossMargin:
+    unit: EUR
+    aggregation: sum
+    experiment: automl_hierarchical
+    training_level: L4
+  ChargeableHours:
+    unit: Hours
+    aggregation: sum
+    experiment: automl_hierarchical
+    training_level: L4
+  Billings:
+    unit: EUR
+    aggregation: sum
+    experiment: automl_hierarchical
+    training_level: L4
+  Utilisation:
+    unit: Ratio
+    aggregation: weighted_available_hours
+    experiment: standard_automl_weighted_reconciliation
+    numerator_kpi: ChargeableHours
+  DebtorDays:
+    unit: Days
+    aggregation: weighted_revenue
+    experiment: standard_automl_weighted_reconciliation
+    numerator_kpi: Revenue
+  AvailableHours:
+    unit: Hours
+    aggregation: sum
+    experiment: evaluate_separately

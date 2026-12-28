@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "KpiDeadLetters",
+    "description": "List, retry or discard dead letters by hand"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "ebcb1a4b-a0e5-5993-8dc8-be3cefd8bc62"
+  }
+}

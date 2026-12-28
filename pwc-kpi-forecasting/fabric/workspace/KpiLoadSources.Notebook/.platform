@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "KpiLoadSources",
+    "description": "Copies the latest source data into one validated, immutable load"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "110d526e-bb95-5fa2-ba20-833160c024d5"
+  }
+}

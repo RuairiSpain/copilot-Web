@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "KpiDelivery",
+    "description": "Send emails that wait for a retry"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "2e21ef89-1d87-5231-9091-ee6553fad5f3"
+  }
+}
