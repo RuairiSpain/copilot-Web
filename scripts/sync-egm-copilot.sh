@@ -66,4 +66,24 @@ for src in .claude/skills/egm-*/SKILL.md; do
   emit ".github/skills/$(basename "$(dirname "$src")")/SKILL.md" <"$src"
 done
 
+# Copies whose Claude source was deleted or renamed. They are reported, never
+# deleted automatically: remove them explicitly. Both modes fail on orphans.
+orphans=0
+for dest in .github/agents/egm-*.md; do
+  [ -e "$dest" ] || continue
+  [ -e ".claude/agents/$(basename "$dest")" ] || {
+    echo "orphan: $dest (no source in .claude/agents; delete it if the agent was removed)"
+    orphans=1
+  }
+done
+for dest in .github/skills/egm-*/SKILL.md; do
+  [ -e "$dest" ] || continue
+  name="$(basename "$(dirname "$dest")")"
+  [ -e ".claude/skills/$name/SKILL.md" ] || {
+    echo "orphan: $dest (no source in .claude/skills/$name; delete the directory if the skill was removed)"
+    orphans=1
+  }
+done
+
 [ "$stale" = 0 ] || { echo "run scripts/sync-egm-copilot.sh to refresh"; exit 1; }
+[ "$orphans" = 0 ] || exit 1
