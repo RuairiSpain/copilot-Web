@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from importlib import resources
@@ -11,7 +12,7 @@ import yaml
 
 from . import golden, optimize, run as runmod
 from .config import EvalConfig, load_thresholds
-from .search import RecordedRetriever, SearchRetriever
+from .search import RecordedRetriever, SearchRetriever, service_name, validate_endpoint
 
 
 def _cfg(path: str) -> EvalConfig:
@@ -115,7 +116,7 @@ def cmd_optimize(a) -> int:
     gs, _ = _load(cfg)
     thresholds = load_thresholds(Path(cfg.thresholds))
     if a.apply_to_dev:
-        service = cfg.endpoint.removeprefix("https://").split(".")[0]
+        service = service_name(cfg.endpoint)
         dev, why = optimize.is_dev_service(service, a.dev_service or [], a.service_resource_id)
         if not dev:
             print(f"refusing --apply-to-dev: service {service} is not a dev service ({why})", file=sys.stderr)
@@ -129,7 +130,7 @@ def cmd_optimize(a) -> int:
         from azure.identity import DefaultAzureCredential  # noqa: PLC0415  # pragma: no cover
         from azure.search.documents.indexes import SearchIndexClient  # noqa: PLC0415
         from azure.search.documents.indexes.models import SearchIndex  # noqa: PLC0415
-        client = SearchIndexClient(cfg.endpoint, DefaultAzureCredential())
+        client = SearchIndexClient(validate_endpoint(cfg.endpoint), DefaultAzureCredential())
         for e in exps:
             if e.definition is not None:
                 client.create_index(SearchIndex.from_dict(e.definition))
@@ -138,9 +139,19 @@ def cmd_optimize(a) -> int:
             print(f"  az rest --method delete --url \"{cfg.endpoint}/indexes/{n}?api-version=2024-07-01\" --resource https://search.azure.com")
     rows = []
     for e in exps:
+        if e.definition is None and e.query is None:
+            rows.append(f"{e.variant:<26} skipped: no execution path yet")
+            continue
+        if e.definition is None and cfg.recorded:
+            rows.append(f"{e.variant:<26} skipped: recorded rankings cannot vary query-time settings")
+            continue
+        if e.query and e.query.get("mode") == "hybrid" and not cfg.semantic_configuration:
+            rows.append(f"{e.variant:<26} skipped: needs semantic_configuration in eval.yaml")
+            continue
+        vcfg = dataclasses.replace(cfg, **(e.query or {}))
         name = cfg.index if e.definition is None else e.definition["name"]
         try:
-            r = runmod.evaluate(gs, _retriever(cfg, name), cfg, thresholds)
+            r = runmod.evaluate(gs, _retriever(vcfg, name), vcfg, thresholds)
         except Exception as exc:  # noqa: BLE001 - an experiment index may not exist yet
             rows.append(f"{e.variant:<26} skipped: {exc.__class__.__name__}")
             continue

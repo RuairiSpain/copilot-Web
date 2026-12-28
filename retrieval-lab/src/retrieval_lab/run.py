@@ -68,7 +68,11 @@ def compare(a: dict, b: dict, thresholds: dict) -> tuple[str, bool]:
     lines = [f"{'metric@k':<14}{'A':>9}{'B':>9}{'delta':>9}"]
     ok = True
     max_reg = float(thresholds.get("maxRegression", 0.0)) if thresholds else 0.0
-    for k in sorted(set(a.get("metrics", {})) & set(b.get("metrics", {})), key=int):
+    common = sorted(set(a.get("metrics", {})) & set(b.get("metrics", {})), key=int)
+    if not common:
+        lines.append("no k value was measured in both results; nothing was compared")
+        return "\n".join(lines), False
+    for k in common:
         for m in METRICS:
             x, y = a["metrics"][k][m], b["metrics"][k][m]
             d = y - x

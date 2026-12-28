@@ -26,6 +26,9 @@ class Experiment:
     expected: str
     risk: str
     definition: dict | None  # None = query-time experiment (no new index)
+    # Query-time settings applied to the eval config (mode, semantic_configuration).
+    # A query-time experiment with no settings has no execution path yet.
+    query: dict | None = None
 
 
 def _vector_fields(idx: dict) -> list[dict]:
@@ -39,9 +42,11 @@ def plan(idx: dict, base: str) -> list[Experiment]:
     compressions = vs.get("compressions") or []
     kinds = {c.get("kind") for c in compressions}
     out.append(Experiment("hybrid-semantic", "query-time: hybrid (text + vector) with the semantic ranker",
-                          "usually higher precision and NDCG than vector-only", "semantic ranker cost per query; adopt vector-only only with no metric loss beyond thresholds", None))
+                          "usually higher precision and NDCG than vector-only", "semantic ranker cost per query; adopt vector-only only with no metric loss beyond thresholds", None,
+                          {"mode": "hybrid"}))
     out.append(Experiment("vector-only", "query-time: vector queries only, no semantic ranker",
-                          "lower latency and cost", "recall and precision may drop; compare with retrieval-lab compare", None))
+                          "lower latency and cost", "recall and precision may drop; compare with retrieval-lab compare", None,
+                          {"mode": "vector", "semantic_configuration": ""}))
     if vfs and "scalarQuantization" not in kinds:
         d = copy.deepcopy(idx)
         d.setdefault("vectorSearch", {}).setdefault("compressions", []).append({"name": "sq", "kind": "scalarQuantization", "rerankWithOriginalVectors": True})
@@ -114,13 +119,17 @@ def write_plan(exps: list[Experiment], out_dir: Path) -> list[Path]:
 
 def is_dev_service(service: str, dev_services: list[str], resource_id: str = "", run=subprocess.run) -> tuple[bool, str]:
     """True when the service is listed in retrieval.devServices, or when its ARM
-    tags (read with az, read-only) carry environment=dev."""
-    if service in dev_services:
+    tags (read with az, read-only) carry environment=dev. The resource ID must name
+    the same service as the endpoint, so another service's tags cannot vouch for it."""
+    if service.lower() in {d.lower() for d in dev_services}:
         return True, "listed in retrieval.devServices"
     if not resource_id:
         return False, "not in retrieval.devServices and no --service-resource-id to read tags from"
-    if not re.fullmatch(r"/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\.Search/searchServices/[A-Za-z0-9-]+", resource_id, re.I):
+    m = re.fullmatch(r"/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\.Search/searchServices/([A-Za-z0-9-]+)", resource_id, re.I)
+    if not m:
         return False, "invalid --service-resource-id"
+    if m.group(1).lower() != service.lower():
+        return False, f"--service-resource-id names service {m.group(1)}, not {service}"
     proc = run(["az", "resource", "show", "--ids", resource_id, "--query", "tags", "-o", "json"], capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         return False, "could not read service tags with az"

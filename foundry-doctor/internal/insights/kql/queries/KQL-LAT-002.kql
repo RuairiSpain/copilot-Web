@@ -5,12 +5,19 @@
 // attributes: spanType
 // params: window, maxRows
 // aggregates: true
-// lastVerified: 2026-12-20
-{{table:spans}}
+// lastVerified: 2026-12-28
+let S = {{table:spans}}
 | where {{col:time}} > ago({{param:window}})
-| extend spanType = tostring({{col:properties}}["{{attr:spanType}}"])
-| summarize total = sum({{col:duration}}) by spanType
-| as T
-| extend share = round(100.0 * total / toscalar(T | summarize sum(total)), 1)
+| extend spanType = tostring({{col:properties}}["{{attr:spanType}}"]);
+// Root runs are invoke_agent spans; a span type's share is its time over the
+// root duration of the runs it occurs in (parallel spans can exceed 100).
+let Roots = S | where spanType == "invoke_agent" | summarize rootDuration = sum({{col:duration}}) by {{col:operationId}};
+S
+| where spanType != "invoke_agent"
+| summarize total = sum({{col:duration}}) by {{col:operationId}}, spanType
+| join kind=inner (Roots) on {{col:operationId}}
+| summarize total = sum(total), rootTotal = sum(rootDuration) by spanType
+| extend share = round(100.0 * total / rootTotal, 1)
+| project spanType, total, share
 | order by share desc
 | take {{param:maxRows}}

@@ -5,10 +5,19 @@
 // attributes: userId, team, inputTokens, outputTokens
 // params: window, maxRows, runKey, kAnonymity
 // aggregates: true
-// lastVerified: 2026-12-20
-{{table:spans}}
+// lastVerified: 2026-12-28
+let S = {{table:spans}}
 | where {{col:time}} > ago({{param:window}})
-| extend user = hash_sha256(strcat("{{param:runKey}}", tostring({{col:properties}}["{{attr:userId}}"]))), team = tostring({{col:properties}}["{{attr:team}}"]), tok = tolong({{col:properties}}["{{attr:inputTokens}}"]) + tolong({{col:properties}}["{{attr:outputTokens}}"])
-| summarize tokens = sum(tok), users = dcount(user) by team, user
-| summarize tokens = sum(tokens), users = dcount(user) by team, user = iff(users >= {{param:kAnonymity}}, user, "other")
+| extend user = hash_sha256(strcat("{{param:runKey}}", tostring({{col:properties}}["{{attr:userId}}"]))), team = tostring({{col:properties}}["{{attr:team}}"]), tok = tolong({{col:properties}}["{{attr:inputTokens}}"]) + tolong({{col:properties}}["{{attr:outputTokens}}"]);
+// users is the cohort size: the team's member count, or the member count of
+// "other", into which teams with fewer than k members merge. A cohort below k
+// is dropped, so no row describes fewer than k people.
+let Members = S | summarize members = dcount(user) by team;
+S
+| lookup kind=inner (Members) on team
+| extend eligible = members >= {{param:kAnonymity}}
+| summarize tokens = sum(tok), members = max(members), merged = dcount(user) by eligible, team = iff(eligible, team, "other"), user = iff(eligible, user, "other")
+| extend users = iff(eligible, members, merged)
+| where users >= {{param:kAnonymity}}
+| project team, user, tokens, users
 | top 20 by tokens desc

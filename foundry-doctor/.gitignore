@@ -16,3 +16,5 @@
 
 # Binary written by `go build` in extension/
 /extension/extension
+# Test binaries written by go test -c
+*.test

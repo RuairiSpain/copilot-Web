@@ -210,9 +210,15 @@ func enforceKAnonymity(rows []map[string]any, k int) int {
 			continue
 		}
 		n++
-		r["users"] = nil
-		if _, has := r["user"]; has {
-			r["user"] = "other"
+		// Blank every value, measures included: a row below k must not reveal
+		// the usage of an identifiable group.
+		for key := range r {
+			r[key] = nil
+		}
+		for _, key := range []string{"user", "team"} {
+			if _, has := r[key]; has {
+				r[key] = "other"
+			}
 		}
 	}
 	return n

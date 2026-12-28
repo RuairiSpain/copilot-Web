@@ -178,16 +178,9 @@ func Lint(ctx context.Context, svc Services, req LintRequest, stdout io.Writer) 
 	if err != nil {
 		return ExitCodeForError(err), err
 	}
-	fs := rep.Findings
-	if set.Baseline != "" && svc.Baseline != nil {
-		if fs, err = svc.Baseline.Apply(ctx, set.Baseline, fs, svc.now()); err != nil {
-			return ExitCodeForError(err), fmt.Errorf("apply baseline: %w", err)
-		}
-	}
-	if set.Suppressions != "" && svc.Suppress != nil {
-		if fs, err = svc.Suppress.Apply(ctx, set.Suppressions, fs, svc.now()); err != nil {
-			return ExitCodeForError(err), fmt.Errorf("apply suppressions: %w", err)
-		}
+	fs, err := applyFileFilters(ctx, svc, set, rep.Findings)
+	if err != nil {
+		return ExitCodeForError(err), err
 	}
 	shown := make([]sdk.Finding, 0, len(fs))
 	hidden := 0
@@ -217,6 +210,30 @@ func Lint(ctx context.Context, svc Services, req LintRequest, stdout io.Writer) 
 		return ExitInternal, err
 	}
 	return code, nil
+}
+
+// applyFileFilters applies the configured baseline and suppressions file. Lint
+// and Fix share it, so fix never edits a finding that lint hides.
+func applyFileFilters(ctx context.Context, svc Services, set Settings, fs []sdk.Finding) ([]sdk.Finding, error) {
+	var err error
+	if set.Baseline != "" && svc.Baseline != nil {
+		if fs, err = svc.Baseline.Apply(ctx, set.Baseline, fs, svc.now()); err != nil {
+			return nil, fmt.Errorf("apply baseline: %w", err)
+		}
+	}
+	if set.Suppressions != "" && svc.Suppress != nil {
+		if fs, err = svc.Suppress.Apply(ctx, set.Suppressions, fs, svc.now()); err != nil {
+			return nil, fmt.Errorf("apply suppressions: %w", err)
+		}
+	}
+	return fs, nil
+}
+
+// inCI reports whether a CI system is running the command. GitHub Actions and
+// most systems set CI=true; Azure Pipelines sets TF_BUILD.
+func inCI(getenv func(string) string) bool {
+	return strings.EqualFold(getenv("CI"), "true") || strings.EqualFold(getenv("TF_BUILD"), "true") ||
+		strings.EqualFold(getenv("GITHUB_ACTIONS"), "true") || getenv("BUILD_BUILDID") != ""
 }
 
 func first(s []string, n int) []string {
@@ -250,15 +267,19 @@ func Fix(ctx context.Context, svc Services, req FixRequest, stdout io.Writer) (i
 	if req.Yes && !req.Apply {
 		return ExitUnavailable, Usagef("--yes needs --apply")
 	}
-	if req.Apply && req.Yes && strings.EqualFold(getenv("CI"), "true") && !req.AllowCIApply {
-		return ExitUnavailable, Usagef("fix --apply --yes is refused when CI=true; add --allow-ci-apply to allow it")
+	if req.Apply && req.Yes && inCI(getenv) && !req.AllowCIApply {
+		return ExitUnavailable, Usagef("fix --apply --yes is refused in CI (CI, TF_BUILD, GITHUB_ACTIONS or BUILD_BUILDID is set); add --allow-ci-apply to allow it")
 	}
 	req.Format = "console"
-	rep, _, rs, err := lintRun(ctx, svc, &req.LintRequest)
+	rep, set, rs, err := lintRun(ctx, svc, &req.LintRequest)
 	if err != nil {
 		return ExitCodeForError(err), err
 	}
-	plan, err := fix.Build(os.DirFS(req.Dir), rep.Findings, rs, req.Classes)
+	fs, err := applyFileFilters(ctx, svc, set, rep.Findings)
+	if err != nil {
+		return ExitCodeForError(err), err
+	}
+	plan, err := fix.Build(os.DirFS(req.Dir), fs, rs, req.Classes)
 	if err != nil {
 		return ExitCodeForError(err), err
 	}
@@ -287,7 +308,11 @@ func Fix(ctx context.Context, svc Services, req FixRequest, stdout io.Writer) (i
 		for _, e := range plan.Edits {
 			paths = append(paths, e.Path)
 		}
-		if dirty, err := dirtyFiles(ctx, req.Dir, paths); err == nil && len(dirty) > 0 {
+		dirty, err := dirtyFiles(ctx, req.Dir, paths)
+		if err != nil {
+			return ExitUnavailable, Usagef("cannot check for uncommitted changes (%v); run inside a git repository, or pass --force", err)
+		}
+		if len(dirty) > 0 {
 			return ExitUnavailable, Usagef("refusing to edit files with uncommitted changes (%s); commit or stash them, or pass --force", strings.Join(dirty, ", "))
 		}
 	}
