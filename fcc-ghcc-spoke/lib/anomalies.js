@@ -174,9 +174,9 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         if (!user.licensed) { return; }
         center = observedCenterOf(user);
         if (!center) {
-            add(CHECKS.LICENSED_USER_UNALLOCATED, 'User:' + user.login, 'high', 'Licensed user ' + user.login + ' is in no cost center', 'none', { center: null }, 'User:' + lower(user.login));
+            add(CHECKS.LICENSED_USER_UNALLOCATED, 'User:' + user.login, 'high', 'Licensed user ' + user.login + ' is in no cost center', 'none', { center: null });
         } else if (/^unallocated-/.test(lower(center)) || fallbackCenters[lower(center)]) {
-            add(CHECKS.LICENSED_USER_UNALLOCATED, 'User:' + user.login, 'high', 'Licensed user ' + user.login + ' is in the fallback cost center ' + center, lower(center), { center: center }, 'User:' + lower(user.login));
+            add(CHECKS.LICENSED_USER_UNALLOCATED, 'User:' + user.login, 'high', 'Licensed user ' + user.login + ' is in the fallback cost center ' + center, center, { center: center });
         }
     });
 
@@ -200,10 +200,10 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         var budgets = centerBudget[n] || [];
         var unprotected = budgets.filter(function (b) { return b.prevent_further_usage !== true; });
         if (!budgets.length) {
-            add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'Cost center "' + name + '" has no budget', 'none', { reason: 'no_budget' }, 'CostCenter:' + n);
+            add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'Cost center "' + name + '" has no budget', 'none', { reason: 'no_budget' });
         } else if (unprotected.length) {
             var ids = unprotected.map(function (b) { return b.id; }).sort();
-            add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'A budget for "' + name + '" does not stop usage when it is reached', 'stop_off', { reason: 'stop_usage_off', budgetId: ids[0], budgetIds: ids }, 'CostCenter:' + n);
+            add(CHECKS.COST_CENTER_BUDGET, 'CostCenter:' + name, 'high', 'A budget for "' + name + '" does not stop usage when it is reached', 'stop_off', { reason: 'stop_usage_off', budgetId: ids[0], budgetIds: ids });
         }
     });
 
@@ -224,8 +224,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     (observed.budgets || []).forEach(function (b) {
         if ([scopeMap.override, scopeMap.universal_user, scopeMap.cost_center_user].indexOf(b.budget_scope) !== -1 && b.budget_amount === 0) {
             add(CHECKS.USER_BUDGET_ZERO, 'Budget:' + b.budget_scope + ':' + (b.user || b.budget_entity_name || 'all'), 'medium',
-                'A user budget is set to $0, which blocks the user', b.id, { budgetId: b.id },
-                'Budget:' + b.budget_scope + ':' + lower(b.user || b.budget_entity_name || 'all'));
+                'A user budget is set to $0, which blocks the user', b.id, { budgetId: b.id });
         }
     });
 
@@ -244,7 +243,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         }
         add(CHECKS.REPO_PROPERTY, subject, 'medium',
             r.value ? subject + ' has cost_center "' + r.value + '", which matches no cost center' + (best ? '; did you mean "' + best + '"?' : '') : subject + ' has no cost_center property',
-            lower(r.value || ''), { value: r.value || null, proposed: best }, 'Repo:' + lower(r.org) + '/' + lower(r.repo));
+            r.value || '', { value: r.value || null, proposed: best });
     });
 
     (desired.budgets || []).forEach(function (other) {
@@ -267,8 +266,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
         });
         if (matching.length) {
             add(CHECKS.EXPIRED_OVERRIDE_ACTIVE, 'Budget:override:' + b.user, 'medium',
-                'The override for ' + b.user + ' expired on ' + b.expiry + ' but is still active', b.expiry, { expiry: b.expiry, budgetId: matching[0].id },
-                'Budget:override:' + lower(b.user));
+                'The override for ' + b.user + ' expired on ' + b.expiry + ' but is still active', b.expiry, { expiry: b.expiry, budgetId: matching[0].id });
         }
     });
 
