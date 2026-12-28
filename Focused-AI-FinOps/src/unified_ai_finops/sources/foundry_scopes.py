@@ -113,11 +113,8 @@ def collect_scopes(
     def collect_tenant(group: list[tuple[int, FoundryScope]]) -> list[tuple[int, ScopeResult]]:
         return [(index, collect_one(scope)) for index, scope in group]
 
-    ordered_groups = list(groups.values())
     completed: dict[int, ScopeResult] = {}
     with ThreadPoolExecutor(max_workers=max_parallel_tenants) as pool:
-        for offset in range(0, len(ordered_groups), max_parallel_tenants):
-            batch = ordered_groups[offset : offset + max_parallel_tenants]
-            for tenant_results in pool.map(collect_tenant, batch):
-                completed.update(tenant_results)
+        for tenant_results in pool.map(collect_tenant, groups.values()):
+            completed.update(tenant_results)
     return tuple(completed[index] for index in range(len(canonical)))

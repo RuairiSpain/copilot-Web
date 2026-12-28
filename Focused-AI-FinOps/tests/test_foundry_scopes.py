@@ -192,6 +192,37 @@ def test_parallel_tenants_are_bounded_serial_per_tenant_and_ordered():
     assert [result.rows[0]["resource"] for result in results] == [a_first, b_first, a_second]
 
 
+def test_idle_worker_starts_later_tenant_before_slow_tenant_finishes():
+    first_pair = Barrier(2, timeout=5)
+    third_started = Event()
+    tenant_c = "00000000-0000-0000-0000-000000000004"
+    scopes = [
+        FoundryScope(TENANT_A, WORKSPACE, (RESOURCE + "-a",)),
+        FoundryScope(TENANT_B, WORKSPACE, (RESOURCE + "-b",)),
+        FoundryScope(tenant_c, WORKSPACE, (RESOURCE + "-c",)),
+    ]
+
+    def fetch(**kwargs):
+        tenant = kwargs["token"]
+        if tenant in (TENANT_A, TENANT_B):
+            first_pair.wait()
+        if tenant == TENANT_A:
+            assert third_started.wait(timeout=5)
+        if tenant == tenant_c:
+            third_started.set()
+        return [{"tenant": tenant}]
+
+    results = collect_scopes(
+        scopes=scopes,
+        start=NOW,
+        end=NOW + timedelta(hours=1),
+        token_for_tenant=lambda tenant: tenant,
+        fetch=fetch,
+        max_parallel_tenants=2,
+    )
+    assert [result.rows[0]["tenant"] for result in results] == [TENANT_A, TENANT_B, tenant_c]
+
+
 @pytest.mark.parametrize("workers", [0, 9, True, 1.5])
 def test_invalid_parallel_tenant_limit_fails_before_credentials(workers):
     with pytest.raises(ValueError, match="max_parallel_tenants"):
