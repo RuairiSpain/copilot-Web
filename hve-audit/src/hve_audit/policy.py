@@ -74,6 +74,7 @@ _REPO_OVERRIDE_PATHS = {
     "required_artifacts",
     "approved_hve_versions",
     "exception_approvers",
+    "exception_max_days",
     "approval_roles",
     "require_human_pr_approval",
 }
@@ -96,6 +97,13 @@ def load_policy(path: Path) -> PolicyDocument:
         ) from exc
     if not isinstance(data, dict):
         raise PolicyError(f"policy file {path} must contain a YAML object")
+    return parse_policy_document(data, source=str(path))
+
+
+def parse_policy_document(data: Any, *, source: str = "policy content") -> PolicyDocument:
+    """Validate a policy document already read from a trusted source."""
+    if not isinstance(data, dict):
+        raise PolicyError(f"{source} must contain a YAML object")
     try:
         return PolicyDocument.model_validate(data)
     except ValidationError as exc:
@@ -104,7 +112,20 @@ def load_policy(path: Path) -> PolicyDocument:
             f"{'.'.join(str(part) for part in error['loc'])}: {error['type']}"
             for error in errors[:20]
         )
-        raise PolicyError(f"policy file {path} failed validation ({details})") from exc
+        raise PolicyError(f"{source} failed validation ({details})") from exc
+
+
+def load_policy_content(content: bytes, *, source: str = "policy content") -> PolicyDocument:
+    """Safely parse a policy document loaded from a Git commit or API response."""
+    if len(content) > 1_000_000:
+        raise PolicyError(f"{source} exceeds 1 MB limit")
+    try:
+        data = yaml.safe_load(content)
+    except yaml.YAMLError as exc:
+        raise PolicyError(
+            f"invalid policy YAML in {source}: {getattr(exc, 'problem', 'parse error')}"
+        ) from exc
+    return parse_policy_document(data, source=source)
 
 
 def write_policy(path: Path, policy: PolicyDocument, *, force: bool = False) -> None:
@@ -317,6 +338,7 @@ class PolicyEngine:
             artifact_paths=settings.artifact_paths,
             approved_hve_versions=settings.approved_hve_versions,
             exception_approvers=settings.exception_approvers,
+            exception_max_days=settings.exception_max_days,
             approval_roles=settings.approval_roles,
             require_human_pr_approval=pr_approval,
             source_chain=chain,

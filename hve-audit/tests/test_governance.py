@@ -12,6 +12,7 @@ from pathlib import Path
 
 from hve_audit.archive import (
     audit_repository_name,
+    create_snapshot,
     finish_operation,
     push_snapshot,
     start_operation,
@@ -53,7 +54,12 @@ from hve_audit.security import (
     sanitize_text,
 )
 from hve_audit.storage import LocalArchive, StoreError, artifact_kind_for_path
-from hve_audit.traceability import collect_approvals, sync_pull_request_events
+from hve_audit.traceability import (
+    _parse_exception_request,
+    collect_approvals,
+    collect_exception_approval,
+    sync_pull_request_events,
+)
 from hve_audit.validation import _authorized_approval, _valid_exception, validate_snapshot
 
 
@@ -144,9 +150,18 @@ class ExceptionValidationTests(unittest.TestCase):
                     path=".copilot-tracking/plan.md",
                     sha256="e" * 64,
                     generated_at=now,
-                )
+                ),
+                EvidenceArtifact(
+                    kind="exception",
+                    path=".copilot-tracking/exception-request.json",
+                    sha256="1" * 64,
+                    generated_at=now,
+                ),
             ],
-            metadata={"source_tree_hash": tree_hash},
+            metadata={
+                "source_tree_hash": tree_hash,
+                "exception_request_sha256": "1" * 64,
+            },
         )
         policy = PolicyEngine().resolve(
             PolicyDocument(hve_audit=PolicySettings(exception_approvers={"authorized-reviewer"}))
@@ -162,14 +177,105 @@ class ExceptionValidationTests(unittest.TestCase):
             expires_at=now + timedelta(days=1),
             follow_up_required=True,
             follow_up_due=now + timedelta(hours=12),
-            artifact_sha256=tree_hash,
+            artifact_sha256="1" * 64,
+            approved_commit_sha=commit,
+            approved_tree_hash=tree_hash,
+            github_review_id=13,
         )
 
         self.assertTrue(_valid_exception(exception, snapshot, policy, now))
-        mismatched = exception.model_copy(update={"artifact_sha256": "1" * 64})
+        mismatched = exception.model_copy(update={"artifact_sha256": "2" * 64})
         overdue = exception.model_copy(update={"follow_up_due": now - timedelta(seconds=1)})
         self.assertFalse(_valid_exception(mismatched, snapshot, policy, now))
         self.assertFalse(_valid_exception(overdue, snapshot, policy, now))
+        wrong_tree = exception.model_copy(update={"approved_tree_hash": "9" * 64})
+        self.assertFalse(_valid_exception(wrong_tree, snapshot, policy, now))
+        follow_up_after_expiry = exception.model_copy(
+            update={"follow_up_due": exception.expires_at + timedelta(seconds=1)}
+        )
+        beyond_policy_expiry = exception.model_copy(
+            update={"expires_at": now + timedelta(days=policy.exception_max_days + 1)}
+        )
+        self.assertFalse(_valid_exception(follow_up_after_expiry, snapshot, policy, now))
+        self.assertFalse(_valid_exception(beyond_policy_expiry, snapshot, policy, now))
+
+    def test_empty_exception_request_is_invalid(self) -> None:
+        with self.assertRaisesRegex(ValueError, "exception request is invalid"):
+            _parse_exception_request(b"")
+
+    def test_hve_tracking_exception_is_archived_outside_artifact_globs(self) -> None:
+        now = datetime.now(UTC)
+        request = {
+            "repository": "example/app",
+            "pull_request_number": 7,
+            "exception_type": "emergency_hotfix",
+            "reason": "Production incident hotfix",
+            "expires_at": (now + timedelta(days=1)).isoformat(),
+            "follow_up_required": True,
+            "follow_up_due": (now + timedelta(hours=12)).isoformat(),
+        }
+        request_content = json.dumps(request).encode()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            GitFreshnessTests.run_git(root, "init", "-q")
+            GitFreshnessTests.run_git(root, "config", "user.email", "test@example.invalid")
+            GitFreshnessTests.run_git(root, "config", "user.name", "HVE Audit Test")
+            (root / "app.py").write_text("value = 1\n", encoding="utf-8")
+            GitFreshnessTests.run_git(root, "add", "app.py")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "base")
+            base_sha = GitRepository(root).commit_sha()
+            request_path = root / ".hve-tracking" / "exception-request.json"
+            request_path.parent.mkdir()
+            request_path.write_bytes(request_content)
+            GitFreshnessTests.run_git(root, "add", ".hve-tracking/exception-request.json")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "exception request")
+            repository = GitRepository(root)
+            head_sha = repository.commit_sha()
+
+            class ExceptionClient:
+                def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                    return {"state": "open", "merged": False, "head": {"sha": head_sha}}
+
+                def list_reviews(
+                    self, repository: str, pull_number: int
+                ) -> list[dict[str, object]]:
+                    return [
+                        {
+                            "id": 8,
+                            "user": {"login": "reviewer"},
+                            "commit_id": head_sha,
+                            "submitted_at": now.isoformat(),
+                            "state": "APPROVED",
+                        }
+                    ]
+
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(
+                        profile=Profile.MINIMAL,
+                        artifact_paths=[".copilot-tracking/**/*.md"],
+                        exception_approvers={"reviewer"},
+                    )
+                )
+            )
+            snapshot, _ = create_snapshot(
+                root=root,
+                tenant="example",
+                repository_name="example/app",
+                policy=policy,
+                store=LocalArchive(root / "archive"),
+                pull_request_number=7,
+                base_sha=base_sha,
+                github_client=ExceptionClient(),  # type: ignore[arg-type]
+            )
+
+        request_artifact = next(
+            item
+            for item in snapshot.artifacts
+            if item.path == ".hve-tracking/exception-request.json"
+        )
+        self.assertEqual(request_artifact.sha256, hashlib.sha256(request_content).hexdigest())
+        self.assertIsNotNone(snapshot.exception)
 
 
 class ApprovalAuthorizationTests(unittest.TestCase):
@@ -651,7 +757,16 @@ class RemoteArchiveTests(unittest.TestCase):
             def _slug(repository: str) -> tuple[str, str]:
                 return GitHubClient._slug(repository)
 
-            def list_content_entries(self, repository: str, path: str) -> list[dict[str, str]]:
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {
+                    "full_name": repository,
+                    "private": True,
+                    "description": "Private HVE Audit evidence for example/app",
+                }
+
+            def list_content_entries(
+                self, repository: str, path: str, *, ref: str = "main"
+            ) -> list[dict[str, str]]:
                 return [{"type": "file", "path": f"snapshots/{snapshot_id}.json"}]
 
             def get_content(self, repository: str, path: str) -> bytes:
@@ -699,6 +814,251 @@ class RemoteArchiveTests(unittest.TestCase):
 
         self.assertFalse(result["deleted"])
         self.assertFalse(remote.deleted)
+
+    def test_remote_retention_uses_verified_merged_status_and_protects_open_prs(self) -> None:
+        class RetentionRemote:
+            state = "closed"
+            merged = True
+
+            @staticmethod
+            def _slug(repository: str) -> tuple[str, str]:
+                return GitHubClient._slug(repository)
+
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {
+                    "full_name": repository,
+                    "private": True,
+                    "description": "Private HVE Audit evidence for example/app",
+                }
+
+            def list_content_entries(self, repository: str, path: str) -> list[dict[str, str]]:
+                return [{"type": "file", "path": f"snapshots/{snapshot_id}.json"}]
+
+            def get_content(self, repository: str, path: str) -> bytes:
+                return json.dumps(snapshot.model_dump(mode="json")).encode()
+
+            def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                return {"number": pull_number, "state": self.state, "merged": self.merged}
+
+        snapshot_id = "f" * 24
+        snapshot = EvidenceSnapshot(
+            snapshot_id=snapshot_id,
+            source=EvidenceSource(
+                repository="example/app",
+                commit_sha="b" * 40,
+                tree_sha="c" * 40,
+            ),
+            change=EvidenceChange(final_head_sha="b" * 40, pull_request_number=11),
+            generated_at=datetime(2020, 1, 2, tzinfo=UTC),
+        )
+        policy = PolicyEngine().resolve(
+            PolicyDocument(
+                hve_audit=PolicySettings(
+                    retention=RetentionSettings(
+                        days=365,
+                        merged_days=365,
+                        unmerged_days=30,
+                    )
+                )
+            )
+        )
+        remote = RetentionRemote()
+        kwargs = {
+            "source_repository": "example/app",
+            "now": datetime(2020, 6, 1, tzinfo=UTC),
+        }
+        merged_plan = plan_remote_partition_prune(
+            remote,  # type: ignore[arg-type]
+            "example/app-hve-audit-2020-01",
+            policy,
+            **kwargs,
+        )
+        self.assertEqual(merged_plan.snapshot_ids, ())
+
+        remote.state = "open"
+        remote.merged = False
+        open_plan = plan_remote_partition_prune(
+            remote,  # type: ignore[arg-type]
+            "example/app-hve-audit-2020-01",
+            policy,
+            **kwargs,
+        )
+        self.assertEqual(open_plan.snapshot_ids, ())
+        self.assertEqual(open_plan.protected_snapshot_ids, (snapshot_id,))
+
+    def test_remote_retention_preserves_failed_category_for_merged_pr(self) -> None:
+        class RetentionRemote:
+            @staticmethod
+            def _slug(repository: str) -> tuple[str, str]:
+                return GitHubClient._slug(repository)
+
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {
+                    "full_name": repository,
+                    "private": True,
+                    "description": "Private HVE Audit evidence for example/app",
+                }
+
+            def list_content_entries(self, repository: str, path: str) -> list[dict[str, str]]:
+                return [{"type": "file", "path": f"snapshots/{snapshot_id}.json"}]
+
+            def get_content(self, repository: str, path: str) -> bytes:
+                return json.dumps(snapshot.model_dump(mode="json")).encode()
+
+            def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                return {"number": pull_number, "state": "closed", "merged": True}
+
+        snapshot_id = "d" * 24
+        snapshot = EvidenceSnapshot(
+            snapshot_id=snapshot_id,
+            source=EvidenceSource(
+                repository="example/app",
+                commit_sha="b" * 40,
+                tree_sha="c" * 40,
+            ),
+            change=EvidenceChange(final_head_sha="b" * 40, pull_request_number=13),
+            generated_at=datetime(2020, 1, 2, tzinfo=UTC),
+            category="failed",
+        )
+        policy = PolicyEngine().resolve(
+            PolicyDocument(
+                hve_audit=PolicySettings(
+                    retention=RetentionSettings(days=365, merged_days=30, failed_days=365)
+                )
+            )
+        )
+
+        plan = plan_remote_partition_prune(
+            RetentionRemote(),  # type: ignore[arg-type]
+            "example/app-hve-audit-2020-01",
+            policy,
+            source_repository="example/app",
+            now=datetime(2020, 6, 1, tzinfo=UTC),
+        )
+        self.assertEqual(plan.snapshot_ids, ())
+        self.assertEqual(plan.protected_snapshot_ids, (snapshot_id,))
+
+    def test_remote_retention_requires_boolean_merged_status_for_closed_pr(self) -> None:
+        class IncompleteRemote:
+            @staticmethod
+            def _slug(repository: str) -> tuple[str, str]:
+                return GitHubClient._slug(repository)
+
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {
+                    "full_name": repository,
+                    "private": True,
+                    "description": "Private HVE Audit evidence for example/app",
+                }
+
+            def list_content_entries(self, repository: str, path: str) -> list[dict[str, str]]:
+                return [{"type": "file", "path": f"snapshots/{snapshot_id}.json"}]
+
+            def get_content(self, repository: str, path: str) -> bytes:
+                return json.dumps(snapshot.model_dump(mode="json")).encode()
+
+            def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                return {"number": pull_number, "state": "closed"}
+
+        snapshot_id = "c" * 24
+        snapshot = EvidenceSnapshot(
+            snapshot_id=snapshot_id,
+            source=EvidenceSource(
+                repository="example/app",
+                commit_sha="b" * 40,
+                tree_sha="c" * 40,
+            ),
+            change=EvidenceChange(final_head_sha="b" * 40, pull_request_number=14),
+            generated_at=datetime(2020, 1, 2, tzinfo=UTC),
+        )
+        with self.assertRaisesRegex(StoreError, "status is incomplete"):
+            plan_remote_partition_prune(
+                IncompleteRemote(),  # type: ignore[arg-type]
+                "example/app-hve-audit-2020-01",
+                PolicyEngine().resolve(PolicyDocument()),
+                source_repository="example/app",
+                now=datetime(2021, 1, 1, tzinfo=UTC),
+            )
+
+    def test_remote_retention_rejects_wrong_source_before_pr_lookup(self) -> None:
+        class RetentionRemote:
+            pr_lookups = 0
+
+            @staticmethod
+            def _slug(repository: str) -> tuple[str, str]:
+                return GitHubClient._slug(repository)
+
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {
+                    "full_name": repository,
+                    "private": True,
+                    "description": "Private HVE Audit evidence for attacker/other",
+                }
+
+            def list_content_entries(self, repository: str, path: str) -> list[dict[str, str]]:
+                return [{"type": "file", "path": f"snapshots/{snapshot_id}.json"}]
+
+            def get_content(self, repository: str, path: str) -> bytes:
+                return json.dumps(snapshot.model_dump(mode="json")).encode()
+
+            def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                self.pr_lookups += 1
+                raise AssertionError("source mismatch must be rejected before API lookups")
+
+        snapshot_id = "e" * 24
+        snapshot = EvidenceSnapshot(
+            snapshot_id=snapshot_id,
+            source=EvidenceSource(
+                repository="attacker/other",
+                commit_sha="b" * 40,
+                tree_sha="c" * 40,
+            ),
+            change=EvidenceChange(final_head_sha="b" * 40, pull_request_number=12),
+            generated_at=datetime(2020, 1, 2, tzinfo=UTC),
+        )
+        policy = PolicyEngine().resolve(PolicyDocument())
+        remote = RetentionRemote()
+
+        with self.assertRaisesRegex(StoreError, "does not match"):
+            plan_remote_partition_prune(
+                remote,  # type: ignore[arg-type]
+                "example/app-hve-audit-2020-01",
+                policy,
+                source_repository="example/app",
+                now=datetime(2021, 1, 1, tzinfo=UTC),
+            )
+        self.assertEqual(remote.pr_lookups, 0)
+
+    def test_remote_retention_skips_verified_empty_partition(self) -> None:
+        class EmptyRemote:
+            @staticmethod
+            def _slug(repository: str) -> tuple[str, str]:
+                return GitHubClient._slug(repository)
+
+            def verify_private_audit_repository(self, repository: str) -> dict[str, object]:
+                return {
+                    "full_name": repository,
+                    "private": True,
+                    "description": "Private HVE Audit evidence for example/app",
+                    "default_branch": "main",
+                }
+
+            def list_content_entries(
+                self, repository: str, path: str, *, ref: str = "main"
+            ) -> list[dict[str, str]]:
+                if path == "":
+                    return [{"type": "file", "path": "README.md"}]
+                raise GitHubError(404, "not_found", "snapshots directory does not exist")
+
+        plan = plan_remote_partition_prune(
+            EmptyRemote(),  # type: ignore[arg-type]
+            "example/app-hve-audit-2020-01",
+            PolicyEngine().resolve(PolicyDocument()),
+            source_repository="example/app",
+            now=datetime(2021, 1, 1, tzinfo=UTC),
+        )
+        self.assertEqual(plan.snapshot_ids, ())
+        self.assertFalse(plan.delete_repository)
 
 
 class ArtifactKindTests(unittest.TestCase):
@@ -850,6 +1210,31 @@ class GitFreshnessTests(unittest.TestCase):
 
             self.assertEqual(source_hash, repository.source_tree_hash())
             self.assertEqual(repository.changed_files(base), [])
+            self.assertEqual(
+                repository.changed_files(base, include_tracking=True),
+                [".copilot-tracking/implementation.md"],
+            )
+
+    def test_merge_guard_policy_comes_from_base_revision_not_pr_head(self) -> None:
+        from hve_audit.cli import _repository_policy_at_revision
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.run_git(root, "init", "-q")
+            self.run_git(root, "config", "user.email", "test@example.invalid")
+            self.run_git(root, "config", "user.name", "HVE Audit Test")
+            policy_path = root / ".hve-audit.yaml"
+            policy_path.write_text("hve_audit:\n  profile: critical\n", encoding="utf-8")
+            self.run_git(root, "add", ".hve-audit.yaml")
+            self.run_git(root, "commit", "-qm", "trusted base policy")
+            base = GitRepository(root).commit_sha()
+            policy_path.write_text("hve_audit:\n  profile: minimal\n", encoding="utf-8")
+            self.run_git(root, "add", ".hve-audit.yaml")
+            self.run_git(root, "commit", "-qm", "PR weakens policy")
+
+            effective = _repository_policy_at_revision(GitRepository(root), base)
+
+            self.assertEqual(effective.hve_audit.profile, Profile.CRITICAL)
 
 
 class TraceabilityTests(unittest.TestCase):
@@ -936,6 +1321,165 @@ class TraceabilityTests(unittest.TestCase):
             )
             updated = store.list_approvals(tenant="example", repository="example/app")
             self.assertEqual([item.review_state for item in updated], ["dismissed"])
+
+    def test_exception_review_survives_tracking_cleanup_but_not_code_changes(self) -> None:
+        now = datetime.now(UTC)
+        request = {
+            "repository": "example/app",
+            "pull_request_number": 7,
+            "exception_type": "emergency_hotfix",
+            "reason": "Production incident hotfix",
+            "expires_at": (now + timedelta(days=1)).isoformat(),
+            "follow_up_required": True,
+            "follow_up_due": (now + timedelta(hours=12)).isoformat(),
+        }
+        request_content = json.dumps(request).encode()
+        expected_hash = hashlib.sha256(request_content).hexdigest()
+        request_hash = hashlib.sha256(request_content).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            GitFreshnessTests.run_git(root, "init", "-q")
+            GitFreshnessTests.run_git(root, "config", "user.email", "test@example.invalid")
+            GitFreshnessTests.run_git(root, "config", "user.name", "HVE Audit Test")
+            (root / "app.py").write_text("value = 1\n", encoding="utf-8")
+            GitFreshnessTests.run_git(root, "add", "app.py")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "base")
+            base_commit = GitRepository(root).commit_sha()
+            exception_path = root / ".copilot-tracking" / "exception-request.json"
+            exception_path.parent.mkdir()
+            exception_path.write_bytes(request_content)
+            GitFreshnessTests.run_git(root, "add", ".")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "exception request")
+            approved_commit = GitRepository(root).commit_sha()
+            exception_path.unlink()
+            GitFreshnessTests.run_git(root, "add", ".")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "tracking cleanup")
+            final_head = GitRepository(root).commit_sha()
+
+            class ExceptionClient:
+                review_state = "APPROVED"
+                review_commit = approved_commit
+
+                def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+                    return {
+                        "state": "open",
+                        "merged": False,
+                        "head": {"sha": final_head},
+                    }
+
+                def list_reviews(
+                    self, repository: str, pull_number: int
+                ) -> list[dict[str, object]]:
+                    return [
+                        {
+                            "id": 4,
+                            "user": {"login": "authorized"},
+                            "commit_id": self.review_commit,
+                            "submitted_at": (now - timedelta(minutes=1)).isoformat(),
+                            "state": self.review_state,
+                        },
+                        {
+                            "id": 5,
+                            "user": {"login": "authorized"},
+                            "commit_id": final_head,
+                            "submitted_at": now.isoformat(),
+                            "state": "APPROVED",
+                        },
+                        {
+                            "id": 6,
+                            "user": {"login": "authorized"},
+                            "commit_id": final_head,
+                            "submitted_at": (now + timedelta(seconds=1)).isoformat(),
+                            "state": "COMMENTED",
+                        },
+                    ]
+
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(
+                        exception_approvers={"authorized"},
+                        exception_max_days=10,
+                    )
+                )
+            )
+            client = ExceptionClient()
+
+            request_hash, record, archived_request = collect_exception_approval(
+                client,  # type: ignore[arg-type]
+                git_repository=GitRepository(root),
+                repository="example/app",
+                pull_request_number=7,
+                final_head_sha=final_head,
+                policy=policy,
+                request_content=None,
+                changed_request_paths={".copilot-tracking/exception-request.json"},
+                base_sha=base_commit,
+                now=now,
+            )
+            self.assertEqual(request_hash, expected_hash)
+            self.assertEqual(record.approved_by if record else None, "authorized")
+            self.assertEqual(record.approved_commit_sha if record else None, approved_commit)
+            self.assertEqual(
+                record.approved_tree_hash if record else None,
+                GitRepository(root).source_tree_hash(),
+            )
+            self.assertEqual(record.artifact_sha256 if record else None, expected_hash)
+            self.assertEqual(
+                archived_request.content if archived_request else None, request_content
+            )
+
+            inherited_hash, inherited_record, _ = collect_exception_approval(
+                client,  # type: ignore[arg-type]
+                git_repository=GitRepository(root),
+                repository="example/app",
+                pull_request_number=7,
+                final_head_sha=final_head,
+                policy=policy,
+                request_content=request_content,
+                changed_request_paths=set(),
+                base_sha=base_commit,
+                now=now,
+            )
+            self.assertIsNone(inherited_hash)
+            self.assertIsNone(inherited_record)
+
+            (root / "app.py").write_text("value = 2\n", encoding="utf-8")
+            GitFreshnessTests.run_git(root, "add", "app.py")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "application change")
+            changed_head = GitRepository(root).commit_sha()
+            client.get_pull_request = lambda repository, pull_number: {
+                "state": "open",
+                "head": {"sha": changed_head},
+            }
+            stale_hash, stale_record, _ = collect_exception_approval(
+                client,  # type: ignore[arg-type]
+                git_repository=GitRepository(root),
+                repository="example/app",
+                pull_request_number=7,
+                final_head_sha=changed_head,
+                policy=policy,
+                request_content=None,
+                changed_request_paths={".copilot-tracking/exception-request.json"},
+                base_sha=base_commit,
+                now=now,
+            )
+            self.assertIsNone(stale_hash)
+            self.assertIsNone(stale_record)
+
+            client.review_state = "CHANGES_REQUESTED"
+            _, revoked_record, _ = collect_exception_approval(
+                client,  # type: ignore[arg-type]
+                git_repository=GitRepository(root),
+                repository="example/app",
+                pull_request_number=7,
+                final_head_sha=changed_head,
+                policy=policy,
+                request_content=None,
+                changed_request_paths={".copilot-tracking/exception-request.json"},
+                base_sha=base_commit,
+                now=now,
+            )
+            self.assertIsNone(revoked_record)
 
     def test_review_dismissal_replaces_authoritative_approval(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1041,6 +1585,8 @@ class RecoveryTests(unittest.TestCase):
         def __init__(self) -> None:
             self.uploaded: dict[str, bytes] = {}
             self.repositories: list[str] = []
+            self.head_sha = ""
+            self.reviews: list[dict[str, object]] = []
 
         def ensure_private_repository(self, repository: str, description: str) -> None:
             self.repositories.append(repository)
@@ -1051,6 +1597,17 @@ class RecoveryTests(unittest.TestCase):
         def commit_files(self, repository: str, files: dict[str, bytes], message: str) -> str:
             self.uploaded = files
             return "commit-sha"
+
+        def get_pull_request(self, repository: str, pull_number: int) -> dict[str, object]:
+            return {
+                "number": pull_number,
+                "state": "open",
+                "merged": False,
+                "head": {"sha": self.head_sha},
+            }
+
+        def list_reviews(self, repository: str, pull_number: int) -> list[dict[str, object]]:
+            return self.reviews
 
     def test_remote_recovery_respects_offboarding(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1229,6 +1786,16 @@ class RecoveryTests(unittest.TestCase):
                 )
             )
             client = self.Remote()
+            client.head_sha = commit
+            client.reviews = [
+                {
+                    "id": 31,
+                    "user": {"login": "reviewer"},
+                    "commit_id": commit,
+                    "submitted_at": datetime.now(UTC).isoformat(),
+                    "state": "APPROVED",
+                }
+            ]
             resolved_profiles = {}
 
             def resolve_snapshot(item: EvidenceSnapshot):

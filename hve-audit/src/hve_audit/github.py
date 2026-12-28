@@ -182,6 +182,51 @@ class GitHubClient:
             )
         return data
 
+    def get_repository(self, repo: str) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
+        if (
+            not isinstance(data, dict)
+            or str(data.get("full_name", "")).casefold() != repo.casefold()
+        ):
+            raise GitHubError(
+                502, "invalid_repository_response", "repository identity could not be verified"
+            )
+        return data
+
+    def set_repository_topic(self, repo: str, topic: str, *, enabled: bool) -> list[str]:
+        owner, name = self._slug(repo)
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,49}", topic):
+            raise ValueError("repository topic must be a lowercase GitHub topic")
+        base = f"/repos/{quote(owner)}/{quote(name)}/topics"
+        _, response = self.request("GET", base)
+        current = response.get("names") if isinstance(response, dict) else None
+        if not isinstance(current, list) or not all(isinstance(item, str) for item in current):
+            raise GitHubError(502, "invalid_topics_response", "repository topics are unavailable")
+        topics = {item.casefold(): item for item in current}
+        if enabled:
+            topics[topic] = topic
+        else:
+            topics.pop(topic, None)
+        ordered = sorted(topics.values(), key=str.casefold)
+        _, updated = self.request("PUT", base, {"names": ordered})
+        names = updated.get("names") if isinstance(updated, dict) else None
+        if not isinstance(names, list) or not all(isinstance(item, str) for item in names):
+            raise GitHubError(502, "invalid_topics_response", "updated topics are unavailable")
+        if (topic in {item.casefold() for item in names}) != enabled:
+            raise GitHubError(
+                502, "topic_update_failed", "repository offboarding state was not saved"
+            )
+        return names
+
+    def get_repository_topics(self, repo: str) -> list[str]:
+        owner, name = self._slug(repo)
+        _, response = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}/topics")
+        names = response.get("names") if isinstance(response, dict) else None
+        if not isinstance(names, list) or not all(isinstance(item, str) for item in names):
+            raise GitHubError(502, "invalid_topics_response", "repository topics are unavailable")
+        return names
+
     def verify_private_audit_repository(self, repo: str) -> dict[str, Any]:
         owner, name = self._slug(repo)
         _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}")
@@ -311,17 +356,15 @@ class GitHubClient:
     ) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)
         normalized = path.replace("\\", "/")
-        if (
-            not normalized
-            or normalized.startswith("/")
-            or ".." in normalized.split("/")
-            or normalized != path
-        ):
+        if normalized.startswith("/") or ".." in normalized.split("/") or normalized != path:
             raise ValueError("archive directory path must be relative and may not traverse")
-        segments = "/".join(quote(segment, safe="") for segment in path.split("/"))
+        segments = "/".join(quote(segment, safe="") for segment in path.split("/") if segment)
+        content_path = f"/repos/{quote(owner)}/{quote(name)}/contents"
+        if segments:
+            content_path = f"{content_path}/{segments}"
         _, data = self.request(
             "GET",
-            f"/repos/{quote(owner)}/{quote(name)}/contents/{segments}?ref={quote(ref, safe='')}",
+            f"{content_path}?ref={quote(ref, safe='')}",
         )
         if not isinstance(data, list):
             raise GitHubError(
@@ -341,11 +384,105 @@ class GitHubClient:
             )
         return data
 
+    def get_pull_request(self, repo: str, pull_number: int) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        if pull_number < 1:
+            raise ValueError("pull request number must be positive")
+        _, data = self.request("GET", f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}")
+        if not isinstance(data, dict):
+            raise GitHubError(
+                502, "invalid_pull_request_response", "pull request response is invalid"
+            )
+        return data
+
     def list_reviews(self, repo: str, pull_number: int) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)
         if pull_number < 1:
             raise ValueError("pull request number must be positive")
         return self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/reviews")
+
+    def list_pull_request_files(self, repo: str, pull_number: int) -> list[dict[str, Any]]:
+        owner, name = self._slug(repo)
+        if pull_number < 1:
+            raise ValueError("pull request number must be positive")
+        return self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/files")
+
+    def list_pull_request_commits(self, repo: str, pull_number: int) -> list[dict[str, Any]]:
+        owner, name = self._slug(repo)
+        if pull_number < 1:
+            raise ValueError("pull request number must be positive")
+        commits = self._paginate(f"/repos/{quote(owner)}/{quote(name)}/pulls/{pull_number}/commits")
+        with_files: list[dict[str, Any]] = []
+        for commit in commits:
+            sha = commit.get("sha") if isinstance(commit, dict) else None
+            if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", sha):
+                continue
+            _, data = self.request(
+                "GET",
+                f"/repos/{quote(owner)}/{quote(name)}/commits/{quote(sha, safe='')}",
+            )
+            if isinstance(data, dict):
+                with_files.append(data)
+        return with_files
+
+    def list_repository_rulesets(self, repo: str) -> list[dict[str, Any]]:
+        owner, name = self._slug(repo)
+        return self._paginate(
+            f"/repos/{quote(owner)}/{quote(name)}/rulesets",
+            {"includes_parents": "true"},
+        )
+
+    def get_repository_ruleset(self, repo: str, ruleset_id: int) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        if ruleset_id < 1:
+            raise ValueError("ruleset id must be positive")
+        _, data = self.request(
+            "GET",
+            f"/repos/{quote(owner)}/{quote(name)}/rulesets/{ruleset_id}",
+        )
+        if not isinstance(data, dict):
+            raise GitHubError(502, "invalid_ruleset_response", "ruleset response is invalid")
+        return data
+
+    def create_repository_ruleset(self, repo: str, payload: dict[str, Any]) -> dict[str, Any]:
+        owner, name = self._slug(repo)
+        _, data = self.request(
+            "POST",
+            f"/repos/{quote(owner)}/{quote(name)}/rulesets",
+            payload,
+            retries=0,
+        )
+        if not isinstance(data, dict):
+            raise GitHubError(502, "invalid_ruleset_response", "ruleset response is invalid")
+        return data
+
+    def list_organization_rulesets(self, organization: str) -> list[dict[str, Any]]:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", organization):
+            raise ValueError("organization must be a GitHub owner slug")
+        return self._paginate(f"/orgs/{quote(organization)}/rulesets")
+
+    def get_organization_ruleset(self, organization: str, ruleset_id: int) -> dict[str, Any]:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", organization) or ruleset_id < 1:
+            raise ValueError("organization and ruleset id are invalid")
+        _, data = self.request("GET", f"/orgs/{quote(organization)}/rulesets/{ruleset_id}")
+        if not isinstance(data, dict):
+            raise GitHubError(502, "invalid_ruleset_response", "organization ruleset is invalid")
+        return data
+
+    def create_organization_ruleset(
+        self, organization: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", organization):
+            raise ValueError("organization must be a GitHub owner slug")
+        _, data = self.request(
+            "POST",
+            f"/orgs/{quote(organization)}/rulesets",
+            payload,
+            retries=0,
+        )
+        if not isinstance(data, dict):
+            raise GitHubError(502, "invalid_ruleset_response", "created ruleset is invalid")
+        return data
 
     def list_releases(self, repo: str) -> list[dict[str, Any]]:
         owner, name = self._slug(repo)

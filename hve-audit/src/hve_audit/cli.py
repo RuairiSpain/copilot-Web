@@ -22,16 +22,25 @@ from hve_audit.archive import (
     push_snapshot,
     start_operation,
 )
+from hve_audit.dashboard import write_dashboard
+from hve_audit.enforcement import DEFAULT_CHECK_CONTEXT, provision_ruleset, verify_effective_check
 from hve_audit.git import GitError, GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
     EffectivePolicy,
+    EvidenceSnapshot,
     PolicyDocument,
     PolicySettings,
     Profile,
     RepositoryRegistration,
 )
-from hve_audit.policy import PolicyEngine, PolicyError, load_policy, write_policy
+from hve_audit.policy import (
+    PolicyEngine,
+    PolicyError,
+    load_policy,
+    load_policy_content,
+    write_policy,
+)
 from hve_audit.recovery import reconcile_local, retry_remote_archives
 from hve_audit.reporting import VIEWS, build_report
 from hve_audit.retention import (
@@ -80,10 +89,18 @@ def build_parser() -> argparse.ArgumentParser:
     _add_policy_files(onboard)
     onboard.add_argument("--root", type=Path, default=Path("."))
     onboard.add_argument("--organization", help="discover all repositories in this organization")
+    onboard.add_argument(
+        "--repository", help="explicit repository owner/name from an event payload"
+    )
     onboard.add_argument("--include-forks", action="store_true")
     onboard.add_argument("--include-archived", action="store_true")
     onboard.add_argument(
         "--provision", action="store_true", help="create or verify its private audit repository"
+    )
+    onboard.add_argument(
+        "--re-onboard",
+        action="store_true",
+        help="re-enable a disabled registration after removing the remote offboarding topic",
     )
     onboard.add_argument("--partition", choices=["monthly", "annual", "none"], default="monthly")
 
@@ -166,6 +183,12 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--audit-repository", required=True, help="partition owner/name")
         command.add_argument("--apply", action="store_true")
         command.add_argument("--confirm-repository")
+    sweep = retention_commands.add_parser(
+        "sweep", help="preview or apply expired private audit partitions in an organization"
+    )
+    _add_policy_files(sweep)
+    sweep.add_argument("--organization", required=True)
+    sweep.add_argument("--apply", action="store_true")
     protect = retention_commands.add_parser("protect", help="protect or unprotect a snapshot")
     protect.add_argument("snapshot_id")
     protect.add_argument("--repository")
@@ -187,6 +210,10 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--tenant")
     report.add_argument("--root", type=Path, default=Path("."))
 
+    dashboard = commands.add_parser("dashboard", help="write a static HTML governance dashboard")
+    dashboard.add_argument("--tenant", required=True)
+    dashboard.add_argument("--output", type=Path, required=True)
+
     investigation = commands.add_parser("investigate", help="search archived evidence locally")
     investigation.add_argument("query")
     investigation.add_argument("--tenant")
@@ -204,6 +231,46 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = commands.add_parser("doctor", help="check the local installation and repository")
     doctor.add_argument("--root", type=Path, default=Path("."))
+    doctor.add_argument(
+        "--github", action="store_true", help="verify effective branch rules on GitHub"
+    )
+    doctor.add_argument("--branch", default="main")
+    doctor.add_argument("--expected-check", default=DEFAULT_CHECK_CONTEXT)
+    doctor.add_argument("--required-approvals", type=int, default=1)
+    doctor.add_argument("--governance-repository")
+    doctor.add_argument("--governance-sha")
+    doctor.add_argument("--workflow-path", default=".github/workflows/hve-audit-merge-guard.yml")
+
+    ruleset = commands.add_parser("ruleset", help="provision GitHub merge enforcement")
+    ruleset_commands = ruleset.add_subparsers(dest="ruleset_command", required=True)
+    provision = ruleset_commands.add_parser("provision")
+    provision.add_argument("--repository")
+    provision.add_argument("--root", type=Path, default=Path("."))
+    provision.add_argument("--branch", default="main")
+    provision.add_argument("--check-context", default=DEFAULT_CHECK_CONTEXT)
+    provision.add_argument("--required-approvals", type=int, default=1)
+    provision.add_argument("--governance-repository", required=True)
+    provision.add_argument("--governance-sha", required=True)
+    provision.add_argument("--workflow-path", default=".github/workflows/hve-audit-merge-guard.yml")
+
+    guard = commands.add_parser(
+        "merge-guard", help="validate current pull-request evidence for a required check"
+    )
+    _add_policy_files(guard)
+    guard.add_argument("--root", type=Path, default=Path("."))
+    guard.add_argument("--repository")
+    guard.add_argument("--pull-request", type=int, required=True)
+    guard.add_argument("--base-sha", required=True)
+    guard.add_argument("--head-sha", required=True)
+    guard.add_argument("--reviewed-commit-sha")
+    guard.add_argument("--test-execution-sha")
+    guard.add_argument("--work-item", action="append", default=[])
+    guard.add_argument("--label", action="append", default=[])
+    guard.add_argument("--work-item-type")
+    guard.add_argument("--production-impact", action="store_true")
+    guard.add_argument("--hve-version")
+    guard.add_argument("--upload", action="store_true")
+    guard.add_argument("--partition", choices=["monthly", "annual", "none"], default="monthly")
 
     return parser
 
@@ -230,6 +297,7 @@ def _effective_policy(
     labels: list[str] | None = None,
     work_item_type: str | None = None,
     production_impact: bool = False,
+    repository_policy: PolicyDocument | None = None,
 ) -> EffectivePolicy:
     organization_path = getattr(args, "organization_policy", None)
     central_path = getattr(args, "central_policy", None)
@@ -239,7 +307,8 @@ def _effective_policy(
     if repository_path is None and root is not None:
         candidate = root / ".hve-audit.yaml"
         repository_path = candidate if candidate.is_file() else None
-    repository_policy = load_policy(repository_path) if repository_path else None
+    if repository_policy is None and repository_path:
+        repository_policy = load_policy(repository_path)
     return PolicyEngine().resolve(
         organization,
         central,
@@ -255,6 +324,13 @@ def _json(value: Any) -> None:
     print(json.dumps(value, sort_keys=True, indent=2, default=str))
 
 
+def _snapshot_output(snapshot: EvidenceSnapshot) -> dict[str, Any]:
+    payload = snapshot.model_dump(mode="json")
+    if payload.get("exception") is not None:
+        payload["exception"]["reason"] = "[omitted from CLI output]"
+    return payload
+
+
 def _local_store(path: Path | None) -> LocalArchive:
     return LocalArchive(path)
 
@@ -262,6 +338,20 @@ def _local_store(path: Path | None) -> LocalArchive:
 def _policy_sha(policy: EffectivePolicy) -> str:
     payload = json.dumps(policy.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _repository_policy_at_revision(git: GitRepository, revision: str) -> PolicyDocument:
+    if not git.file_exists(revision, ".hve-audit.yaml"):
+        return PolicyDocument()
+    try:
+        content = git.file_content(revision, ".hve-audit.yaml")
+    except GitError:
+        raise
+    return load_policy_content(content, source=f"repository policy at {revision}")
+
+
+def _is_audit_repository_name(name: str) -> bool:
+    return bool(re.search(r"-hve-audit(?:-\d{4}(?:-\d{2})?)?$", name, re.IGNORECASE))
 
 
 def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
@@ -284,20 +374,28 @@ def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
     for item in repositories:
         repository = str(item["full_name"])
         name = repository.split("/", 1)[1]
-        is_audit_repository = re.search(r"-hve-audit(?:-\d{4}(?:-\d{2})?)?$", name, re.IGNORECASE)
-        if (
-            (item.get("fork") is True and not args.include_forks)
-            or (item.get("archived") is True and not args.include_archived)
-            or is_audit_repository
-        ):
-            skipped.append(repository)
-            continue
-        existing = registrations.get(repository.casefold())
-        if existing is not None and not existing.enabled:
-            skipped.append(repository)
-            continue
-        audit_repository = existing.audit_repository if existing else None
+        is_audit_repository = _is_audit_repository_name(name)
         try:
+            if (
+                (item.get("fork") is True and not args.include_forks)
+                or (item.get("archived") is True and not args.include_archived)
+                or is_audit_repository
+            ):
+                skipped.append(repository)
+                continue
+            topics = {topic.casefold() for topic in client.get_repository_topics(repository)}
+            if "hve-audit-offboarded" in topics:
+                skipped.append(repository)
+                continue
+            existing = registrations.get(repository.casefold())
+            if (
+                existing is not None
+                and not existing.enabled
+                and not getattr(args, "re_onboard", False)
+            ):
+                skipped.append(repository)
+                continue
+            audit_repository = existing.audit_repository if existing else None
             if args.provision:
                 candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
                 audit_repository = (existing.audit_repository if existing else None) or candidate
@@ -356,8 +454,67 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         raise ValueError("the local evidence store is not initialized")
 
     if args.command == "onboard":
-        if args.organization:
+        if args.organization and not args.repository:
             return _onboard_organization(args, store)
+        if args.repository:
+            repository = args.repository
+            owner, separator, name = repository.partition("/")
+            if (
+                not separator
+                or not name
+                or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
+            ):
+                raise ValueError("repository must be in owner/name form")
+            client = GitHubClient()
+            source = client.get_repository(repository)
+            if source.get("archived") is True or source.get("fork") is True:
+                raise PolicyError("archived or forked repositories are not eligible for onboarding")
+            if _is_audit_repository_name(name):
+                raise PolicyError("HVE Audit archive repositories cannot be onboarded as sources")
+            if "hve-audit-offboarded" in {
+                topic.casefold() for topic in client.get_repository_topics(repository)
+            }:
+                _json({"status": "skipped", "reason": "repository is offboarded"})
+                return 0
+            if args.organization and owner.casefold() != args.organization.casefold():
+                raise PolicyError("repository owner does not match the requested organization")
+            tenant = owner
+            policy = _effective_policy(args)
+            existing = next(
+                (
+                    item
+                    for item in store.list_registrations(tenant=tenant)
+                    if item.repository.casefold() == repository.casefold()
+                ),
+                None,
+            )
+            if existing is not None and not existing.enabled and not args.re_onboard:
+                _json(
+                    {
+                        "status": "skipped",
+                        "reason": "repository is offboarded",
+                        "registration": existing.model_dump(mode="json"),
+                    }
+                )
+                return 0
+            audit_repo = existing.audit_repository if existing else None
+            if args.provision:
+                audit_repo = audit_repo or audit_repository_name(
+                    repository, datetime.now(UTC), args.partition
+                )
+                client.ensure_private_repository(
+                    audit_repo, f"Private HVE Audit evidence for {repository}"
+                )
+            registration = RepositoryRegistration(
+                tenant=tenant,
+                repository=repository,
+                audit_repository=audit_repo,
+                policy_sha256=_policy_sha(policy),
+                onboarded_at=existing.onboarded_at if existing else datetime.now(UTC),
+            )
+            store.register_repository(registration)
+            _json(registration.model_dump(mode="json"))
+            return 0
         root = args.root.resolve(strict=True)
         repository = _repository(root)
         tenant = _tenant(repository)
@@ -372,6 +529,15 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             ),
             None,
         )
+        if existing is not None and not existing.enabled and not args.re_onboard:
+            _json({"status": "skipped", "reason": "repository is offboarded"})
+            return 0
+        client = GitHubClient()
+        if "hve-audit-offboarded" in {
+            topic.casefold() for topic in client.get_repository_topics(repository)
+        }:
+            _json({"status": "skipped", "reason": "repository is offboarded"})
+            return 0
         if args.provision:
             client = GitHubClient()
             candidate = audit_repository_name(repository, datetime.now(UTC), args.partition)
@@ -384,7 +550,7 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             repository=repository,
             audit_repository=audit_repo,
             policy_sha256=_policy_sha(policy),
-            onboarded_at=datetime.now(UTC),
+            onboarded_at=existing.onboarded_at if existing else datetime.now(UTC),
         )
         store.register_repository(registration)
         _json(registration.model_dump(mode="json"))
@@ -393,8 +559,26 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
     if args.command == "offboard":
         root = Path(".").resolve(strict=True)
         repository = _repository(root, args.repository)
+        client = GitHubClient()
+        source = client.get_repository(repository)
+        remote_marker = False
+        if source.get("archived") is not True:
+            try:
+                client.set_repository_topic(repository, "hve-audit-offboarded", enabled=True)
+                remote_marker = True
+            except GitHubError as exc:
+                remote_marker = False
+                remote_marker_error = str(exc)
+        else:
+            remote_marker_error = "archived repositories cannot accept topic updates"
         registration = store.offboard_repository(tenant=_tenant(repository), repository=repository)
-        _json(registration.model_dump(mode="json"))
+        payload = registration.model_dump(mode="json")
+        payload["remote_offboarding_marker"] = remote_marker
+        if not remote_marker:
+            payload["remote_offboarding_marker_error"] = locals().get(
+                "remote_marker_error", "remote topic marker could not be updated"
+            )
+        _json(payload)
         return 0
 
     if args.command == "status":
@@ -436,6 +620,14 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         )
         if registration is not None and not registration.enabled:
             raise PolicyError("governance is disabled because this repository is offboarded")
+        if args.upload:
+            client = GitHubClient()
+            if "hve-audit-offboarded" in {
+                topic.casefold() for topic in client.get_repository_topics(repository)
+            }:
+                raise PolicyError("governance is disabled because this repository is offboarded")
+        else:
+            client = None
         git = GitRepository(root)
         changed = git.changed_files(args.base_sha) if args.base_sha else []
         policy = _effective_policy(
@@ -526,13 +718,98 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             raise
         _json(
             {
-                "snapshot": snapshot.model_dump(mode="json"),
+                "snapshot": _snapshot_output(snapshot),
                 "validation": validation,
                 "remote": remote,
                 "operation": final_operation.model_dump(mode="json"),
             }
         )
         return 0 if validation["valid"] and (client is None or remote) else 1
+
+    if args.command == "merge-guard":
+        root = args.root.resolve(strict=True)
+        repository = _repository(root, args.repository)
+        git = GitRepository(root)
+        head_sha = git.commit_sha()
+        if head_sha != args.head_sha:
+            raise PolicyError("checked-out commit does not match the pull-request head SHA")
+        client = GitHubClient()
+        source_repository = client.get_repository(repository)
+        if "hve-audit-offboarded" in {
+            topic.casefold() for topic in client.get_repository_topics(repository)
+        }:
+            raise PolicyError("governance is disabled because this repository is offboarded")
+        registration = next(
+            (
+                item
+                for item in store.list_registrations(tenant=_tenant(repository))
+                if item.repository.casefold() == repository.casefold()
+            ),
+            None,
+        )
+        if registration is not None and not registration.enabled:
+            raise PolicyError("governance is disabled because this repository is offboarded")
+        pull_request = client.get_pull_request(repository, args.pull_request)
+        if (
+            pull_request.get("state") != "open"
+            or (pull_request.get("head") or {}).get("sha") != args.head_sha
+            or (pull_request.get("base") or {}).get("sha") != args.base_sha
+        ):
+            raise PolicyError("pull-request head or base changed; rerun the merge guard")
+        labels = [
+            str(item["name"])
+            for item in pull_request.get("labels", [])
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        ]
+        changed = git.changed_files(args.base_sha)
+        trusted_repo_policy = _repository_policy_at_revision(git, args.base_sha)
+        tenant = _tenant(repository)
+        policy = _effective_policy(
+            args,
+            root=root,
+            changed_paths=changed,
+            labels=labels,
+            work_item_type=args.work_item_type,
+            production_impact=args.production_impact,
+            repository_policy=trusted_repo_policy,
+        )
+        snapshot, validation = create_snapshot(
+            root=root,
+            tenant=tenant,
+            repository_name=repository,
+            policy=policy,
+            store=store,
+            pull_request_number=args.pull_request,
+            base_sha=args.base_sha,
+            reviewed_commit_sha=args.reviewed_commit_sha,
+            test_execution_sha=args.test_execution_sha,
+            work_item_ids=args.work_item,
+            labels=labels,
+            work_item_type=args.work_item_type,
+            production_impact=args.production_impact,
+            hve_version=args.hve_version,
+            github_client=client,
+        )
+        remote = None
+        if validation["valid"] and args.upload:
+            audit_repository = audit_repository_name(
+                repository, snapshot.generated_at, args.partition
+            )
+            remote = push_snapshot(
+                snapshot,
+                store,
+                client,
+                partition=args.partition,
+                audit_repository=audit_repository,
+            )
+        _json(
+            {
+                "snapshot": _snapshot_output(snapshot),
+                "validation": validation,
+                "remote": remote,
+            }
+        )
+        return 0 if validation["valid"] and (not args.upload or remote) else 1
 
     if args.command == "validate":
         root = args.root.resolve(strict=True)
@@ -661,6 +938,90 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 }
             )
             return 0
+        if args.retention_command == "sweep":
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.organization):
+                raise ValueError("organization must be a GitHub owner slug")
+            policy = _effective_policy(args)
+            client = GitHubClient()
+            scanned: list[dict[str, Any]] = []
+            failures: list[dict[str, str]] = []
+            for item in client.list_organization_repositories(args.organization):
+                audit_repository = item.get("full_name")
+                description = item.get("description")
+                if (
+                    not isinstance(audit_repository, str)
+                    or not isinstance(description, str)
+                    or not description.startswith("Private HVE Audit evidence for ")
+                    or item.get("private") is not True
+                ):
+                    continue
+                source_repository = description.removeprefix("Private HVE Audit evidence for ")
+                if not re.fullmatch(
+                    rf"{re.escape(args.organization)}/[A-Za-z0-9_.-]+",
+                    source_repository,
+                    re.IGNORECASE,
+                ):
+                    continue
+                name = audit_repository.split("/", 1)[-1]
+                monthly = re.fullmatch(r".+-hve-audit-(\d{4})-(\d{2})", name, re.IGNORECASE)
+                annual = re.fullmatch(r".+-hve-audit-(\d{4})", name, re.IGNORECASE)
+                if monthly:
+                    year, month = (int(part) for part in monthly.groups())
+                    if not 1 <= month <= 12:
+                        failures.append(
+                            {"repository": audit_repository, "error": "invalid partition month"}
+                        )
+                        continue
+                    partition_date = datetime(year, month, 1, tzinfo=UTC)
+                    partition = "monthly"
+                elif annual:
+                    partition_date = datetime(int(annual.group(1)), 1, 1, tzinfo=UTC)
+                    partition = "annual"
+                else:
+                    continue
+                if (
+                    audit_repository_name(source_repository, partition_date, partition).casefold()
+                    != audit_repository.casefold()
+                ):
+                    continue
+                try:
+                    plan = plan_remote_partition_prune(
+                        client,
+                        audit_repository,
+                        policy,
+                        source_repository=source_repository,
+                    )
+                    applied: dict[str, str | bool] = {"applied": False}
+                    if args.apply and plan.delete_repository:
+                        applied = apply_remote_partition_prune(
+                            client,
+                            plan,
+                            apply=True,
+                            confirm_repository=audit_repository,
+                        )
+                    scanned.append(
+                        {
+                            "audit_repository": audit_repository,
+                            "source_repository": source_repository,
+                            "status": "skipped_empty" if plan.empty_partition else "evaluated",
+                            "expired_snapshot_ids": list(plan.snapshot_ids),
+                            "protected_snapshot_ids": list(plan.protected_snapshot_ids),
+                            "delete_repository": plan.delete_repository,
+                            **applied,
+                        }
+                    )
+                except (GitHubError, StoreError, ValueError) as exc:
+                    failures.append({"repository": audit_repository, "error": str(exc)})
+            _json(
+                {
+                    "organization": args.organization,
+                    "applied": args.apply,
+                    "repositories_scanned": len(scanned),
+                    "results": scanned,
+                    "failures": failures,
+                }
+            )
+            return 1 if failures else 0
         root = args.root.resolve(strict=True)
         if args.retention_command in {"remote-preview", "remote-prune"}:
             source_repository = _repository(root, args.repository)
@@ -797,6 +1158,12 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         _json(build_report(store, tenant=tenant, view=args.view, finops_data=finops_data))
         return 0
 
+    if args.command == "dashboard":
+        reports = {view: build_report(store, tenant=args.tenant, view=view) for view in VIEWS}
+        write_dashboard(args.output, reports)
+        print(f"Wrote governance dashboard: {args.output}")
+        return 0
+
     if args.command == "investigate":
         tenant = args.tenant
         if tenant is None:
@@ -831,7 +1198,46 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         result["checks"].append({"name": "git", "status": "ok"})
         store.list_registrations(tenant=_tenant(result["repository"]))
         result["checks"].append({"name": "local_store", "status": "ok"})
+        if args.github:
+            if not args.governance_repository or not args.governance_sha:
+                raise ValueError(
+                    "doctor --github requires --governance-repository and --governance-sha"
+                )
+            effective = verify_effective_check(
+                GitHubClient(),
+                result["repository"],
+                branch=args.branch,
+                check_context=args.expected_check,
+                required_approvals=args.required_approvals,
+                governance_repository=args.governance_repository,
+                governance_sha=args.governance_sha,
+                workflow_path=args.workflow_path,
+            )
+            result["checks"].append(
+                {
+                    "name": "required_merge_check",
+                    "status": "ok" if effective["required"] else "missing",
+                    "details": effective,
+                }
+            )
         _json(result)
+        return 0 if all(item["status"] == "ok" for item in result["checks"]) else 1
+
+    if args.command == "ruleset" and args.ruleset_command == "provision":
+        root = args.root.resolve(strict=True)
+        repository = _repository(root, args.repository)
+        _json(
+            provision_ruleset(
+                GitHubClient(),
+                repository,
+                branch=args.branch,
+                check_context=args.check_context,
+                required_approvals=args.required_approvals,
+                governance_repository=args.governance_repository,
+                governance_sha=args.governance_sha,
+                workflow_path=args.workflow_path,
+            )
+        )
         return 0
 
     raise ValueError(f"unsupported command: {args.command}")
