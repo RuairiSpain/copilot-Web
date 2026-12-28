@@ -16,6 +16,91 @@ test('createCostCenter is idempotent by name', function () {
     assert.equal(t.changeLog.entries.length, 1);
 });
 
+test('listCostCenters follows mock pagination and filters each page by state', function () {
+    var t = h.setup({ maxPerPage: 2 }, { pageSize: 2 });
+    t.mock.seedCostCenters(5);
+    t.mock.seedCostCenters(1, { state: 'deleted', name: 'Retired' });
+
+    var active = t.client.listCostCenters({ state: 'active' });
+
+    assert.equal(active.length, 5);
+    assert.equal(active.every(function (cc) { return cc.state === 'active'; }), true);
+    assert.equal(t.mock.requests.length, 3);
+    assert.match(t.mock.requests[0].path, /state=active&per_page=2&page=1$/);
+    assert.match(t.mock.requests[1].path, /state=active&per_page=2&page=2$/);
+    assert.match(t.mock.requests[2].path, /state=active&per_page=2&page=3$/);
+});
+
+test('paginated list fails closed when the server repeats a full page without pagination metadata', function () {
+    var calls = 0;
+    var t = h.setup({}, {
+        pageSize: 2,
+        transport: function () {
+            calls++;
+            return { status: 200, headers: {}, body: { costCenters: [{ id: 'cc-1' }, { id: 'cc-2' }] } };
+        }
+    });
+
+    assert.throws(function () { t.client.listCostCenters(); },
+        function (e) { return e.kind === 'unknown' && /repeated page/.test(e.message); });
+    assert.equal(calls, 2);
+});
+
+test('paginated list fails closed when distinct pages overlap on an item ID', function () {
+    var calls = 0;
+    var t = h.setup({}, {
+        pageSize: 2,
+        transport: function (req) {
+            calls++;
+            var page = parseInt(/[?&]page=(\d+)/.exec(req.path)[1], 10);
+            var items = page === 1 ?
+                [{ id: 'cc-1', name: 'Platform' }, { id: 'cc-2', name: 'Data' }] :
+                [{ id: 'cc-2', name: 'Data renamed' }, { id: 'cc-3', name: 'Research' }];
+            return { status: 200, headers: {}, body: { costCenters: items } };
+        }
+    });
+
+    assert.throws(function () { t.client.listCostCenters(); },
+        function (e) { return e.kind === 'unknown' && /overlapping item IDs/.test(e.message); });
+    assert.equal(calls, 2);
+});
+
+test('paginated list fails closed when a single page contains duplicate item IDs', function () {
+    var t = h.setup({}, {
+        pageSize: 2,
+        transport: function () {
+            return { status: 200, headers: {}, body: {
+                costCenters: [{ id: 'cc-1', name: 'Platform' }, { id: 'cc-1', name: 'Data' }]
+            } };
+        }
+    });
+
+    assert.throws(function () { t.client.listCostCenters(); },
+        function (e) { return e.kind === 'unknown' && /overlapping item IDs/.test(e.message); });
+});
+
+test('paginated list accepts items without IDs across distinct pages', function () {
+    var t = h.setup({}, {
+        pageSize: 2,
+        transport: function (req) {
+            var page = parseInt(/[?&]page=(\d+)/.exec(req.path)[1], 10);
+            var items = page === 1 ? [{ name: 'Platform' }, { name: 'Data' }] : [{ name: 'Research' }];
+            return { status: 200, headers: {}, body: { costCenters: items } };
+        }
+    });
+
+    assert.deepEqual(t.client.listCostCenters(), [{ name: 'Platform' }, { name: 'Data' }, { name: 'Research' }]);
+});
+
+test('list response with an unexpected collection shape fails instead of appearing empty', function () {
+    var t = h.setup({}, {
+        transport: function () { return { status: 200, headers: {}, body: { unexpected: [] } }; }
+    });
+
+    assert.throws(function () { t.client.listCostCenters(); },
+        function (e) { return e.kind === 'unknown' && /costCenters/.test(e.message); });
+});
+
 test('adding a resource that is in another cost center moves it (R5 depends on this)', function () {
     var t = h.setup();
     var a = t.client.createCostCenter({ name: 'A' }, h.REQ).costCenter;

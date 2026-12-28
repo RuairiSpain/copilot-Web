@@ -58,13 +58,35 @@ function money(n) {
     return '$' + String(n);
 }
 
+function validDate(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    var year, month, day, daysInMonth;
+    if (!match || match[0] !== value) {
+        return false;
+    }
+    year = Number(match[1]);
+    month = Number(match[2]);
+    day = Number(match[3]);
+    if (month < 1 || month > 12) {
+        return false;
+    }
+    daysInMonth = [31, (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 29 : 28,
+        31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    return day >= 1 && day <= daysInMonth;
+}
+
 module.exports = {
     lower: lower,
     key: key,
     issue: issue,
     sortBy: sortBy,
     stateOf: stateOf,
+<<<<<<< HEAD
     hash: hash,
     distance: distance,
     money: money
+=======
+    money: money,
+    validDate: validDate
+>>>>>>> origin/claude/servicenow-ghcc-plan-engine
 };

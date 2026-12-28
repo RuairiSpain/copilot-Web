@@ -193,10 +193,132 @@ test('a retired cost center is deleted last, and only once nothing is assigned t
     assert.ok(f.codes(run(d, observed).errors).indexOf('retired_cost_center_in_use') !== -1);
 });
 
+test('a retired cost center with an unhandled observed budget is not deleted', function () {
+    var d = f.desired();
+    d.costCenters.push({ name: 'Old', managed: true, state: 'retired' });
+    var observed = {
+        costCenters: [
+            { id: 'cc-1', name: 'UNALLOCATED-acme-platform', state: 'active', resources: [{ type: 'Org', name: 'acme-platform' }] },
+            { id: 'cc-2', name: 'Platform', state: 'active', resources: [{ type: 'Team', name: 'platform-eng' }, { type: 'User', name: 'linus' }, { type: 'Repo', name: 'acme-platform/api' }] },
+            { id: 'cc-8', name: 'Old', state: 'active', resources: [] }
+        ],
+        budgets: [
+            { id: 'b-old', budget_scope: 'cost_center', budget_entity_name: 'Old', budget_amount: 500, prevent_further_usage: true },
+            { id: 'b-1', budget_scope: 'cost_center', budget_entity_name: 'Platform', budget_amount: 1000, prevent_further_usage: true }
+        ]
+    };
+    var p = run(d, observed);
+    assert.equal(p.blocked, true);
+    assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1);
+    assert.equal(p.operations.filter(function (o) { return o.kind === 'delete_cost_center'; }).length, 0);
+
+    d.budgets.push({ scope: 'cost_center', entity: 'Old', amount: 500, preventUsage: true, state: 'retired' });
+    p = run(d, observed);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.deepEqual(f.kinds(p), ['delete_budget', 'delete_cost_center']);
+
+    d.budgets.push({ scope: 'cost_center', entity: 'old', amount: 500, preventUsage: true });
+    p = run(d, observed);
+    assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1);
+    assert.equal(op(p, 'delete_budget'), undefined);
+    assert.equal(op(p, 'delete_cost_center'), undefined);
+
+    d.budgets.pop();
+    observed.budgets.push({ id: 'b-old-2', budget_scope: 'cost_center', budget_entity_name: 'OLD', budget_amount: 500, prevent_further_usage: true });
+    p = run(d, observed);
+    assert.ok(f.codes(p.errors).indexOf('ambiguous_budget_identity') !== -1);
+    assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1);
+    assert.equal(op(p, 'delete_budget'), undefined);
+    assert.equal(op(p, 'delete_cost_center'), undefined);
+});
+
+test('retirement ignores inherited and unmapped budget scopes', function () {
+    var d = f.desired();
+    d.budgets = [];
+    d.costCenters.push({ name: 'Old', state: 'retired' });
+    var observed = {
+        costCenters: [{ id: 'cc-old', name: 'Old', state: 'active', resources: [] }],
+        budgets: [
+            { id: 'b-1', budget_scope: 'constructor', budget_entity_name: 'Old' },
+            { id: 'b-2', budget_entity_name: 'Old' },
+            { id: 'b-3', budget_scope: 'undefined', budget_entity_name: 'Old' }
+        ]
+    };
+    var policy = f.policy({ budgetScopeMap: { cost_center: 'cost_center' } });
+    var p = run(d, observed, policy);
+    assert.ok(op(p, 'delete_cost_center', 'Old'));
+    assert.equal(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain'), -1);
+
+    observed.budgets.push({ id: 'b-4', budget_scope: 'cost_center', budget_entity_name: 'OLD' });
+    p = run(d, observed, policy);
+    assert.equal(op(p, 'delete_cost_center', 'Old'), undefined);
+    assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1);
+});
+
+test('retirement checks standard and mapped cost center scopes under partial maps', function () {
+    var d = { costCenters: [{ name: 'Old', state: 'retired' }] };
+    var observed = {
+        costCenters: [{ id: 'cc-old', name: 'Old', state: 'active', resources: [] }],
+        budgets: [
+            { id: 'b-user', budget_scope: 'user', budget_entity_name: 'Old', user: 'ada' }
+        ]
+    };
+    var policy = f.policy({ totalOverrideCap: undefined, budgetScopeMap: { cost_center_user: 'custom_group' } });
+    var p = run(d, observed, policy);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.ok(op(p, 'delete_cost_center', 'Old'));
+    ['cost_center', 'multi_user', 'custom_group'].forEach(function (scope) {
+        observed.budgets.push({ id: 'b-target', budget_scope: scope, budget_entity_name: 'OLD' });
+        p = run(d, observed, policy);
+        assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1, scope);
+        assert.equal(op(p, 'delete_cost_center', 'Old'), undefined, scope);
+        observed.budgets.pop();
+    });
+});
+
+test('retirement blocks ambiguous user-specific budgets in a mapped cost center scope', function () {
+    var d = { costCenters: [{ name: 'Old', state: 'retired' }] };
+    var observed = {
+        costCenters: [{ id: 'cc-old', name: 'Old', state: 'active', resources: [] }],
+        budgets: [{ id: 'b-1', budget_scope: 'user', budget_entity_name: 'OLD', user: 'ada' }]
+    };
+    var policy = f.policy({ totalOverrideCap: undefined, budgetScopeMap: { cost_center_user: 'user' } });
+    var p = run(d, observed, policy);
+    assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1);
+    assert.equal(op(p, 'delete_cost_center', 'Old'), undefined);
+
+    observed.budgets[0].budget_scope = 'custom_group';
+    policy.budgetScopeMap.cost_center_user = 'custom_group';
+    p = run(d, observed, policy);
+    assert.ok(f.codes(p.errors).indexOf('retired_cost_center_budgets_remain') !== -1);
+    assert.equal(op(p, 'delete_cost_center', 'Old'), undefined);
+});
+
 test('a budget scope with no mapping blocks the plan instead of guessing', function () {
     var d = f.desired();
     d.budgets[0].scope = 'something_new';
     assert.ok(f.codes(run(d).errors).indexOf('budget_scope_unmapped') !== -1);
+});
+
+test('inherited scope names are not accepted as budget mappings', function () {
+    var d = f.desired();
+    d.budgets = [{ scope: 'constructor', entity: 'Platform', amount: 100, preventUsage: true }];
+    var p = run(d);
+    assert.ok(f.codes(p.errors).indexOf('budget_scope_unmapped') !== -1);
+});
+
+test('a Constructor cost center is not confused with inherited object properties', function () {
+    var d = f.desired();
+    d.costCenters.push({ name: 'Constructor', state: 'approved', managed: true });
+    d.repos[0].costCenterValue = 'Constructor';
+    var p = run(d);
+    assert.equal(p.blocked, false, JSON.stringify(p.errors));
+    assert.ok(p.operations.some(function (o) {
+        return o.kind === 'create_cost_center' && o.costCenter === 'Constructor';
+    }));
+    assert.ok(p.operations.some(function (o) {
+        return o.kind === 'add_resources' && o.costCenter === 'Constructor';
+    }));
 });
 
 test('a live budget takes precedence over a retired duplicate target', function () {

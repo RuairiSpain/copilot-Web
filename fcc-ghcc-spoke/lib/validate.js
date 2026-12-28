@@ -10,22 +10,7 @@ function owns(object, property) {
     return Object.prototype.hasOwnProperty.call(object, property);
 }
 
-function validDate(value) {
-    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    var year, month, day, daysInMonth;
-    if (!match || match[0] !== value) {
-        return false;
-    }
-    year = Number(match[1]);
-    month = Number(match[2]);
-    day = Number(match[3]);
-    if (month < 1 || month > 12) {
-        return false;
-    }
-    daysInMonth = [31, (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 29 : 28,
-        31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-    return day >= 1 && day <= daysInMonth;
-}
+var validDate = util.validDate;
 
 function expiredOverride(budget, today) {
     return budget.scope === 'override' && validDate(budget.expiry) && budget.expiry <= today;
@@ -46,7 +31,7 @@ function validate(desired, observed, policy, resolution, context) {
     var errors = [];
     var warnings = [];
     var today = context.today;
-    var i, u, b, subject, seen, mapped, id, cap, role, total, byCenter, count, peakCount, createCount, fallbackCenters;
+    var i, u, b, subject, seen, mapped, id, cap, role, count, peakCount, createCount, fallbackCenters;
 
     /* Duplicate cost center names. */
     seen = Object.create(null);
@@ -90,6 +75,9 @@ function validate(desired, observed, policy, resolution, context) {
         if (!u.requestId || !u.owner || !u.reviewDate) {
             errors.push(issue('direct_assignment_incomplete',
                 'Direct assignment of ' + u.login + ' needs a request ID, an owner and a review date', 'User:' + u.login));
+        } else if (!validDate(u.reviewDate)) {
+            errors.push(issue('direct_assignment_review_date_invalid',
+                'Direct assignment of ' + u.login + ' needs a real review date in YYYY-MM-DD format', 'User:' + u.login));
         } else if (u.reviewDate < today) {
             warnings.push(issue('direct_assignment_review_overdue',
                 'Direct assignment of ' + u.login + ' was due for review on ' + u.reviewDate, 'User:' + u.login));
@@ -153,7 +141,10 @@ function validate(desired, observed, policy, resolution, context) {
 
     /* Budgets. */
     seen = Object.create(null);
+<<<<<<< HEAD
     byCenter = Object.create(null);
+=======
+>>>>>>> origin/claude/servicenow-ghcc-plan-engine
     for (i = 0; i < (desired.budgets || []).length; i++) {
         b = desired.budgets[i];
         if (util.stateOf(b) === 'draft' || util.stateOf(b) === 'retired') {
@@ -166,7 +157,7 @@ function validate(desired, observed, policy, resolution, context) {
             errors.push(issue('budget_scope_unmapped', 'Budget scope "' + b.scope + '" has no GitHub scope in the scope map', subject));
             continue;
         }
-        if (typeof b.amount !== 'number' || b.amount < 0 || isNaN(b.amount)) {
+        if (typeof b.amount !== 'number' || b.amount < 0 || !isFinite(b.amount)) {
             errors.push(issue('budget_amount_invalid', 'Budget amount must be a number of zero or more', subject));
             continue;
         }
@@ -219,23 +210,128 @@ function validate(desired, observed, policy, resolution, context) {
                 } else if (b.costCenter && lower(b.costCenter) !== lower(resolvedCenter)) {
                     errors.push(issue('override_cost_center_mismatch',
                         'Override cost center "' + b.costCenter + '" does not match ' + b.user + '\'s resolved cost center "' + resolvedCenter + '"', subject));
-                } else {
-                    byCenter[lower(resolvedCenter)] = (byCenter[lower(resolvedCenter)] || 0) + b.amount;
                 }
             }
         }
     }
     if (policy.totalOverrideCap !== undefined) {
-        Object.keys(byCenter).forEach(function (n) {
-            total = byCenter[n];
-            if (total > policy.totalOverrideCap) {
-                errors.push(issue('total_overrides_above_cap',
-                    'Overrides in cost center "' + n + '" total ' + util.money(total) + ', above the ' + util.money(policy.totalOverrideCap) + ' cap', 'CostCenter:' + n));
-            }
-        });
+        validateOverrideTotals(desired, observed, policy, resolution, today, errors);
     }
 
     return { errors: errors, warnings: warnings };
 }
 
+<<<<<<< HEAD
 module.exports = { validate: validate, validDate: validDate };
+=======
+/*
+ * Resource changes precede budget writes. Charge an existing override to both
+ * its observed and resolved centers when they differ, covering partial moves.
+ * Creates precede updates, and deletes happen last.
+ */
+function validateOverrideTotals(desired, observed, policy, resolution, today, errors) {
+    var direct = Object.create(null);
+    var teams = Object.create(null);
+    var members = Object.create(null);
+    var existing = Object.create(null);
+    var totals = Object.create(null);
+    var peaks = Object.create(null);
+    var selected = Object.create(null);
+    var creates = [];
+    var updates = [];
+    var overrideScope = budgetmap.toGithub({ scope: 'override' }, policy.budgetScopeMap).budget_scope;
+
+    function addLocation(index, login, center) {
+        var k = lower(login);
+        if (!k) { return; }
+        index[k] = index[k] || Object.create(null);
+        index[k][lower(center)] = true;
+    }
+
+    Object.keys(desired.teamMembers || {}).forEach(function (team) {
+        members[lower(team)] = (members[lower(team)] || []).concat(desired.teamMembers[team] || []);
+    });
+    (observed.costCenters || []).forEach(function (center) {
+        if (center.state !== undefined && center.state !== 'active') { return; }
+        (center.resources || []).forEach(function (resource) {
+            if (resource.type === 'User') {
+                addLocation(direct, resource.name, center.name);
+            } else if (resource.type === 'Team') {
+                (members[lower(resource.name)] || []).forEach(function (login) {
+                    addLocation(teams, login, center.name);
+                });
+            }
+        });
+    });
+
+    function change(centers, amount) {
+        centers.forEach(function (center) {
+            totals[center] = (totals[center] || 0) + amount;
+            peaks[center] = Math.max(peaks[center] || 0, totals[center]);
+        });
+    }
+
+    (observed.budgets || []).forEach(function (budget) {
+        var login, locations, resolved, centers, identity, amount;
+        if (budget.budget_scope !== overrideScope && budget.budget_scope !== 'user' && !budget.user) { return; }
+        login = lower(budget.user);
+        locations = direct[login] || teams[login];
+        resolved = owns(resolution.userCenter, login) && resolution.userCenter[login];
+        amount = budget.budget_amount;
+        if (!login || !locations || Object.keys(locations).length !== 1 || !resolved ||
+                typeof amount !== 'number' || !isFinite(amount) || amount < 0 ||
+                budget.budget_scope !== overrideScope) {
+            errors.push(issue('observed_override_unattributable',
+                'Observed user budget cannot be safely attributed to a cost center and amount', 'Budget:' + (budget.user || 'unknown')));
+            return;
+        }
+        centers = Object.keys(locations);
+        if (centers[0] !== lower(resolved)) { centers.push(lower(resolved)); }
+        identity = budgetmap.identityOfObserved(budget);
+        if (owns(existing, identity)) {
+            errors.push(issue('observed_override_ambiguous',
+                'Observed user budgets have the same identity and cannot be safely reconciled', 'Budget:' + budget.user));
+            return;
+        }
+        existing[identity] = { amount: amount, centers: centers };
+        change(centers, amount);
+    });
+
+    util.sortBy(desired.budgets || [], function (budget) {
+        var inactive = util.stateOf(budget) === 'retired' || expiredOverride(budget, today);
+        return (inactive ? '1-' : '0-') + budgetmap.identityOfMapped(budgetmap.toGithub(budget, policy.budgetScopeMap));
+    }).forEach(function (budget) {
+        var mapped, identity, resolved, previous, state = util.stateOf(budget);
+        if (state === 'draft') { return; }
+        mapped = budgetmap.toGithub(budget, policy.budgetScopeMap);
+        if (!mapped.budget_scope) { return; }
+        identity = budgetmap.identityOfMapped(mapped);
+        if (owns(selected, identity)) { return; }
+        selected[identity] = true;
+        if (budget.scope !== 'override' && owns(existing, identity)) {
+            errors.push(issue('observed_override_ambiguous',
+                'A non-override budget targets an observed user budget and cannot be safely reconciled', 'Budget:' + budget.scope));
+            return;
+        }
+        if (state === 'retired' || expiredOverride(budget, today) || budget.scope !== 'override' ||
+                typeof budget.amount !== 'number' || !isFinite(budget.amount) || budget.amount < 0) { return; }
+        resolved = owns(resolution.userCenter, lower(budget.user)) && resolution.userCenter[lower(budget.user)];
+        if (!resolved) { return; }
+        previous = existing[identity];
+        if (previous) {
+            updates.push({ centers: previous.centers, amount: budget.amount - previous.amount });
+        } else {
+            creates.push({ centers: [lower(resolved)], amount: budget.amount });
+        }
+    });
+    creates.concat(updates).forEach(function (entry) { change(entry.centers, entry.amount); });
+    Object.keys(peaks).sort().forEach(function (center) {
+        if (peaks[center] > policy.totalOverrideCap) {
+            errors.push(issue('total_overrides_above_cap',
+                'Overrides in cost center "' + center + '" total ' + util.money(peaks[center]) + ', above the ' + util.money(policy.totalOverrideCap) + ' cap', 'CostCenter:' + center));
+        }
+    });
+}
+
+module.exports = { validate: validate };
+>>>>>>> origin/claude/servicenow-ghcc-plan-engine

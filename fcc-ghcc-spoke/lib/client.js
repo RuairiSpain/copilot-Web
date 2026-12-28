@@ -3,6 +3,7 @@
 var errors = require('./errors');
 var retry = require('./retry');
 var endpoints = require('./endpoints');
+var budgetmap = require('./budgetmap');
 
 var GHCCError = errors.GHCCError;
 var KINDS = errors.KINDS;
@@ -158,6 +159,8 @@ GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
     var items = [];
     var page = 1;
     var self = this;
+    var seenPages = {};
+    var seenIDs = Object.create(null);
     while (true) {
         var q = {};
         var k;
@@ -172,10 +175,39 @@ GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
         }
         var resp = self._read('GET', path + queryString(q));
         var body = resp.body;
-        var pageItems = Array.isArray(body) ? body : ((body && body[itemsKey]) || []);
+        var pageItems;
+        if (Array.isArray(body)) {
+            pageItems = body;
+        } else if (body && Array.isArray(body[itemsKey])) {
+            pageItems = body[itemsKey];
+        } else {
+            throw new GHCCError(KINDS.UNKNOWN, 'list response did not contain an array in ' + itemsKey);
+        }
+        var pageFingerprint = JSON.stringify(pageItems);
+        if (paginate && pageItems.length && Object.prototype.hasOwnProperty.call(seenPages, pageFingerprint)) {
+            throw new GHCCError(KINDS.UNKNOWN, 'pagination returned a repeated page for ' + path);
+        }
+        if (paginate && pageItems.length) {
+            seenPages[pageFingerprint] = true;
+        }
+        var pageIDs = Object.create(null);
         var i;
         for (i = 0; i < pageItems.length; i++) {
+            var itemID = pageItems[i] && typeof pageItems[i] === 'object' ? pageItems[i].id : undefined;
+            if (paginate && itemID !== undefined && itemID !== null) {
+                var idKey = String(itemID);
+                if (Object.prototype.hasOwnProperty.call(seenIDs, idKey) ||
+                    Object.prototype.hasOwnProperty.call(pageIDs, idKey)) {
+                    throw new GHCCError(KINDS.UNKNOWN, 'pagination returned overlapping item IDs for ' + path);
+                }
+                pageIDs[idKey] = true;
+            }
             items.push(pageItems[i]);
+        }
+        for (var seenID in pageIDs) {
+            if (Object.prototype.hasOwnProperty.call(pageIDs, seenID)) {
+                seenIDs[seenID] = true;
+            }
         }
         if (!paginate) {
             return items;
@@ -212,7 +244,7 @@ function findBy(list, predicate) {
 
 GHCCClient.prototype.listCostCenters = function (opts) {
     var state = opts && opts.state;
-    return this._list(endpoints.paths.costCenters(this.enterprise), endpoints.keys.costCenterList, { state: state }, false);
+    return this._list(endpoints.paths.costCenters(this.enterprise), endpoints.keys.costCenterList, { state: state }, true);
 };
 
 GHCCClient.prototype.getCostCenter = function (id) {
@@ -295,11 +327,23 @@ GHCCClient.prototype.getBudgetUserStates = function (id) {
 
 /* existing is what GitHub returned; wanted is the caller's input. Fields the caller left out are not compared. */
 function sameBudgetTarget(existing, wanted) {
-    var fields = ['budget_scope', 'budget_entity_name', 'budget_type', 'budget_product_sku'];
+    var identity = {
+        budget_scope: wanted.budget_scope !== undefined ? wanted.budget_scope : existing.budget_scope,
+        budget_entity_name: wanted.budget_entity_name !== undefined ? wanted.budget_entity_name : existing.budget_entity_name,
+        user: wanted.user !== undefined ? wanted.user : existing.user
+    };
+    var fields = ['budget_type', 'budget_product_sku'];
     var i;
+    var actual;
+    if (budgetmap.identityOfMapped(existing) !== budgetmap.identityOfMapped(identity)) {
+        return false;
+    }
     for (i = 0; i < fields.length; i++) {
-        if (wanted[fields[i]] !== undefined && (existing[fields[i]] || '') !== wanted[fields[i]]) {
-            return false;
+        if (wanted[fields[i]] !== undefined) {
+            actual = existing[fields[i]] || '';
+            if (actual !== wanted[fields[i]]) {
+                return false;
+            }
         }
     }
     return true;
@@ -311,11 +355,13 @@ function sameBudgetTarget(existing, wanted) {
  * the plan engine can emit an update instead.
  */
 GHCCClient.prototype.createBudget = function (input, meta) {
-    if (/user/.test(input.budget_scope || '') && input.budget_scope !== 'multi_user' && !input.user) {
+    var scope = String(input.budget_scope || '').toLowerCase();
+    if (/user/.test(scope) && scope !== 'multi_user' && !input.user) {
         throw new GHCCError(KINDS.VALIDATION, 'user is required for user-scoped budgets (field missing from GitHub docs schema)');
     }
     var existing = findBy(this.listBudgets({ scope: input.budget_scope }), function (b) {
-        return sameBudgetTarget(b, input) && (input.user === undefined || b.user === input.user);
+        return sameBudgetTarget(b, input) && (input.user === undefined ||
+            String(b.user || '').toLowerCase() === String(input.user || '').toLowerCase());
     });
     if (existing) {
         return {
