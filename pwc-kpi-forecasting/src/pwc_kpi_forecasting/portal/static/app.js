@@ -61,7 +61,7 @@ async function show() {
       "/dead-letters": deadLettersPage,
       "/access": accessPage,
     }[pathname];
-    content = await (page ? page() : boardPage(searchParams));
+    content = await (page ? page(searchParams) : boardPage(searchParams));
     if (turn === navigation) say("");
   } catch (error) {
     if (turn !== navigation) return;
@@ -293,8 +293,12 @@ async function alertsPage() {
 
 // --- Dead letters ------------------------------------------------------------------------
 
-async function deadLettersPage() {
-  const data = await api("/api/delivery");
+async function deadLettersPage(parameters) {
+  const cursor = new URLSearchParams();
+  for (const key of ["after_since", "after_id"]) {
+    if (parameters.has(key)) cursor.set(key, parameters.get(key));
+  }
+  const data = await api("/api/delivery" + (cursor.size ? `?${cursor}` : ""));
   const boxes = data.dead_letters.map((item) =>
     h("input", { type: "checkbox", value: item.id, "aria-label": `Select the email to ${item.email}` }));
   const reason = h("input", { minlength: 5, maxlength: 500, required: true });
@@ -325,6 +329,12 @@ async function deadLettersPage() {
         item.id, item.operation_id || "Unavailable", item.current_recipient, item.error,
         new Date(item.since).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
       ]), "No unconfirmed submissions require reconciliation."),
+    h("div", { class: "bar" },
+      cursor.size > 0 && h("button", { onclick: () => go("/dead-letters") }, "First page"),
+      data.reconciliation_next && h("button", {
+        onclick: () => go("/dead-letters?" + new URLSearchParams(data.reconciliation_next)),
+      }, "Next page"),
+    ),
     h("h2", {}, "Dead letters"),
     boxes.length > 0 && h("div", { class: "bar" },
       h("label", { class: "line" }, h("input", {

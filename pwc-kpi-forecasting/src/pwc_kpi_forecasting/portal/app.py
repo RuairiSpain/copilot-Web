@@ -17,7 +17,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 from pwc_kpi_forecasting.contracts import ADDRESS_PATTERN, KPI, NodeId, utc_now
 from pwc_kpi_forecasting.notifications import DeliveryState
@@ -271,8 +271,15 @@ def create_app(settings: PortalSettings, open_store: Callable[[], Store]) -> Fas
         data.unsubscribe(identifier)
 
     @app.get("/api/delivery")
-    def delivery(data: Operator) -> dict[str, Any]:
-        return data.delivery(settings.replay_max_items)
+    def delivery(
+        data: Operator,
+        after_since: AwareDatetime | None = None,
+        after_id: UUID | None = None,
+    ) -> dict[str, Any]:
+        if (after_since is None) != (after_id is None):
+            raise HTTPException(422, "Both reconciliation cursor values are required")
+        after = (after_since, after_id) if after_since is not None and after_id else None
+        return data.delivery(settings.replay_max_items, after=after)
 
     @app.post("/api/dead-letters")
     def resolve(data: Operator, body: DeadLetterBody) -> dict[str, int]:

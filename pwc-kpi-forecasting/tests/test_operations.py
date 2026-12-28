@@ -259,6 +259,9 @@ def test_polling_is_bounded_and_cannot_starve_sends_or_alerts():
     )
     store.oldest_queued.return_value = None
     store.unresolved_delivery_backlog.return_value = (0, None)
+    store.record_poll.return_value = True
+    store.poll_first.return_value = DeliveryState.UNKNOWN
+    store.escalate_submitted.return_value = 0
     email = Mock()
 
     def slow_status(_operation):

@@ -549,7 +549,12 @@ class Store:
             return self._messages(cursor, "item.notification_id = ?", str(row[0]))[0]
 
     def in_state(
-        self, state: DeliveryState, *, updated_before: datetime, limit: int = 100
+        self,
+        state: DeliveryState,
+        *,
+        updated_before: datetime,
+        limit: int = 100,
+        poll_order: bool = False,
     ) -> list[Message]:
         with self.transaction() as cursor:
             return self._messages(
@@ -558,14 +563,50 @@ class Store:
                 str(state),
                 _naive(updated_before),
                 limit=limit,
+                poll_order=poll_order,
             )
+
+    def poll_first(self) -> DeliveryState:
+        rows = self.query(
+            """
+            SELECT state, MAX(status_poll_order) FROM kpi.notification
+            WHERE state IN ('provider_submission_unknown', 'accepted')
+            GROUP BY state
+            """
+        )
+        orders = {row[0]: row[1] or 0 for row in rows}
+        return min(
+            (DeliveryState.UNKNOWN, DeliveryState.ACCEPTED),
+            key=lambda state: orders.get(str(state), 0),
+        )
+
+    def record_poll(self, message: Message, state: DeliveryState) -> bool:
+        with self.transaction() as cursor:
+            cursor.execute(
+                """
+                UPDATE kpi.notification
+                SET status_poll_order = NEXT VALUE FOR kpi.notification_poll_sequence
+                WHERE notification_id = ? AND state = ? AND operation_id = ?
+                """,
+                (str(message.notification_id), str(state), str(message.operation_id)),
+            )
+            return cursor.rowcount == 1
 
     @staticmethod
     def _messages(
-        cursor: Any, condition: str, *parameters: Any, limit: int | None = None
+        cursor: Any,
+        condition: str,
+        *parameters: Any,
+        limit: int | None = None,
+        poll_order: bool = False,
     ) -> list[Message]:
         # ``condition`` comes from this module only.
         top = "TOP (?) " if limit is not None else ""
+        order = (
+            "item.status_poll_order, item.updated_at, item.notification_id"
+            if poll_order
+            else "item.updated_at"
+        )
         rows = cursor.execute(
             f"""
             SELECT {top}item.notification_id, item.anomaly_id, item.user_id, item.attempts,
@@ -583,7 +624,7 @@ class Store:
             FROM kpi.notification AS item
             JOIN kpi.anomaly AS event ON event.anomaly_id = item.anomaly_id
             JOIN kpi.app_user AS person ON person.user_id = item.user_id
-            WHERE {condition} ORDER BY item.updated_at
+            WHERE {condition} ORDER BY {order}
             """,
             ((limit,) + parameters) if limit is not None else parameters,
         ).fetchall()
@@ -733,17 +774,27 @@ class Store:
         )[0]
         return row[0], _aware(row[1]) if row[1] else None
 
-    def reconciliations(self, limit: int) -> list[Reconciliation]:
+    def reconciliations(
+        self, limit: int, *, after: tuple[datetime, UUID] | None = None
+    ) -> list[Reconciliation]:
+        condition = (
+            " AND (item.updated_at > ? OR (item.updated_at = ? AND item.notification_id > ?))"
+            if after
+            else ""
+        )
+        parameters = (
+            (limit, _naive(after[0]), _naive(after[0]), str(after[1])) if after else (limit,)
+        )
         rows = self.query(
-            """
+            f"""
             SELECT TOP (?) item.notification_id, item.operation_id, person.email,
                 item.last_error, item.updated_at
             FROM kpi.notification AS item
             JOIN kpi.app_user AS person ON person.user_id = item.user_id
-            WHERE item.state = 'reconciliation_required'
-            ORDER BY item.updated_at
+            WHERE item.state = 'reconciliation_required' {condition}
+            ORDER BY item.updated_at, item.notification_id
             """,
-            limit,
+            *parameters,
         )
         return [
             Reconciliation(
@@ -752,15 +803,45 @@ class Store:
             for row in rows
         ]
 
-    def unresolved_delivery_backlog(self) -> tuple[int, datetime | None]:
+    def unresolved_delivery_backlog(
+        self, *, submitted_before: datetime
+    ) -> tuple[int, datetime | None]:
         row = self.query(
             """
             SELECT COUNT(*), MIN(updated_at)
             FROM kpi.notification
             WHERE state IN ('dead_lettered', 'reconciliation_required')
-            """
+                OR (state = 'submitted' AND updated_at <= ?)
+            """,
+            _naive(submitted_before),
         )[0]
         return row[0], _aware(row[1]) if row[1] else None
+
+    def escalate_submitted(self, *, before: datetime, now: datetime, actor: str, limit: int) -> int:
+        """Move a bounded oldest batch and write its transition log atomically."""
+        with self.transaction() as cursor:
+            row = cursor.execute(
+                """
+                DECLARE @changed TABLE (notification_id uniqueidentifier, attempts int);
+                WITH due AS (
+                    SELECT TOP (?) * FROM kpi.notification WITH (UPDLOCK, READPAST, ROWLOCK)
+                    WHERE state = 'submitted' AND updated_at <= ?
+                    ORDER BY updated_at, notification_id
+                )
+                UPDATE due SET state = 'reconciliation_required',
+                    last_error = 'recipient_delivery_unconfirmed'
+                OUTPUT inserted.notification_id, inserted.attempts INTO @changed;
+                INSERT kpi.notification_log
+                    (notification_id, old_state, new_state, attempt, actor, reason, logged_at)
+                SELECT notification_id, 'submitted', 'reconciliation_required', attempts, ?,
+                    'recipient_delivery_unconfirmed', ? FROM @changed;
+                SELECT COUNT(*) FROM @changed;
+                """,
+                (limit, _naive(before), actor, _naive(now)),
+            )
+            while row.description is None:
+                row.nextset()
+            return row.fetchone()[0]
 
     def resolve_dead_letters(
         self,

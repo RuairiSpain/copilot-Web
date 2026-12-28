@@ -291,3 +291,32 @@ def test_unconfirmed_backlog_is_operator_only_and_cannot_be_resolved(world, port
     )
     assert response.status_code in (404, 405)
     assert world.states() == ["reconciliation_required"]
+
+
+def test_reconciliation_pages_cover_identical_timestamps(world, portal):
+    for _ in range(5):
+        world.person()
+    world.detect()
+    with world.admin.transaction() as cursor:
+        cursor.execute(
+            """UPDATE kpi.notification SET state = 'reconciliation_required',
+               operation_id = NEWID(), updated_at = ?""",
+            (world.now.replace(tzinfo=None),),
+        )
+    who = _header(str(uuid4()), OPERATOR)
+    params = {}
+    seen = []
+    while True:
+        response = portal.get("/api/delivery", headers=who, params=params)
+        assert response.status_code == 200
+        data = response.json()
+        seen.extend(item["id"] for item in data["reconciliations"])
+        if not data["reconciliation_next"]:
+            break
+        params = data["reconciliation_next"]
+    assert len(seen) == len(set(seen)) == 5
+    assert portal.get("/api/delivery", headers=who, params={"after_id": seen[0]}).status_code == 422
+    assert (
+        portal.get("/api/delivery", headers=_header(world.person()), params=params).status_code
+        == 403
+    )

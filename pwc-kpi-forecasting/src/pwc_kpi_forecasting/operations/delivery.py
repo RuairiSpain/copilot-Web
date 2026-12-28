@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import zip_longest
 from random import Random
 from uuid import UUID, uuid4
 
@@ -38,6 +39,7 @@ SUBMISSION_CONFIRMATION_LIMIT = timedelta(hours=24)
 QUEUE_LIMIT = timedelta(hours=24)
 POLL_LIMIT = 10
 POLL_REQUEST_SECONDS = 5
+ESCALATION_BATCH = 1000
 
 Clock = Callable[[], datetime]
 
@@ -291,13 +293,7 @@ class Courier:
                 # A concurrent weekly/hourly worker changed this notification first.
                 return False
 
-        for message in self.store.in_state(
-            state.UNKNOWN, updated_before=now - UNKNOWN_GRACE, limit=POLL_LIMIT
-        ):
-            if not can_poll():
-                break
-            polls += 1
-            status = self.email.status(message.operation_id)
+        def poll_unknown(message: Message, status: str) -> None:
             if status == "missing":
                 finish_if_current(
                     message,
@@ -331,11 +327,8 @@ class Courier:
                     )
                 else:
                     report_unconfirmed(message)
-        for message in self.store.in_state(state.ACCEPTED, updated_before=now, limit=POLL_LIMIT):
-            if not can_poll():
-                break
-            polls += 1
-            status = self.email.status(message.operation_id)
+
+        def poll_accepted(message: Message, status: str) -> None:
             if status == "failed":
                 finish_if_current(
                     message,
@@ -356,22 +349,50 @@ class Courier:
                     )
                 else:
                     report_unconfirmed(message)
-        for message in self.store.in_state(
-            state.SUBMITTED, updated_before=now - SUBMISSION_CONFIRMATION_LIMIT, limit=POLL_LIMIT
-        ):
-            finish_if_current(
-                message,
-                state.SUBMITTED,
-                state.RECONCILIATION_REQUIRED,
-                reason="recipient_delivery_unconfirmed",
-            )
+
+        unknown = self.store.in_state(
+            state.UNKNOWN, updated_before=now - UNKNOWN_GRACE, limit=POLL_LIMIT, poll_order=True
+        )
+        accepted = self.store.in_state(
+            state.ACCEPTED, updated_before=now, limit=POLL_LIMIT, poll_order=True
+        )
+        if self.store.poll_first() == state.ACCEPTED:
+            groups = ((state.ACCEPTED, accepted), (state.UNKNOWN, unknown))
+        else:
+            groups = ((state.UNKNOWN, unknown), (state.ACCEPTED, accepted))
+        for pair in zip_longest(groups[0][1], groups[1][1]):
+            for (current, _), message in zip(groups, pair, strict=True):
+                if message is None:
+                    continue
+                if not can_poll():
+                    break
+                if not self.store.record_poll(message, current):
+                    continue
+                polls += 1
+                status = self.email.status(message.operation_id)
+                if current == state.UNKNOWN:
+                    poll_unknown(message, status)
+                else:
+                    poll_accepted(message, status)
+            if not can_poll():
+                break
+        escalated = self.store.escalate_submitted(
+            before=now - SUBMISSION_CONFIRMATION_LIMIT,
+            now=self.now(),
+            actor=self.actor,
+            limit=ESCALATION_BATCH,
+        )
+        if escalated:
+            self.counts[str(state.RECONCILIATION_REQUIRED)] += escalated
         for message in self.store.in_state(state.SUBMITTED, updated_before=now, limit=POLL_LIMIT):
             report_unconfirmed(message)
 
     def alert_administrators(self) -> bool:
         """Email the administrators about a backlog, at most once in each cooldown."""
-        count, oldest = self.store.unresolved_delivery_backlog()
         now = self.now()
+        count, oldest = self.store.unresolved_delivery_backlog(
+            submitted_before=now - SUBMISSION_CONFIRMATION_LIMIT
+        )
         minutes = int((now - oldest).total_seconds() // 60) if oldest else 0
         if not should_alert_dlq(count, Decimal(max(minutes, 0)), self.policy):
             return False

@@ -163,6 +163,12 @@ CREATE TABLE kpi.notification (
     INDEX ix_notification_subscription (subscription_id, created_at)
 );
 GO
+IF COL_LENGTH('kpi.notification', 'status_poll_order') IS NULL
+    ALTER TABLE kpi.notification ADD status_poll_order bigint NULL;
+GO
+IF OBJECT_ID('kpi.notification_poll_sequence', 'SO') IS NULL
+    EXEC('CREATE SEQUENCE kpi.notification_poll_sequence AS bigint START WITH 1 INCREMENT BY 1');
+GO
 -- Append-only history of every email decision, including discarded ones.
 IF OBJECT_ID('kpi.notification_log') IS NULL
 CREATE TABLE kpi.notification_log (
@@ -263,6 +269,7 @@ GRANT INSERT, UPDATE ON kpi.publication TO kpi_job;
 GRANT INSERT ON kpi.anomaly TO kpi_job;
 GRANT UPDATE ON kpi.anomaly (context, superseded_at) TO kpi_job;
 GRANT INSERT, UPDATE ON kpi.notification TO kpi_job;
+GRANT UPDATE ON OBJECT::kpi.notification_poll_sequence TO kpi_job;
 GRANT INSERT ON kpi.notification_log TO kpi_job;
 GRANT INSERT ON kpi.audit_log TO kpi_job;
 GRANT INSERT ON kpi.detection_run TO kpi_job;

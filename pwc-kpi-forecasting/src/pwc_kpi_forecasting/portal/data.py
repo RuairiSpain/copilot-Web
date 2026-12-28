@@ -355,29 +355,38 @@ class PortalData:
 
     # --- Operators ---------------------------------------------------------------------
 
-    def delivery(self, limit: int) -> dict[str, Any]:
+    def delivery(self, limit: int, *, after: tuple[datetime, UUID] | None = None) -> dict[str, Any]:
         """Dead letters and counts. An operator sees who misses what, but no figures."""
         states = self.store.query(
             """
             SELECT state, COUNT(*) FROM kpi.notification
             WHERE created_at > DATEADD(day, -30, SYSUTCDATETIME())
-                OR state IN ('dead_lettered', 'reconciliation_required')
+                OR state IN ('dead_lettered', 'reconciliation_required', 'submitted')
             GROUP BY state ORDER BY state
             """
         )
         letters = self.store.dead_letters(limit)
-        reconciliations = self.store.reconciliations(limit)
+        reconciliations = self.store.reconciliations(limit + 1, after=after)
+        page = reconciliations[:limit]
+        next_cursor = None
+        if len(reconciliations) > limit:
+            last = page[-1]
+            next_cursor = {
+                "after_since": last.since.isoformat(timespec="milliseconds"),
+                "after_id": str(last.notification_id),
+            }
         return {
             "states": {row[0]: row[1] for row in states},
+            "reconciliation_next": next_cursor,
             "reconciliations": [
                 {
                     "id": str(item.notification_id),
                     "operation_id": str(item.operation_id) if item.operation_id else None,
                     "current_recipient": item.recipient,
                     "error": item.last_error,
-                    "since": item.since.isoformat(timespec="seconds"),
+                    "since": item.since.isoformat(timespec="milliseconds"),
                 }
-                for item in reconciliations
+                for item in page
             ],
             "dead_letters": [
                 {

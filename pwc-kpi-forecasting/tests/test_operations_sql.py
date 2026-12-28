@@ -145,6 +145,17 @@ def world(database):
     return World(database)
 
 
+def test_schema_adds_poll_rotation_to_existing_outbox(world):
+    world.person()
+    world.detect()
+    with world.admin.transaction() as cursor:
+        cursor.execute("ALTER TABLE kpi.notification DROP COLUMN status_poll_order")
+    world.admin.apply_schema()
+    world.admin.apply_schema()
+    assert world.admin.query("SELECT COUNT(*) FROM kpi.notification")[0][0] == 1
+    assert world.store.poll_first() == DeliveryState.UNKNOWN
+
+
 def test_publication_replaces_only_what_the_portal_shows(world):
     count = world.admin.query("SELECT COUNT(*) FROM kpi.series_point")[0][0]
     assert count == len(world.points)
@@ -276,6 +287,107 @@ def test_aged_ambiguous_submission_is_escalated_without_resend(world):
     result = world.courier().run()
     assert result["submitted"] == 1
     assert len(world.sent) == 1
+
+
+def test_polling_rotates_unknown_and_accepted_across_passes(world):
+    for _ in range(17):
+        world.person()
+    world.detect()
+    ids = [row[0] for row in world.admin.query("SELECT notification_id FROM kpi.notification")]
+    with world.admin.transaction() as cursor:
+        for index, identifier in enumerate(ids):
+            cursor.execute(
+                """UPDATE kpi.notification SET state = ?, operation_id = NEWID(), updated_at = ?
+                   WHERE notification_id = ?""",
+                (
+                    "provider_submission_unknown" if index < 15 else "accepted",
+                    (world.now - timedelta(minutes=2)).replace(tzinfo=None),
+                    str(identifier),
+                ),
+            )
+    polled = []
+
+    def status(operation):
+        polled.append(operation)
+        return "unavailable"
+
+    world.status = status
+    courier = world.courier()
+    courier.confirm()
+    courier.confirm()
+    assert len(polled) == 20
+    assert len(set(polled)) == 17
+    accepted = {
+        row[0]
+        for row in world.admin.query(
+            "SELECT operation_id FROM kpi.notification WHERE state = 'accepted'"
+        )
+    }
+    assert {str(operation).lower() for operation in accepted}.issubset(
+        {str(operation) for operation in polled}
+    )
+
+
+def test_one_poll_slot_alternates_states_across_courier_runs(world):
+    world.person()
+    world.person()
+    world.detect()
+    ids = [row[0] for row in world.admin.query("SELECT notification_id FROM kpi.notification")]
+    with world.admin.transaction() as cursor:
+        for state, identifier in zip(("provider_submission_unknown", "accepted"), ids, strict=True):
+            cursor.execute(
+                """UPDATE kpi.notification SET state = ?, operation_id = NEWID(), updated_at = ?
+                   WHERE notification_id = ?""",
+                (state, (world.now - timedelta(minutes=2)).replace(tzinfo=None), str(identifier)),
+            )
+    polled = []
+
+    def slow_status(operation):
+        polled.append(operation)
+        world.now += timedelta(seconds=5)
+        return "unavailable"
+
+    world.status = slow_status
+    world.courier(budget=10).confirm()
+    world.courier(budget=10).confirm()
+    assert len(polled) == len(set(polled)) == 2
+    assert (
+        world.admin.query(
+            "SELECT COUNT(*) FROM kpi.notification WHERE status_poll_order IS NOT NULL"
+        )[0][0]
+        == 2
+    )
+
+
+def test_aged_submitted_are_alerted_and_escalated_in_bulk(world):
+    for _ in range(25):
+        world.person()
+    world.detect()
+    before = world.now - timedelta(hours=25)
+    with world.admin.transaction() as cursor:
+        cursor.execute(
+            "UPDATE kpi.notification SET state = 'submitted', "
+            "operation_id = NEWID(), updated_at = ?",
+            (before.replace(tzinfo=None),),
+        )
+    assert (
+        world.store.unresolved_delivery_backlog(submitted_before=world.now - timedelta(hours=24))[0]
+        == 25
+    )
+    assert world.courier().alert_administrators()
+    result = world.courier().run()
+    assert result["reconciliation_required"] == 25
+    assert world.store.reconciliation_backlog()[0] == 25
+    assert (
+        world.store.unresolved_delivery_backlog(submitted_before=world.now - timedelta(hours=24))[1]
+        == before
+    )
+    assert (
+        world.admin.query(
+            "SELECT COUNT(*) FROM kpi.notification_log WHERE new_state = 'reconciliation_required'"
+        )[0][0]
+        == 25
+    )
 
 
 def test_reconciliation_backlog_is_retained_without_unsafe_resolution(world):

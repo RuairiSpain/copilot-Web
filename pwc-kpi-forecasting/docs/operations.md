@@ -57,18 +57,27 @@ percentages and no names. Text with new numbers, links or markup is discarded, a
 | Discarded | An administrator gave up. The missed notification stays in the log |
 
 Administrators are emailed when the combined dead-letter and reconciliation backlog exceeds
-`dlq_count_threshold`, or its oldest item reaches `dlq_oldest_age_minutes`. This email uses the
+`dlq_count_threshold`, or its oldest item reaches `dlq_oldest_age_minutes`. The count also
+includes submitted records awaiting escalation after 24 hours. This email uses the
 same provider and is not an independent failure alert; an independent Fabric pipeline-failure
 monitor is not implemented.
 
 The operator-only *Dead letters* page lists unconfirmed submissions and their provider operation
-IDs. The displayed address is the user's current address, not a recorded submitted recipient.
+IDs, with navigation to later reconciliation pages. This is a live list, not a snapshot; restart
+at the first page to see newly added earlier entries. The displayed address is the user's current
+address, not a recorded submitted recipient.
 The system has no verified recipient-delivery reports or evidence-backed resolution workflow:
 do not treat submission as delivery or retry an ambiguous submission. Preserve externally obtained
 provider evidence for future investigation; neither submitted nor reconciliation records are
 purged by notification retention. A missing provider operation does not prove that the original
 send did not occur and is escalated without resending. Provider-operation polling is bounded and
-may defer items to a later run; no recipient-delivery status can be obtained from that polling.
+rotates between unknown and accepted operations, and by last poll within each state. It may defer
+items to a later run; no recipient-delivery status can be obtained from that polling. Each
+confirmation pass escalates at most 1,000 aged submissions oldest first, with the remainder
+included in alerts but not listed individually until escalated. An arrival rate above processing
+capacity can delay that listing indefinitely. Concurrent couriers can poll the same operation.
+Apply the updated SQL schema before deploying the new courier; the poll rotation column is added
+idempotently.
 Any future resolution needs authenticated provider delivery evidence, correlation to the
 immutable submitted recipient and operation, an auditable operator decision, and deployed
 end-to-end validation. None of these is currently provided by this workflow.
