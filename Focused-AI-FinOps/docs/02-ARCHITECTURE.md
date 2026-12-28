@@ -77,8 +77,10 @@ policy; no collection writer has been tested against it.
 
 The separate approver identity has permission to overwrite and delete approved
 data: the template does **not** implement independent human approval, content
-validation, immutable approved snapshots, approval records, copy orchestration,
-or an audit service. Approval and transfer must be implemented and
+validation, immutable approved snapshots, approval-record storage,
+or an audit service. An experimental single-artifact transfer helper is
+described below, but is not deployed or an enforced approval boundary.
+Approval and transfer must be implemented and
 independently verified before customer data moves. For Fabric, separately
 configure a supported connection principal and a narrowly scoped
 [trusted-workspace access rule](https://learn.microsoft.com/en-us/fabric/security/security-trusted-workspace-access)
@@ -99,6 +101,56 @@ budgets, policy, identity ownership, recovery and security review.
 [Azure Storage RBAC](https://learn.microsoft.com/en-us/azure/storage/blobs/assign-azure-role-data-access)
 and [Shared Key restrictions](https://learn.microsoft.com/en-us/azure/storage/common/shared-key-authorization-prevent)
 describe the underlying platform controls and their limitations.
+
+### Experimental approval-bound artifact transfer
+
+`transfer_approved_artifact` reads a bounded approval record from a separately
+configured authority container, reads the exact ETag-pinned incoming artifact,
+checks its byte length and SHA-256 digest, rechecks the approval ETag and
+validity interval, then conditionally creates one approved JSON blob. Existing
+output is accepted only when its bytes match. Authority, incoming and
+destination must be in three different storage accounts. Operators must
+independently ensure the destination account is also distinct from every
+collection and mapping account.
+The helper takes separate tokens for authority, incoming and destination, but
+different token strings do not prove different principals or permissions.
+
+The immutable authority record is stored at `decisions/{approval_id}.json` and
+has exactly these fields: `schema` (`curated-approval/v1`), `decision`
+(`approved`), `approval_id`, `candidate_id`, `candidate_account`,
+`candidate_container`, `candidate_etag`, `candidate_sha256`,
+`candidate_bytes`, `destination_account`, `destination_container`,
+`valid_from` and `expires_at`. IDs are canonical non-nil UUIDs; the digest is
+lowercase SHA-256 hex, the byte count is 1 through 16 MiB, and timestamps use
+UTC `YYYY-MM-DDTHH:MM:SSZ` with an exclusive end. The candidate must reside at
+`handoff/{candidate_id}.json`; output is
+`approved/{approval_id}.json`. The supplied configuration and both IDs must
+match the independently stored record. The clock must be synchronized;
+validity is checked before submission, not atomically with the Blob write.
+Uploads can finish after expiry, with no guaranteed upper bound on the delay.
+
+**This is not authorization or content validation.** A separate trusted
+authority must inspect and approve the exact minimized bytes, create and
+protect the record, and be independent of the transfer identity. Lock and
+verify suitable immutable retention for approval records and approved output;
+restrict transfer credentials to read-only authority and incoming access and
+create/read access to approved output. Prevent inherited, management-plane,
+SAS, ACL and identity-attachment bypasses. The current template does not
+provision the authority store, immutable approved output, those identities or
+networks, and its approver can delete or overwrite approved blobs. A record
+field, hash, ETag or caller token does not establish human approval or RBAC.
+Approval records and digests are potentially sensitive metadata and must stay
+within the collection/approval boundary.
+Mutable approval records can change between the final check and write;
+revocation and atomic cancellation are not implemented. Use an independently
+approved short validity policy and do not rely on expiration for immediate
+revocation. `reconcile_approved_artifact` reads the current approval and
+destination bytes without writing, even after expiry. A match does not prove
+who wrote the artifact, when it was written, or that its transfer was
+authorized. After expiry the transfer helper will not retry a write. Audit and
+data-retention policy are external. The helper moves one bounded `.json`-named blob as opaque bytes; it does not
+validate JSON syntax. It does not move a Delta table or perform multi-table
+Fabric publication and has not been tested against live Azure.
 
 ## 2. Source adapters
 

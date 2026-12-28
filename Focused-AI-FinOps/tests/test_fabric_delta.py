@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from datetime import date
 from decimal import Decimal
@@ -6,11 +7,112 @@ from decimal import Decimal
 import pytest
 
 from unified_ai_finops.fabric_delta import (
+    DIMENSIONS,
+    _parse_curated_jsonl_record,
     aggregate_curated_usage,
     prepare_powerbi_reporting,
+    stage_approved_jsonl,
+    stage_approved_jsonl_batch,
     stage_delta_aggregate,
     upgrade_legacy_curated_frame,
 )
+
+
+def curated_jsonl_row():
+    row = dict.fromkeys((*DIMENSIONS, "quantity"))
+    row.update(
+        tenant_key="tenant",
+        resource_key="resource",
+        owner_kind="unknown",
+        allocation_status="unallocated",
+        source="foundry",
+        series_key="series",
+        grain="request",
+        usage_date="2026-12-01",
+        measure_kind="usage",
+        measure="input_tokens",
+        unit="token",
+        quantity="3",
+    )
+    return row
+
+
+def test_curated_jsonl_requires_exact_strings_and_preserves_decimal():
+    row = curated_jsonl_row()
+    parsed = _parse_curated_jsonl_record(json.dumps(row))
+    assert parsed[-1] == Decimal(3)
+    assert parsed[DIMENSIONS.index("usage_date")] == date(2026, 12, 1)
+    row["quantity"] = None
+    assert _parse_curated_jsonl_record(json.dumps(row))[-1] is None
+
+    for quantity in (3, -1, True, float("nan"), "1e2", "0.0000000000001", "1" * 27):
+        row["quantity"] = quantity
+        with pytest.raises(ValueError, match="invalid curated JSONL"):
+            _parse_curated_jsonl_record(json.dumps(row))
+    quantity = "9" * 26 + ".123456789012"
+    row["quantity"] = quantity
+    assert _parse_curated_jsonl_record(json.dumps(row))[-1] == Decimal(quantity)
+    row["quantity"] = "3"
+    row["unexpected"] = "private"
+    with pytest.raises(ValueError, match="invalid curated JSONL"):
+        _parse_curated_jsonl_record(json.dumps(row))
+    row.pop("unexpected")
+    encoded = json.dumps(row)
+    with pytest.raises(ValueError, match="invalid curated JSONL"):
+        _parse_curated_jsonl_record(encoded[:-1] + ', "source":"github"}')
+    row["usage_date"] = "20261201"
+    with pytest.raises(ValueError, match="invalid curated JSONL"):
+        _parse_curated_jsonl_record(json.dumps(row))
+    row["usage_date"] = "2026-12-01"
+    for invalid in ("\ud800", "\t", "x" * 257):
+        row["resource_key"] = invalid
+        with pytest.raises(ValueError, match="invalid curated JSONL"):
+            _parse_curated_jsonl_record(json.dumps(row))
+
+
+def test_jsonl_staging_checks_expected_file_before_spark_access(tmp_path):
+    source = str(tmp_path / "00000000-0000-0000-0000-000000000001.json")
+    with pytest.raises(ValueError, match="trusted configuration"):
+        stage_approved_jsonl(
+            spark=None,
+            approved_path=source,
+            expected_approved_path=source + "x",
+            output_path="/out",
+        )
+    with pytest.raises(ValueError, match="canonical non-nil UUID"):
+        stage_approved_jsonl(
+            spark=None,
+            approved_path=str(tmp_path / "not-uuid.json"),
+            expected_approved_path=str(tmp_path / "not-uuid.json"),
+            output_path="/out",
+        )
+    for segment in ("*", "[abc]", "{a,b}"):
+        globbed = str(tmp_path / segment / "00000000-0000-0000-0000-000000000001.json")
+        with pytest.raises(ValueError, match="glob metacharacters"):
+            stage_approved_jsonl(
+                spark=None,
+                approved_path=globbed,
+                expected_approved_path=globbed,
+                output_path="/out",
+            )
+    with pytest.raises(ValueError, match="paths must be distinct"):
+        stage_approved_jsonl_batch(
+            spark=None,
+            approved_paths=(source, source),
+            expected_approved_paths=(source, source),
+            output_path="/out",
+        )
+    original = tmp_path / "00000000-0000-0000-0000-000000000001.json"
+    alias = tmp_path / "00000000-0000-0000-0000-000000000002.json"
+    original.write_text("{}", encoding="utf-8")
+    alias.symlink_to(original)
+    with pytest.raises(ValueError, match="paths must be distinct"):
+        stage_approved_jsonl_batch(
+            spark=None,
+            approved_paths=(str(original), str(alias)),
+            expected_approved_paths=(str(original), str(alias)),
+            output_path="/out",
+        )
 
 
 @pytest.fixture(scope="module")

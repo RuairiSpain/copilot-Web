@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from threading import Barrier, Event, Lock
 
 import pytest
 
@@ -135,4 +136,58 @@ def test_detailed_category_is_selected_per_scope_before_request():
             ],
             lambda _: pytest.fail("must reject before requesting credentials"),
             fetch,
+        )
+
+
+def test_parallel_tenants_are_bounded_serial_per_tenant_and_ordered():
+    first_pair = Barrier(2, timeout=5)
+    tenant_a_first_finished = Event()
+    tenant_a_lock = Lock()
+    a_first = RESOURCE + "-a1"
+    b_first = RESOURCE + "-b1"
+    a_second = RESOURCE + "-a2"
+    scopes = [
+        FoundryScope(TENANT_A, WORKSPACE, (a_first,)),
+        FoundryScope(TENANT_B, WORKSPACE, (b_first,)),
+        FoundryScope(TENANT_A, WORKSPACE, (a_second,)),
+    ]
+
+    def fetch(**kwargs):
+        resource = kwargs["resource_ids"][0]
+        is_tenant_a = kwargs["token"] == TENANT_A
+        if is_tenant_a:
+            assert tenant_a_lock.acquire(blocking=False)
+        try:
+            if resource in (a_first, b_first):
+                first_pair.wait()
+            if resource == a_second:
+                assert tenant_a_first_finished.is_set()
+            if resource == a_first:
+                tenant_a_first_finished.set()
+            return [{"resource": resource}]
+        finally:
+            if is_tenant_a:
+                tenant_a_lock.release()
+
+    results = collect_scopes(
+        scopes=scopes,
+        start=NOW,
+        end=NOW + timedelta(hours=1),
+        token_for_tenant=lambda tenant: tenant,
+        fetch=fetch,
+        max_parallel_tenants=2,
+    )
+    assert [result.rows[0]["resource"] for result in results] == [a_first, b_first, a_second]
+
+
+@pytest.mark.parametrize("workers", [0, 9, True, 1.5])
+def test_invalid_parallel_tenant_limit_fails_before_credentials(workers):
+    with pytest.raises(ValueError, match="max_parallel_tenants"):
+        collect_scopes(
+            scopes=[FoundryScope(TENANT_A, WORKSPACE, (RESOURCE,))],
+            start=NOW,
+            end=NOW + timedelta(hours=1),
+            token_for_tenant=lambda _: pytest.fail("must not request credentials"),
+            fetch=lambda **_: pytest.fail("must not fetch"),
+            max_parallel_tenants=workers,
         )

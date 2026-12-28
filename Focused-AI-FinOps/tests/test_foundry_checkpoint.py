@@ -158,6 +158,22 @@ def test_scope_and_window_are_revalidated_before_storage(tmp_path):
         ledger.read_inline(ARTIFACT)
 
 
+def test_future_foundry_window_cannot_be_recorded_as_complete(tmp_path):
+    ledger = SnapshotLedger(tmp_path / "ledger.db")
+    start = datetime.now(UTC) + timedelta(days=2)
+    original = result()
+    future = replace(
+        original,
+        start=start,
+        end=start + timedelta(hours=1),
+        rows=(dict(original.rows[0], TimeGenerated=start.isoformat()),),
+    )
+    with pytest.raises(ValueError, match="window"):
+        record_foundry_scope(ledger, future, artifact_id=ARTIFACT, revision=1)
+    with pytest.raises(KeyError):
+        ledger.read_inline(ARTIFACT)
+
+
 def test_stable_partition_normalizes_scope_but_not_tenants(tmp_path):
     ledger = SnapshotLedger(tmp_path / "ledger.db")
     original = result()

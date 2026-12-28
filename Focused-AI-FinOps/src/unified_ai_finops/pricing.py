@@ -3,13 +3,31 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from typing import Literal
 
 from .models import RetailRate, UsageObservation
 
 Category = Literal["input", "cache_read", "cache_write", "output"]
 InputMetering = Literal["inclusive", "separate_cache"]
+
+
+def _calculation_context() -> Context:
+    return Context(
+        prec=50,
+        rounding=ROUND_HALF_EVEN,
+        Emin=-999999,
+        Emax=999999,
+        traps=[InvalidOperation, DivisionByZero, Overflow],
+    )
 
 
 @dataclass(frozen=True)
@@ -64,7 +82,7 @@ def estimate_category(
     if len(matches) != 1:
         return None, "rate_ambiguous"
     rate = matches[0]
-    with localcontext(prec=50, rounding=ROUND_HALF_EVEN):
+    with localcontext(_calculation_context()):
         return Decimal(quantity) * rate.amount / Decimal(rate.tokens_per_unit), rate.rate_id
 
 
@@ -140,7 +158,7 @@ def estimate_foundry_showback(
                 )
             )
     known_amounts = [line.amount_usd for line in lines if line.amount_usd is not None]
-    with localcontext(prec=50, rounding=ROUND_HALF_EVEN):
+    with localcontext(_calculation_context()):
         subtotal = sum(known_amounts, start=Decimal(0)) if known_amounts else None
     return ShowbackEstimate(
         snapshot_id=snapshot_id,

@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 import posixpath
 import re
+from collections.abc import Sequence
+from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from uuid import UUID
+
+from .ledger import MAX_INLINE_ARTIFACT_BYTES
 
 if TYPE_CHECKING:
     from pyspark.sql import DataFrame, SparkSession
@@ -34,6 +40,54 @@ DIMENSIONS = (
     "rate_snapshot_key",
     "pricing_method",
 )
+
+MAX_CURATED_JSONL_RECORD_BYTES = 64 * 1024
+MAX_APPROVED_ARTIFACTS_PER_BATCH = 1000
+_JSONL_QUANTITY = re.compile(r"(?:0|[1-9][0-9]{0,25})(?:\.[0-9]{1,12})?\Z")
+
+
+def _parse_curated_jsonl_record(text: str) -> tuple[object, ...]:
+    """Decode one exact, minimized JSONL row without numeric coercion."""
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate key")
+            result[key] = value
+        return result
+
+    try:
+        if (
+            not isinstance(text, str)
+            or not text
+            or len(text.encode("utf-8")) > MAX_CURATED_JSONL_RECORD_BYTES
+            or "\ufffd" in text
+        ):
+            raise ValueError("invalid text")
+        value = json.loads(text, object_pairs_hook=unique_object)
+        if not isinstance(value, dict) or set(value) != {*DIMENSIONS, "quantity"}:
+            raise ValueError("invalid columns")
+        for item in value.values():
+            if item is not None and (
+                not isinstance(item, str)
+                or len(item) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in item)
+            ):
+                raise ValueError("invalid string")
+            if isinstance(item, str):
+                item.encode("utf-8")
+        day = date.fromisoformat(value["usage_date"])
+        if day.isoformat() != value["usage_date"]:
+            raise ValueError("invalid date")
+        quantity = value["quantity"]
+        if quantity is not None and not _JSONL_QUANTITY.fullmatch(quantity):
+            raise ValueError("invalid quantity")
+        return tuple(day if name == "usage_date" else value[name] for name in DIMENSIONS) + (
+            Decimal(quantity) if quantity is not None else None,
+        )
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise ValueError("invalid curated JSONL record") from None
 
 
 def upgrade_legacy_curated_frame(frame: DataFrame) -> DataFrame:
@@ -78,14 +132,7 @@ def upgrade_legacy_curated_frame(frame: DataFrame) -> DataFrame:
     return upgraded
 
 
-def aggregate_curated_usage(frame: DataFrame) -> DataFrame:
-    """Validate and aggregate curated measures, retaining unknown-value coverage.
-
-    The caller must supply a stable, complete, deduplicated and authorized input
-    snapshot with the exact schema documented in docs/05-FABRIC-SNAPSHOT-
-    VERTICAL-SLICE.md. Validation executes Spark actions and raises on invalid
-    input. Output is a lazy DataFrame; this function never writes it.
-    """
+def _validate_curated_frame(frame: DataFrame) -> None:
     from pyspark.sql import functions as F
     from pyspark.sql.types import DateType, DecimalType, StringType
 
@@ -196,6 +243,18 @@ def aggregate_curated_usage(frame: DataFrame) -> DataFrame:
     if frame.where(invalid).limit(1).count():
         raise ValueError("invalid curated measure row")
 
+
+def aggregate_curated_usage(frame: DataFrame) -> DataFrame:
+    """Validate and aggregate curated measures, retaining unknown-value coverage.
+
+    The caller must supply a stable, complete, deduplicated and authorized input
+    snapshot with the exact schema documented in docs/05-FABRIC-SNAPSHOT-
+    VERTICAL-SLICE.md. Validation executes Spark actions and raises on invalid
+    input. Output is a lazy DataFrame; this function never writes it.
+    """
+    from pyspark.sql import functions as F
+
+    _validate_curated_frame(frame)
     result = (
         frame.groupBy(*DIMENSIONS)
         .agg(
@@ -357,6 +416,124 @@ def _validate_disjoint_paths(input_path: str, output_path: str) -> None:
         or output_key.startswith(input_key.rstrip("/") + "/")
     ):
         raise ValueError("input and output storage paths must not overlap")
+
+
+def _spark_observed_path(path: str) -> tuple[str, str]:
+    parsed = urlsplit(path)
+    if parsed.query or parsed.fragment:
+        raise ValueError("invalid observed artifact path")
+    decoded = unquote(parsed.path, encoding="utf-8", errors="strict")
+    if parsed.scheme:
+        return _storage_path(f"{parsed.scheme}://{parsed.netloc}{decoded}")
+    return _storage_path(decoded)
+
+
+def stage_approved_jsonl(
+    *,
+    spark: SparkSession,
+    approved_path: str,
+    expected_approved_path: str,
+    output_path: str,
+) -> None:
+    """Stage one independently approved immutable JSONL artifact as curated Delta."""
+    stage_approved_jsonl_batch(
+        spark=spark,
+        approved_paths=(approved_path,),
+        expected_approved_paths=(expected_approved_path,),
+        output_path=output_path,
+    )
+
+
+def stage_approved_jsonl_batch(
+    *,
+    spark: SparkSession,
+    approved_paths: Sequence[str],
+    expected_approved_paths: Sequence[str],
+    output_path: str,
+) -> None:
+    """Stage independently approved immutable JSONL artifacts as curated Delta.
+
+    All input paths must be trusted, individually approved and immutable. The
+    caller must also establish that records across artifacts do not overlap.
+    The expected path must come from trusted configuration, not from the
+    artifact. Approval, immutability, physical isolation, source completeness,
+    deduplication and data minimization are enforced outside this function.
+    """
+    if isinstance(approved_paths, (str, bytes)) or isinstance(
+        expected_approved_paths, (str, bytes)
+    ):
+        raise TypeError("approved paths must be sequences, not strings")
+    paths = tuple(approved_paths)
+    if not 1 <= len(paths) <= MAX_APPROVED_ARTIFACTS_PER_BATCH:
+        raise ValueError("batch must contain between 1 and 1000 approved artifacts")
+    if paths != tuple(expected_approved_paths):
+        raise ValueError("approved artifact paths do not match trusted configuration")
+    artifact_ids: set[UUID] = set()
+    locations: set[tuple[str, str]] = set()
+    for approved_path in paths:
+        _validate_disjoint_paths(approved_path, output_path)
+        if any(char in approved_path for char in "*[]{},"):
+            raise ValueError("approved artifact path cannot contain glob metacharacters")
+        location = _storage_path(approved_path)
+        if location in locations:
+            raise ValueError("approved artifact paths must be distinct")
+        locations.add(location)
+        filename = posixpath.basename(urlsplit(approved_path).path)
+        try:
+            if not filename.endswith(".json"):
+                raise ValueError("invalid suffix")
+            artifact_id = UUID(filename.removesuffix(".json"))
+            if artifact_id.int == 0 or f"{artifact_id}.json" != filename:
+                raise ValueError("invalid artifact ID")
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError(
+                "approved artifact filename must be a canonical non-nil UUID"
+            ) from None
+        if artifact_id in artifact_ids:
+            raise ValueError("approved artifact IDs must be unique")
+        artifact_ids.add(artifact_id)
+    from pyspark.sql import functions as F
+    from pyspark.sql.types import DateType, DecimalType, StringType, StructField, StructType
+
+    schema = StructType(
+        [
+            StructField(name, DateType() if name == "usage_date" else StringType(), True)
+            for name in DIMENSIONS
+        ]
+        + [StructField("quantity", DecimalType(38, 12), True)]
+    )
+    configuration = spark.sparkContext._jsc.hadoopConfiguration()
+    for path in paths:
+        hadoop_path = spark.sparkContext._jvm.org.apache.hadoop.fs.Path(path)
+        status = hadoop_path.getFileSystem(configuration).getFileStatus(hadoop_path)
+        if not status.isFile() or not 1 <= status.getLen() <= MAX_INLINE_ARTIFACT_BYTES:
+            raise ValueError("each approved artifact must be a nonempty file of at most 16 MiB")
+    lines = (
+        spark.read.option("ignoreMissingFiles", "false")
+        .option("ignoreCorruptFiles", "false")
+        .text(list(paths))
+    )
+    tagged_lines = lines.select(F.col("value"), F.input_file_name().alias("_source_path"))
+    observed = tagged_lines.select("_source_path").distinct().limit(len(paths) + 1)
+    if {_spark_observed_path(row["_source_path"]) for row in observed.collect()} != locations:
+        raise ValueError("approved artifact batch has missing or unexpected input files")
+    tagged_schema = StructType([StructField("_source_path", StringType(), False), *schema.fields])
+    tagged = spark.createDataFrame(
+        tagged_lines.rdd.map(
+            lambda row: (
+                _spark_observed_path(row["_source_path"]),
+                *_parse_curated_jsonl_record(row.value),
+            )
+        ),
+        tagged_schema,
+    )
+    if tagged.groupBy(*DIMENSIONS).count().where(F.col("count") > 1).limit(1).count():
+        raise ValueError("duplicate curated records share a dimension tuple")
+    curated = tagged.drop("_source_path")
+    if curated.limit(1).count() == 0:
+        raise ValueError("approved artifact contains no curated records")
+    _validate_curated_frame(curated)
+    curated.write.format("delta").mode("errorifexists").save(output_path)
 
 
 def stage_delta_aggregate(

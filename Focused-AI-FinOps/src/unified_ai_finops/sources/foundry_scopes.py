@@ -1,6 +1,7 @@
 """Partition Foundry collection by explicitly configured tenant and workspace."""
 
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
@@ -35,8 +36,15 @@ def collect_scopes(
     end: datetime,
     token_for_tenant: Callable[[str], str],
     fetch: Callable[..., list[dict[str, object]]] = fetch_partitioned_diagnostics,
+    max_parallel_tenants: int = 1,
 ) -> tuple[ScopeResult, ...]:
-    """Collect independently without treating configuration as authorization."""
+    """Collect independently without treating configuration as authorization.
+
+    Optional concurrency is local to this process and serializes scopes within
+    each tenant. Callbacks must be thread-safe when concurrency exceeds one.
+    """
+    if type(max_parallel_tenants) is not int or not 1 <= max_parallel_tenants <= 8:
+        raise ValueError("max_parallel_tenants must be an integer from 1 to 8")
     seen: set[str] = set()
     canonical: list[FoundryScope] = []
     for scope in scopes:
@@ -71,8 +79,8 @@ def collect_scopes(
     if start.astimezone(UTC) >= end.astimezone(UTC):
         raise ValueError("the query window must be timezone-aware and nonempty")
     start, end = start.astimezone(UTC), end.astimezone(UTC)
-    results: list[ScopeResult] = []
-    for scope in canonical:
+
+    def collect_one(scope: FoundryScope) -> ScopeResult:
         try:
             token = token_for_tenant(scope.tenant_id)
             rows = fetch(
@@ -85,11 +93,28 @@ def collect_scopes(
                 category=scope.category,
             )
         except (PermissionError, SourceDeniedError):
-            results.append(ScopeResult(scope, start, end, "denied", ()))
+            return ScopeResult(scope, start, end, "denied", ())
         except SourceIncompleteError:
-            results.append(ScopeResult(scope, start, end, "incomplete", ()))
+            return ScopeResult(scope, start, end, "incomplete", ())
         except (SourceError, TimeoutError, ConnectionError):
-            results.append(ScopeResult(scope, start, end, "failed", ()))
-        else:
-            results.append(ScopeResult(scope, start, end, "complete", tuple(rows)))
-    return tuple(results)
+            return ScopeResult(scope, start, end, "failed", ())
+        return ScopeResult(scope, start, end, "complete", tuple(rows))
+
+    if max_parallel_tenants == 1:
+        return tuple(collect_one(scope) for scope in canonical)
+
+    groups: dict[str, list[tuple[int, FoundryScope]]] = {}
+    for index, scope in enumerate(canonical):
+        groups.setdefault(scope.tenant_id, []).append((index, scope))
+
+    def collect_tenant(group: list[tuple[int, FoundryScope]]) -> list[tuple[int, ScopeResult]]:
+        return [(index, collect_one(scope)) for index, scope in group]
+
+    ordered_groups = list(groups.values())
+    completed: dict[int, ScopeResult] = {}
+    with ThreadPoolExecutor(max_workers=max_parallel_tenants) as pool:
+        for offset in range(0, len(ordered_groups), max_parallel_tenants):
+            batch = ordered_groups[offset : offset + max_parallel_tenants]
+            for tenant_results in pool.map(collect_tenant, batch):
+                completed.update(tenant_results)
+    return tuple(completed[index] for index in range(len(canonical)))

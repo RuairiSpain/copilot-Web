@@ -38,7 +38,7 @@ def _validate_result(result: ScopeResult) -> ScopeResult:
     if result.start.utcoffset() is None or result.end.utcoffset() is None:
         raise ValueError("the query window must be timezone-aware and nonempty")
     start, end = result.start.astimezone(UTC), result.end.astimezone(UTC)
-    if start >= end:
+    if start >= end or end > datetime.now(UTC):
         raise ValueError("the query window must be timezone-aware and nonempty")
 
     columns = COLUMNS if scope.category == "RequestResponse" else DETAILED_COLUMNS
@@ -122,10 +122,9 @@ def _encode_result(validated: ScopeResult) -> bytes:
     )
 
 
-def read_foundry_scope(ledger: SnapshotLedger, artifact_id: str) -> ScopeResult:
-    """Read a local Foundry snapshot and check its contents against ledger metadata."""
+def _decode_result(payload: bytes) -> ScopeResult:
     try:
-        envelope = json.loads(ledger.read_inline(artifact_id))
+        envelope = json.loads(payload)
         if (
             not isinstance(envelope, dict)
             or set(envelope) != {"schema", "scope", "start", "end", "rows"}
@@ -154,7 +153,12 @@ def read_foundry_scope(ledger: SnapshotLedger, artifact_id: str) -> ScopeResult:
         )
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError, KeyError):
         raise ValueError("invalid Foundry snapshot envelope") from None
-    validated = _validate_result(result)
+    return _validate_result(result)
+
+
+def read_foundry_scope(ledger: SnapshotLedger, artifact_id: str) -> ScopeResult:
+    """Read a local Foundry snapshot and check its contents against ledger metadata."""
+    validated = _decode_result(ledger.read_inline(artifact_id))
     snapshot = ledger.get(artifact_id)
     if snapshot != _snapshot_for(validated, artifact_id, snapshot.revision):
         raise ValueError("Foundry snapshot metadata does not match artifact")

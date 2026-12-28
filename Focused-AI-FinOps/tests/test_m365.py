@@ -30,6 +30,24 @@ def test_beta_and_person_level_access_require_independent_approval():
         fetch(lambda *_: None, approved_person_level=False)
 
 
+@pytest.mark.parametrize(
+    "flags",
+    [
+        {"enabled": "true"},
+        {"enabled": True, "approved_person_level": "true"},
+        {"enabled": 1, "approved_person_level": True},
+    ],
+)
+def test_nonboolean_or_truthy_string_flags_never_send_graph(flags):
+    with pytest.raises(ValueError, match="booleans"):
+        fetch_user_credits(
+            day=date(2026, 7, 1),
+            token="synthetic-token",
+            request=lambda *_: pytest.fail("invalid approval flags must not send"),
+            **({"enabled": True, "approved_person_level": True} | flags),
+        )
+
+
 def test_credit_report_is_minimized():
     def request(url, token):
         assert "startDate=2026-07-01" in url

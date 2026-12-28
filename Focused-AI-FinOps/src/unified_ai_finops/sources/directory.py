@@ -72,7 +72,9 @@ def fetch_user_cost_center(
     Feature flags do not authenticate consent. The caller must enforce source
     authorization, tenant scope and approved person-level access independently.
     """
-    if not enabled or not approved_person_level:
+    if type(enabled) is not bool or type(approved_person_level) is not bool:
+        raise ValueError("directory approval flags must be booleans")
+    if enabled is not True or approved_person_level is not True:
         raise PermissionError("directory and person-level collection require explicit enablement")
     try:
         tenant = str(UUID(tenant_id))

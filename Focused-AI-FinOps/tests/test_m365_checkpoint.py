@@ -146,6 +146,7 @@ def test_unexpected_fields_and_nonboolean_selections_fail_before_storage(tmp_pat
     "changes",
     [
         {"userId": "not-a-uuid"},
+        {"userId": USER, "consumedQuantity": Decimal("-0.01")},
         {"sessionCount": -1},
         {"sessionCount": Decimal("1.5")},
     ],

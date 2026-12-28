@@ -11,6 +11,8 @@ from uuid import UUID
 Source = Literal["foundry", "otel", "github", "m365"]
 APPLICATION_ID = 1179537232
 MAX_INLINE_ARTIFACT_BYTES = 16 * 1024 * 1024
+MAX_RECOVERY_BYTES = 64 * 1024 * 1024
+MAX_RECOVERY_WINDOWS = 1000
 
 
 @dataclass(frozen=True)
@@ -387,6 +389,77 @@ class SnapshotLedger:
                 break
             cursor = snapshot.end
         return cursor
+
+    def read_inline_range(
+        self, source: Source, partition_id: str, start: datetime, end: datetime
+    ) -> tuple[tuple[Snapshot, bytes], ...]:
+        """Read latest revisions for an exact, contiguous range in one read transaction.
+
+        This is a bounded local snapshot, not evidence of source completeness,
+        authorization, event deduplication, or a distributed recovery protocol.
+        """
+        if source not in ("foundry", "otel", "github", "m365"):
+            raise ValueError("unsupported source")
+        partition = _uuid(partition_id, "partition_id")
+        lower, upper = _time(start), _time(end)
+        if lower >= upper:
+            raise ValueError("recovery range must be nonempty")
+        uri = Path(self.path).absolute().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db, db:
+            db.execute("BEGIN")
+            rows = db.execute(
+                """SELECT s.start_utc, s.end_utc, s.revision, s.artifact_id, s.row_count
+                   FROM snapshots AS s
+                   WHERE s.source = ? AND s.partition_id = ?
+                     AND s.end_utc > ? AND s.start_utc < ?
+                     AND s.revision = (
+                         SELECT MAX(t.revision) FROM snapshots AS t
+                         WHERE t.source = s.source AND t.partition_id = s.partition_id
+                           AND t.start_utc = s.start_utc AND t.end_utc = s.end_utc
+                     )
+                   ORDER BY s.start_utc LIMIT ?""",
+                (source, partition, lower, upper, MAX_RECOVERY_WINDOWS + 1),
+            ).fetchall()
+            if len(rows) > MAX_RECOVERY_WINDOWS:
+                raise ValueError("recovery range exceeds window limit")
+            cursor = lower
+            total = 0
+            recovered = []
+            for window_start, window_end, revision, artifact, count in rows:
+                snapshot = Snapshot(
+                    source,
+                    partition,
+                    datetime.fromisoformat(window_start),
+                    datetime.fromisoformat(window_end),
+                    revision,
+                    artifact,
+                    count,
+                )
+                self._values(snapshot)
+                if window_start != cursor or window_end > upper:
+                    raise ValueError("recovery range is not exactly covered by contiguous windows")
+                info = db.execute(
+                    "SELECT typeof(payload), length(payload) FROM inline_artifacts "
+                    "WHERE artifact_id = ?",
+                    (artifact,),
+                ).fetchone()
+                if info is None:
+                    raise KeyError("inline artifact not found")
+                if info[0] != "blob" or not 0 <= info[1] <= MAX_INLINE_ARTIFACT_BYTES:
+                    raise ValueError("invalid inline artifact payload")
+                total += info[1]
+                if total > MAX_RECOVERY_BYTES:
+                    raise ValueError("recovery range exceeds byte limit")
+                payload = db.execute(
+                    "SELECT payload FROM inline_artifacts WHERE artifact_id = ?", (artifact,)
+                ).fetchone()[0]
+                if type(payload) is not bytes:
+                    raise ValueError("invalid inline artifact payload")
+                recovered.append((snapshot, payload))
+                cursor = window_end
+            if cursor != upper:
+                raise ValueError("recovery range is not exactly covered by contiguous windows")
+            return tuple(recovered)
 
     @staticmethod
     def _attempt_values(

@@ -81,6 +81,10 @@ class PublicationConflict(PublicationError):
     """A conditional update lost a concurrency race."""
 
 
+class PublicationNotFound(PublicationError):
+    """A requested pointer does not exist."""
+
+
 class PublicationOutcomeUnknown(PublicationError):
     """A write may have succeeded and must be reconciled by reading the pointer."""
 
@@ -121,7 +125,14 @@ def _token(token: str) -> None:
 
 
 def _request(
-    method: str, url: str, token: str, body: bytes | None, condition: str | None
+    method: str,
+    url: str,
+    token: str,
+    body: bytes | None,
+    condition: str | None,
+    *,
+    response_limit: int = MAX_MANIFEST_BYTES,
+    resource: str = "manifest",
 ) -> ManifestResponse:
     headers = {
         "Authorization": f"Bearer {token}",
@@ -135,33 +146,50 @@ def _request(
             headers["If-None-Match"] = "*"
         else:
             headers["If-Match"] = condition
+    elif method == "GET" and condition is not None:
+        headers["If-Match"] = condition
     request = Request(url, data=body, headers=headers, method=method)
     try:
         with build_opener(_NoRedirect).open(request, timeout=30) as response:
-            data = read_bounded(response, source="Manifest", limit=MAX_MANIFEST_BYTES)
+            data = read_bounded(response, source=resource, limit=response_limit)
             try:
                 etag = _etag(response.headers.get("ETag"))
             except ValueError:
                 if method == "PUT":
                     raise PublicationOutcomeUnknown(
-                        "manifest write requires reconciliation"
+                        f"{resource} write requires reconciliation"
                     ) from None
-                raise PublicationError("manifest response has no usable ETag") from None
+                raise PublicationError(f"{resource} response has no usable ETag") from None
             return ManifestResponse(data, etag)
     except HTTPError as exc:
-        if method == "PUT" and exc.code == 412:
-            raise PublicationConflict("manifest update conflicted") from None
+        if (
+            method == "GET"
+            and exc.code == 404
+            and exc.headers is not None
+            and exc.headers.get("x-ms-error-code") == "BlobNotFound"
+        ):
+            raise PublicationNotFound(f"{resource} does not exist") from None
+        if method in ("GET", "PUT") and exc.code == 412:
+            raise PublicationConflict(f"{resource} update conflicted") from None
+        if (
+            method == "PUT"
+            and condition is None
+            and exc.code == 409
+            and exc.headers is not None
+            and exc.headers.get("x-ms-error-code") == "BlobAlreadyExists"
+        ):
+            raise PublicationConflict(f"{resource} already exists") from None
         if method == "PUT" and (exc.code in (408, 429) or 500 <= exc.code <= 599):
-            raise PublicationOutcomeUnknown("manifest write requires reconciliation") from None
-        raise PublicationError(f"manifest request failed with HTTP {exc.code}") from None
+            raise PublicationOutcomeUnknown(f"{resource} write requires reconciliation") from None
+        raise PublicationError(f"{resource} request failed with HTTP {exc.code}") from None
     except (URLError, TimeoutError, ConnectionError, IncompleteRead):
         if method == "PUT":
-            raise PublicationOutcomeUnknown("manifest write requires reconciliation") from None
-        raise PublicationError("manifest request failed due to a transport error") from None
+            raise PublicationOutcomeUnknown(f"{resource} write requires reconciliation") from None
+        raise PublicationError(f"{resource} request failed due to a transport error") from None
     except SourceError:
         if method == "PUT":
-            raise PublicationOutcomeUnknown("manifest write requires reconciliation") from None
-        raise PublicationError("manifest response was incomplete or invalid") from None
+            raise PublicationOutcomeUnknown(f"{resource} write requires reconciliation") from None
+        raise PublicationError(f"{resource} response was incomplete or invalid") from None
 
 
 Transport = Callable[[str, str, str, bytes | None, str | None], ManifestResponse]
@@ -252,18 +280,26 @@ def load_pinned_tables(
     spark: "SparkSession",
     manifest: BatchManifest,
     expected_schemas: Mapping[str, tuple[int, "StructType"]],
+    expected_paths: Mapping[str, str],
 ) -> dict[str, "DataFrame"]:
     """Load every declared table at its pinned version or return no tables.
 
+    Expected paths must come from an independently trusted configuration, not
+    the manifest. They are an additional exact-match check, not authorization.
     The manifest and storage access must already be authorized independently.
     Empty tables cannot prove their input lineage through row-level metadata.
     """
-    from pyspark.sql import functions as F
-    from pyspark.sql.types import IntegerType, LongType, StringType, StructType
-
     validated = _validate_instance(manifest)
     if set(expected_schemas) != {table.name for table in validated.tables}:
         raise ValueError("manifest must contain exactly the expected tables")
+    if set(expected_paths) != {table.name for table in validated.tables} or any(
+        expected_paths[table.name] != table.path for table in validated.tables
+    ):
+        raise ValueError("manifest paths must exactly match independently configured paths")
+
+    from pyspark.sql import functions as F
+    from pyspark.sql.types import IntegerType, LongType, StringType, StructType
+
     tables = {}
     for table in validated.tables:
         expected_version, expected_schema = expected_schemas[table.name]

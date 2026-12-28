@@ -81,7 +81,9 @@ def fetch_user_credits(
     jitter: Callable[[float, float], float] = random.uniform,
 ) -> list[dict[str, object]]:
     """Fetch one complete UTC day or raise; never return partial results."""
-    if not enabled or not approved_person_level:
+    if type(enabled) is not bool or type(approved_person_level) is not bool:
+        raise ValueError("Graph approval flags must be booleans")
+    if enabled is not True or approved_person_level is not True:
         raise PermissionError("Graph beta and person-level collection require explicit approval")
     if day >= datetime.now(UTC).date():
         raise ValueError("Graph reporting requires a completed UTC day")

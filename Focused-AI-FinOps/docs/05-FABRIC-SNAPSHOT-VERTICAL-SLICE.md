@@ -13,6 +13,48 @@ execution identity and storage permissions **must independently prevent
 access to collection storage and unapproved data**. This implementation
 does not check or enforce that boundary.
 
+`stage_approved_jsonl` can stage one independently approved JSON Lines artifact
+into a new curated Delta table before aggregation. `stage_approved_jsonl_batch`
+accepts up to 1,000 independently approved files in a single Spark read; each
+must have a distinct canonical approval UUID. Each line must be one JSON
+object with exactly the input-contract columns below. Values must be strings or
+JSON null; dates use `YYYY-MM-DD` and quantities use nonnegative plain decimal
+strings with at most 26 integer and 12 fractional digits. Numeric JSON values,
+duplicate keys, unknown or missing columns, invalid UTF-8 replacements,
+control characters, and strings longer than 256 characters are rejected.
+Each line is limited to 64 KiB, and an empty artifact is rejected. Unknown
+quantities are null, not zero. The Spark workers parse the lines and validate
+the row-level curated contract before writing with `errorifexists`; aggregate
+overflow is checked separately during aggregation. Spark worker failures
+propagate as Spark exceptions and do not publish a batch.
+
+Each input path must exactly match independently trusted configuration and end
+in the canonical non-nil approval UUID followed by `.json`. Hadoop metadata must
+identify each input as a nonempty file of at most 16 MiB. This check does not
+prove that its contents match an approval or that it cannot change. Glob
+metacharacters in input paths are rejected. The read explicitly disables
+skipping missing or corrupt files and checks that every configured file
+contributes at least one row before staging. It rejects identical curated rows
+appearing in different files; it cannot detect semantic overlap when rows use
+different dimensions or quantities, so source-specific deduplication remains
+the caller's responsibility. The input-to-output file lineage is not persisted
+in the curated table. These are point-in-time checks, not proof that the files
+remain unchanged. Spark re-reads the files for
+validation and writing, making external immutability essential throughout
+staging. The operator must independently enforce approved-only analytics
+access, source completeness, data minimization and physical path separation,
+and must verify that approved files do not semantically overlap or repeat
+events. Path
+checks cannot detect all storage aliases or shortcuts. The transfer helper is
+limited to one 16 MiB artifact at a time; batching stage reads is not a
+throughput guarantee. The byte limit is per file, not per batch. Executors must
+have this package installed. This path has
+only been exercised with local Spark/Delta, not Fabric.
+The curated Delta table contains no cryptographic provenance or approval ID.
+The caller must independently retain the approval-to-Delta lineage and bind the
+subsequent aggregation's `input_snapshot_id` and pinned version to that record.
+This helper neither publishes nor grants access to the staged table.
+
 The staging call requires externally assigned batch and snapshot UUIDs and a
 Delta version and records all three on the output. It accepts absolute local paths or
 `abfss` URIs, rejects path overlap within a recognized namespace, and disallows
@@ -227,9 +269,15 @@ an **unknown outcome**: read and reconcile the pointer before any retry.
 Readers must read one manifest and use its pinned versions together. Keep those
 versions available and immutable for the retention period.
 `load_pinned_tables` provides a Spark reader that requires the expected table
-set and schemas, loads each pinned version and rejects rows whose batch and
-input snapshot/version do not match the manifest. An empty table has no rows from
-which to establish lineage, so external validation is still required.
+set, schemas and exact paths from an independently trusted configuration. It
+rejects path mismatches before any Spark reads, loads each pinned version and
+rejects rows whose batch and input snapshot/version do not match the manifest.
+An empty table has no rows from which to establish lineage, so external
+validation is still required.
+Path comparisons are case-sensitive and do not resolve storage aliases. Do not
+derive the expected paths from the manifest being checked: these checks cannot
+establish approval, restrict a principal's storage permissions, or prevent
+mutation of the referenced data.
 
 The pointer is not an approval service, publication boundary, multi-table Delta
 transaction, authorization mechanism or Power BI model. It does not verify

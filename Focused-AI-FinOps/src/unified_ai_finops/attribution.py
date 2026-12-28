@@ -69,9 +69,15 @@ def resolve_cost_center(
         raise ValueError("at must include a timezone")
     at = at.astimezone(UTC)
     qualified = set(identities)
+    validated = tuple(
+        CostCenterAssignment.model_validate(
+            {name: getattr(item, name) for name in CostCenterAssignment.model_fields}
+        )
+        for item in assignments
+    )
     matches = [
         item
-        for item in assignments
+        for item in validated
         if item.approved is True
         and item.identity in qualified
         and item.effective_from.astimezone(UTC) <= at < item.effective_to.astimezone(UTC)

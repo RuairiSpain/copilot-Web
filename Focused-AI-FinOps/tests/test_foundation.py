@@ -182,9 +182,8 @@ def test_attribution_uses_qualified_ids_and_half_open_intervals():
         None,
         "unallocated",
     )
-    assert resolve_cost_center(
-        [identity], [first.model_copy(update={"approved": "false"})], NOW
-    ) == (None, "unallocated")
+    with pytest.raises(ValidationError):
+        resolve_cost_center([identity], [first.model_copy(update={"approved": "false"})], NOW)
     with pytest.raises(ValidationError):
         CostCenterAssignment(
             identity=identity,
@@ -195,6 +194,22 @@ def test_attribution_uses_qualified_ids_and_half_open_intervals():
             rule_id="rule",
             approved="true",
         )
+
+
+def test_attribution_revalidates_copied_assignment_timestamps():
+    identity = IdentityRef(tenant_id="a", namespace="entra", kind="user", subject_id="123")
+    assignment = CostCenterAssignment(
+        identity=identity,
+        cost_center="one",
+        effective_from=NOW,
+        effective_to=NOW + timedelta(days=1),
+        priority=1,
+        rule_id="rule",
+        approved=True,
+    )
+    forged = assignment.model_copy(update={"effective_from": datetime(2026, 12, 1)})
+    with pytest.raises(ValidationError, match="timezone"):
+        resolve_cost_center([identity], [forged], NOW)
 
 
 def test_cost_center_interval_handles_dst_fold():

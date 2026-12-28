@@ -123,10 +123,9 @@ def collect_and_record_m365_user_credits(
     return record_m365_user_credits(ledger, result, artifact_id=artifact_id, revision=revision)
 
 
-def read_m365_user_credits(ledger: SnapshotLedger, artifact_id: str) -> M365UserFeedResult:
-    """Read and revalidate a local user-credit snapshot without float conversion."""
+def _decode_result(payload: bytes) -> M365UserFeedResult:
     try:
-        envelope = json.loads(ledger.read_inline(artifact_id))
+        envelope = json.loads(payload)
         if (
             not isinstance(envelope, dict)
             or set(envelope) != {"schema", "tenant_id", "day", "rows"}
@@ -140,7 +139,12 @@ def read_m365_user_credits(ledger: SnapshotLedger, artifact_id: str) -> M365User
         result = M365UserFeedResult(envelope["tenant_id"], day, "complete", tuple(rows))
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError, KeyError, InvalidOperation):
         raise ValueError("invalid M365 snapshot envelope") from None
-    validated = _validate_result(result)
+    return _validate_result(result)
+
+
+def read_m365_user_credits(ledger: SnapshotLedger, artifact_id: str) -> M365UserFeedResult:
+    """Read and revalidate a local user-credit snapshot without float conversion."""
+    validated = _decode_result(ledger.read_inline(artifact_id))
     snapshot = ledger.get(artifact_id)
     if snapshot != _snapshot_for(validated, artifact_id, snapshot.revision):
         raise ValueError("M365 snapshot metadata does not match artifact")

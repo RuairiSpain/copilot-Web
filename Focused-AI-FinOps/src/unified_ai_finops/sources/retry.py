@@ -11,19 +11,32 @@ from typing import TypeVar
 from .errors import SourceError, SourceTransientError
 
 T = TypeVar("T")
+MAX_RETRY_AFTER_SECONDS = 1_000_000_000.0
 
 
 def retry_after_seconds(value: str | None, *, source: str) -> float | None:
     if value is None:
         return None
+    if not isinstance(value, str) or len(value) > 128:
+        raise SourceError(f"{source} returned an invalid Retry-After header")
     if value.isascii() and value.isdigit():
-        digits = value.lstrip("0") or "0"
-        return 31.0 if len(digits) > 2 else float(int(digits))
+        try:
+            seconds = float(int(value))
+        except (ValueError, OverflowError):
+            raise SourceError(f"{source} returned an invalid Retry-After header") from None
+        if seconds > MAX_RETRY_AFTER_SECONDS:
+            raise SourceError(f"{source} returned an excessive Retry-After header")
+        return seconds
     try:
         when = parsedate_to_datetime(value)
         if when.utcoffset() is None:
             raise ValueError("timezone required")
-        return max(0.0, (when - datetime.now(UTC)).total_seconds())
+        seconds = max(0.0, (when - datetime.now(UTC)).total_seconds())
+        if seconds > MAX_RETRY_AFTER_SECONDS:
+            raise SourceError(f"{source} returned an excessive Retry-After header")
+        return seconds
+    except SourceError:
+        raise
     except (TypeError, ValueError, OverflowError):
         raise SourceError(f"{source} returned an invalid Retry-After header") from None
 

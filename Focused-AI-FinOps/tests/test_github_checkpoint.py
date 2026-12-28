@@ -92,6 +92,16 @@ def test_noncomplete_feed_cannot_be_recorded(tmp_path, status):
         ledger.read_inline(ARTIFACT)
 
 
+def test_current_and_future_github_days_cannot_be_recorded(tmp_path):
+    ledger = SnapshotLedger(tmp_path / "ledger.db")
+    current = datetime.now(UTC).date()
+    for day in (current, current + timedelta(days=1)):
+        with pytest.raises(ValueError, match="feed interval"):
+            record_github_feed(ledger, collect(day), artifact_id=ARTIFACT, revision=1)
+    with pytest.raises(KeyError):
+        ledger.read_inline(ARTIFACT)
+
+
 def test_unexpected_fields_or_inconsistent_token_status_fail_closed(tmp_path):
     ledger = SnapshotLedger(tmp_path / "ledger.db")
     result = collect()
