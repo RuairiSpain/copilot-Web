@@ -934,6 +934,21 @@ class RecoveryTests(unittest.TestCase):
                 )
             )
             client = self.Remote()
+            resolved_profiles = {}
+
+            def resolve_snapshot(item: EvidenceSnapshot):
+                resolved = PolicyEngine().resolve(
+                    document,
+                    changed_paths=item.change.changed_files,
+                    labels=item.change.labels,
+                    work_item_type=item.change.work_item_type,
+                    production_impact=item.change.production_impact,
+                )
+                resolved_profiles[item.snapshot_id] = (
+                    resolved.profile,
+                    resolved.require_human_pr_approval,
+                )
+                return resolved
 
             result = retry_remote_archives(
                 store,
@@ -942,15 +957,13 @@ class RecoveryTests(unittest.TestCase):
                 repository="example/app",
                 partition="none",
                 root=root,
-                policy_resolver=lambda item: PolicyEngine().resolve(
-                    document,
-                    changed_paths=item.change.changed_files,
-                    labels=item.change.labels,
-                    work_item_type=item.change.work_item_type,
-                    production_impact=item.change.production_impact,
-                ),
+                policy_resolver=resolve_snapshot,
             )
 
+            self.assertEqual(resolved_profiles[snapshot.snapshot_id], (Profile.MINIMAL, False))
+            self.assertEqual(
+                resolved_profiles[critical_snapshot.snapshot_id], (Profile.CRITICAL, True)
+            )
             self.assertEqual(result["completed_operations"], [operation.operation_id])
             self.assertEqual(result["blocked_operations"], [critical_operation.operation_id])
             manifest_path = next(path for path in client.uploaded if path.startswith("snapshots/"))
