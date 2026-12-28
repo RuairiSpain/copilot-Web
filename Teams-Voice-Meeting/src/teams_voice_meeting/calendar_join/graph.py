@@ -61,5 +61,12 @@ class GraphClient:
     def join_call(self, body: dict) -> dict:
         return self.request("POST", f"{GRAPH}/communications/calls", body)
 
+    def get_call(self, call_id: str) -> dict:
+        return self.request("GET", f"{GRAPH}/communications/calls/{quote(call_id)}")
+
+    def keep_alive(self, call_id: str) -> None:
+        """Graph ends a call that has had no request for 45 minutes."""
+        self.request("POST", f"{GRAPH}/communications/calls/{quote(call_id)}/keepAlive")
+
     def delete_call(self, call_id: str) -> None:
         self.request("DELETE", f"{GRAPH}/communications/calls/{quote(call_id)}")

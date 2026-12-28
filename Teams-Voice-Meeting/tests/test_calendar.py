@@ -68,6 +68,7 @@ def test_join_request_shape():
 class FakeGraph:
     def __init__(self, events):
         self.events, self.joined, self.deleted, self.fail = events, [], [], 0
+        self.call_state, self.keepalives = "established", []
 
     def calendar_view(self, mailbox, start, end):
         return [e for e in self.events]
@@ -78,6 +79,12 @@ class FakeGraph:
             raise RuntimeError("boom")
         self.joined.append(body)
         return {"id": f"call-{len(self.joined)}"}
+
+    def get_call(self, call_id):
+        return {"state": self.call_state}
+
+    def keep_alive(self, call_id):
+        self.keepalives.append(call_id)
 
     def delete_call(self, call_id):
         self.deleted.append(call_id)
@@ -251,3 +258,90 @@ def test_env_example_can_be_sourced_by_a_shell():
     for line in text.splitlines():
         if line.strip() and not line.startswith("#"):
             assert len(shlex.split(line)) == 1, f"value needs quotes: {line}"
+
+
+def test_rescheduled_meeting_is_not_joined_twice_and_extension_keeps_the_call(tmp_path):
+    g, clock = FakeGraph([event()]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    sch.tick()
+    g.events = [event(start=T0 + timedelta(minutes=10), minutes=120)]   # same event, moved and extended
+    clock[0] = T0 + timedelta(minutes=10)
+    sch.tick()
+    assert len(g.joined) == 1                                           # stable key: no second call
+    clock[0] = T0 + timedelta(minutes=95)                               # past the ORIGINAL end + grace
+    sch.tick()
+    assert g.deleted == []                                              # extended end was picked up
+    clock[0] = T0 + timedelta(minutes=140)
+    sch.tick()
+    assert g.deleted == ["call-1"]
+
+
+def test_skipped_meeting_is_joined_once_policy_allows_it(tmp_path):
+    g, clock = FakeGraph([event()]), [T0]
+    scheduler(tmp_path, g, clock, tenant_id="our-tenant").tick()
+    assert g.joined == []
+    scheduler(tmp_path, g, clock, tenant_id="our-tenant", allow_external_meetings=True).tick()  # same state file
+    assert len(g.joined) == 1
+
+
+def test_call_that_never_establishes_is_retried(tmp_path):
+    g, clock = FakeGraph([event()]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    g.call_state = "terminated"
+    sch.tick()                                  # joined, then found terminated
+    entry = next(iter(sch.store.data.values()))
+    assert entry["status"] == "failed" and "terminated" in entry["error"]
+    g.call_state = "established"
+    sch.tick()                                  # retried
+    assert len(g.joined) == 2 and next(iter(sch.store.data.values()))["confirmed"] is True
+
+
+def test_established_calls_get_keepalive_every_15_minutes(tmp_path):
+    g, clock = FakeGraph([event(minutes=120)]), [T0]
+    sch = scheduler(tmp_path, g, clock)
+    sch.tick()                                  # joins and confirms
+    clock[0] = T0 + timedelta(minutes=10)
+    sch.tick()
+    assert g.keepalives == []
+    clock[0] = T0 + timedelta(minutes=16)
+    sch.tick()
+    assert g.keepalives == ["call-1"]
+    def down(*a): raise RuntimeError("Graph 503")
+    g.calendar_view = down                      # calendar outage must not stop keep-alives
+    clock[0] = T0 + timedelta(minutes=32)
+    sch.tick()
+    assert g.keepalives == ["call-1", "call-1"]
+
+
+def test_callback_registry_is_bounded_and_rejects_bad_shapes():
+    r = CallRegistry()
+    for i in range(CallRegistry.MAX_ENTRIES + 50):
+        r.update({"value": [{"resourceUrl": f"/communications/calls/{i}", "resourceData": {"state": "x" * 500}}]})
+    assert len(r.states) == CallRegistry.MAX_ENTRIES and max(map(len, r.states.values())) <= CallRegistry.MAX_STATE
+    assert "0" not in r.states and str(CallRegistry.MAX_ENTRIES + 49) in r.states      # oldest evicted
+    for bad in ([], {"value": 5}, {"value": [1]}, "x"):
+        with pytest.raises(ValueError):
+            r.update(bad)
+
+
+def test_callback_server_answers_malformed_json_shapes_with_400_and_times_out_stalled_clients():
+    import http.client, threading
+    from teams_voice_meeting.calendar_join.callback import make_server
+    srv = make_server("127.0.0.1", 0, CallRegistry())
+    assert srv.RequestHandlerClass.timeout == 10
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        for body, code in ((b"[]", 400), (b'{"value": 5}', 400), (b"\xff\xfe", 400), (b'{"value": []}', 202)):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=3)
+            c.request("POST", "/api/calling", body=body)
+            assert c.getresponse().status == code
+    finally:
+        srv.shutdown()
+
+
+def test_calendar_run_fails_fast_without_a_callback_url(monkeypatch):
+    from teams_voice_meeting.calendar_join.runner import run_calendar
+    monkeypatch.setenv("AGENT_MAILBOX", "agent@x.com")
+    monkeypatch.delenv("CALLBACK_URL", raising=False)
+    with pytest.raises(RuntimeError, match="CALLBACK_URL"):
+        run_calendar()

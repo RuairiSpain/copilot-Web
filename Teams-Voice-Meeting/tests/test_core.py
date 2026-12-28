@@ -178,4 +178,25 @@ def test_watch_survives_a_failed_poll_and_a_failed_end_call(caplog):
     clock = iter([0, 0, 100, 100, 100, 100])
     with caplog.at_level("ERROR"):
         voice(tel, max_call_seconds=60).watch(iterations=4, sleep=lambda _: None, clock=lambda: next(clock))
-    assert caplog.text.count("watch poll failed") >= 2
+    assert caplog.text.count("watch poll failed") == 1                       # the failed list_calls
+    assert caplog.text.count("ending call c1 failed, will retry") >= 2       # end_call failures are retried each poll
+
+
+def test_one_failed_final_lookup_does_not_stop_the_time_limit_for_other_calls(caplog):
+    class T(FakeTelephony):
+        def get_call(self, agent, call_id):
+            if call_id == "gone":
+                raise RuntimeError("404")
+            return super().get_call(agent, call_id)
+    tel = T(calls=[real_call("gone"), real_call("long")])
+    v = voice(tel, max_call_seconds=60)
+    now, seen = [0], {}
+    v._poll(seen, lambda: now[0])                          # both calls start at t=0
+    assert set(seen) == {"gone", "long"}
+    del tel.calls["gone"]                                  # one finishes; its final lookup will fail
+    tel.get_call = lambda agent, cid: (_ for _ in ()).throw(RuntimeError("404"))
+    now[0] = 100
+    with caplog.at_level("ERROR"):
+        v._poll(seen, lambda: now[0])
+    assert "gone" not in seen and tel.ended == ["long"]    # forgot the finished call, still ended the long one
+    assert "final lookup failed" in caplog.text

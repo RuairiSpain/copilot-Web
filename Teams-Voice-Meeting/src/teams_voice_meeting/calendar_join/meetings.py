@@ -23,7 +23,7 @@ def parse_graph_time(value: str) -> datetime:
 
 @dataclass(frozen=True)
 class Meeting:
-    key: str          # event id + start, unique per occurrence
+    key: str          # calendar event ID: stable when the organizer reschedules, one per occurrence
     subject: str
     start: datetime
     end: datetime
@@ -43,7 +43,7 @@ def meetings_from_events(events: Iterable[dict[str, Any]]) -> list[Meeting]:
         if not url:
             continue
         start = parse_graph_time(e["start"]["dateTime"])
-        out.append(Meeting(f"{e['id']}|{start.isoformat()}", e.get("subject") or "", start,
+        out.append(Meeting(e["id"], e.get("subject") or "", start,
                            parse_graph_time(e["end"]["dateTime"]), url))
     return sorted(out, key=lambda m: m.start)
 

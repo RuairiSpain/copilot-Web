@@ -15,6 +15,7 @@ from .meetings import Meeting, meetings_from_events, parse_join_url
 from .settings import CalendarSettings
 
 log = logging.getLogger(__name__)
+KEEPALIVE_EVERY = timedelta(minutes=15)
 
 
 class StateStore:
@@ -50,14 +51,20 @@ class CalendarScheduler:
         horizon = now + lead + timedelta(seconds=self.s.poll_seconds)
         try:
             meetings = meetings_from_events(self.graph.calendar_view(self.s.agent_mailbox, now, horizon))
-        except Exception as exc:  # still leave finished calls below
+        except Exception as exc:  # still keep calls alive and leave finished ones below
             log.error("calendar read failed: %s", exc)
             meetings = []
         for m in meetings:
             entry = self.store.data.get(m.key)
-            retry = entry and entry["status"] == "failed" and entry["attempts"] < self.s.max_join_attempts
-            if (entry is None or retry) and m.start - lead <= now < m.end:
+            if entry and entry["status"] == "joined":
+                entry["end"] = m.end.isoformat()  # the organizer may have extended or moved the meeting
+                continue
+            # skipped meetings are re-checked each tick, so a changed policy takes effect without clearing state
+            retry = entry is None or entry["status"] == "skipped" or (
+                entry["status"] == "failed" and entry["attempts"] < self.s.max_join_attempts)
+            if retry and m.start - lead <= now < m.end:
                 self._join(m, entry["attempts"] if entry else 0)
+        self._maintain_calls(now)
         self._leave_finished(now)
         self.store.save()
 
@@ -69,18 +76,48 @@ class CalendarScheduler:
             if not self.s.allow_external_meetings and (
                 target.chat_info is None or not self.s.tenant_id or target.tenant_id != self.s.tenant_id
             ):
+                if m.key not in self.store.data:
+                    log.warning("skipped %r: meeting tenant cannot be verified as local", m.subject)
                 self.store.data[m.key] = {"status": "skipped", "attempts": attempts, "subject": m.subject,
                                           "end": m.end.isoformat(), "reason": "meeting tenant cannot be verified as local"}
-                log.warning("skipped %r: meeting tenant cannot be verified as local", m.subject)
                 return
             call_id = joiner.join(self.graph, m.join_url, self.s.callback_url, self.s.tenant_id)
+            # A call ID only means Graph accepted the request. _maintain_calls confirms it reaches "established".
             self.store.data[m.key] = {"status": "joined", "call_id": call_id, "subject": m.subject,
-                                      "end": m.end.isoformat(), "attempts": attempts + 1}
-            log.info("joined %r call=%s", m.subject, call_id)
+                                      "end": m.end.isoformat(), "attempts": attempts + 1, "confirmed": False,
+                                      "last_keepalive": self.now().isoformat()}
+            log.info("join requested for %r call=%s", m.subject, call_id)
         except Exception as exc:  # keep the loop alive; retry on a later tick
             self.store.data[m.key] = {"status": "failed", "attempts": attempts + 1, "subject": m.subject,
                                       "end": m.end.isoformat(), "error": str(exc)[:300]}
             log.error("join failed for %r (attempt %d): %s", m.subject, attempts + 1, exc)
+
+    def _maintain_calls(self, now: datetime) -> None:
+        """Confirm new calls, and ping the others so Graph does not drop them (45 minute limit)."""
+        for e in self.store.data.values():
+            if e["status"] != "joined":
+                continue
+            try:
+                if not e.get("confirmed"):
+                    state = self.graph.get_call(e["call_id"]).get("state")
+                    if state == "established":
+                        e["confirmed"] = True
+                        log.info("joined %r call=%s", e.get("subject"), e["call_id"])
+                    elif state in ("terminating", "terminated"):
+                        e.update(status="failed", error=f"call {state} before it was established")
+                        log.error("join of %r ended before it was established", e.get("subject"))
+                    continue
+                if now - datetime.fromisoformat(e["last_keepalive"]) >= KEEPALIVE_EVERY:
+                    self.graph.keep_alive(e["call_id"])
+                    e["last_keepalive"] = now.isoformat()
+            except GraphError as exc:
+                if exc.status in (404, 410):  # the call is gone
+                    e.update(status="failed", error="call no longer exists")
+                    log.error("call for %r no longer exists", e.get("subject"))
+                else:
+                    log.warning("call %s check failed: %s", e["call_id"], exc)
+            except Exception as exc:
+                log.warning("call %s check failed: %s", e["call_id"], exc)
 
     def _leave_finished(self, now: datetime) -> None:
         grace = timedelta(seconds=self.s.leave_after_end_seconds)

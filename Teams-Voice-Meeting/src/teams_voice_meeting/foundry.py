@@ -110,17 +110,24 @@ class FoundryVoice:
             sleep(poll_seconds)
 
     def _poll(self, seen: dict[str, float], clock) -> None:
+        """One pass. A failure on one call is logged and never stops the others, so the time limit still applies."""
         limit = self.settings.max_call_seconds
         active = {c.id: c for c in self.calls()}
         for cid in active.keys() - seen.keys():
             seen[cid] = clock()
             log.info("call started %s from %s", cid, getattr(active[cid], "caller_number", None))
         for cid in list(seen.keys() - active.keys()):
-            final = self._telephony.get_call(self.settings.agent_name, cid)
-            log.info("call ended %s status=%s reason=%s", cid, val(final.status), val(final.end_reason))
-            del seen[cid]
+            del seen[cid]  # finished: forget it even if the final lookup below fails
+            try:
+                final = self._telephony.get_call(self.settings.agent_name, cid)
+                log.info("call ended %s status=%s reason=%s", cid, val(final.status), val(final.end_reason))
+            except Exception as exc:
+                log.error("call ended %s, final lookup failed: %s", cid, exc)
         if limit > 0:
-            for cid, t0 in seen.items():
+            for cid, t0 in list(seen.items()):
                 if clock() - t0 > limit:
                     log.warning("call %s exceeded %ss, ending it", cid, limit)
-                    self.end_call(cid)
+                    try:
+                        self.end_call(cid)
+                    except Exception as exc:
+                        log.error("ending call %s failed, will retry: %s", cid, exc)
