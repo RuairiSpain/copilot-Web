@@ -42,6 +42,55 @@ function fixed(n) {
     return (Math.round(n * 100) / 100).toFixed(2);
 }
 
+function repoIdentity(org, repo) {
+    return lower(org + '/' + repo);
+}
+
+function availabilityValue(observed, usage) {
+    var coverage = Object.create(null);
+    var repoCoverage = [];
+    (observed.repoProperties || []).forEach(function (r) {
+        var id = repoIdentity(r.org, r.repo);
+        if (!coverage[id]) {
+            coverage[id] = true;
+            repoCoverage.push(id);
+        }
+    });
+    repoCoverage.sort();
+    return {
+        repo: Array.isArray(observed.repoProperties),
+        repoCoverage: repoCoverage,
+        centerUsage: Array.isArray(usage.daily),
+        userUsage: Array.isArray(usage.userDaily),
+        pools: usage.pools !== undefined && usage.pools !== null
+    };
+}
+
+function normalizeRepoCoverage(availability) {
+    var source = availability && availability.repoCoverage;
+    var result = Object.create(null);
+    var i, item, id;
+    if (!Array.isArray(source)) { return null; }
+    for (i = 0; i < source.length; i++) {
+        item = source[i];
+        id = typeof item === 'string' ? lower(item) :
+            repoIdentity(item && item.org, item && item.repo);
+        if (id) { result[id] = true; }
+    }
+    return result;
+}
+
+function repoIdentityFromAnomalyKey(anomalyKey) {
+    var prefix = CHECKS.REPO_PROPERTY + ':';
+    var subject, hashSeparator;
+    if (anomalyKey.indexOf(prefix) !== 0) { return null; }
+    hashSeparator = anomalyKey.lastIndexOf(':');
+    if (hashSeparator < prefix.length) { return null; }
+    subject = anomalyKey.slice(prefix.length, hashSeparator);
+    if (subject.indexOf('Repo:') === 0) { subject = subject.slice('Repo:'.length); }
+    return lower(subject);
+}
+
 function withDefaults(options) {
     var o = options || {};
     var spike = {};
@@ -81,6 +130,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     var resolution = resolveMod.resolve(desired, o.policy);
     var scopeMap = o.policy.budgetScopeMap || budgetmap.DEFAULT_SCOPE_MAP;
     var items = [];
+    var itemKeys = Object.create(null);
     var location = {};
     var budgetsByIdentity = {};
     var centerBudget = Object.create(null);
@@ -93,10 +143,18 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     if (!today) {
         throw new Error('options.today is required (YYYY-MM-DD)');
     }
+    var comparisonDate = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ?
+        new Date(today + 'T00:00:00Z') : null;
+    if (!comparisonDate || isNaN(comparisonDate.getTime()) || comparisonDate.toISOString().slice(0, 10) !== today) {
+        throw new Error('options.today must be a valid YYYY-MM-DD date');
+    }
 
     function add(check, subject, severity, message, discriminator, details, keySubject) {
+        var itemKey = check + ':' + (keySubject || subject) + ':' + util.hash(String(discriminator));
+        if (itemKeys[itemKey]) { return; }
+        itemKeys[itemKey] = true;
         items.push({
-            key: check + ':' + (keySubject || subject) + ':' + util.hash(String(discriminator)),
+            key: itemKey,
             check: check,
             subject: subject,
             severity: severity,
@@ -373,12 +431,9 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
     var result = util.sortBy(items, function (i) {
         return (100 + SEVERITY_RANK[i.severity]) + '|' + i.check + '|' + i.subject + '|' + i.key;
     });
-    Object.defineProperty(result, 'availability', { value: {
-        repo: Array.isArray(observed.repoProperties),
-        centerUsage: Array.isArray(u.daily),
-        userUsage: Array.isArray(u.userDaily),
-        pools: u.pools !== undefined && u.pools !== null
-    } });
+    Object.defineProperty(result, 'availability', {
+        value: availabilityValue(observed, u)
+    });
     return result;
 }
 
@@ -389,6 +444,7 @@ function detectAnomalies(desired, observed, usage, optionsIn) {
  */
 function reconcileAnomalies(detected, existing, availability) {
     var available = availability || detected.availability || {};
+    var repoCoverage = normalizeRepoCoverage(available);
     var records = (existing || []).map(function (r) {
         if (r.state === 'resolved' && /^(budget_threshold|pool_threshold):/.test(r.key)) {
             return { key: r.key, state: 'accepted' };
@@ -397,7 +453,11 @@ function reconcileAnomalies(detected, existing, availability) {
     });
     var result = reconcileMod.reconcileRecords(detected, records, ['open', 'dismissed', 'accepted'], ['open']);
     result.resolve = result.resolve.filter(function (k) {
-        if (k.indexOf(CHECKS.REPO_PROPERTY + ':') === 0) { return available.repo === true; }
+        if (k.indexOf(CHECKS.REPO_PROPERTY + ':') === 0) {
+            if (available.repo !== true) { return false; }
+            if (repoCoverage === null) { return false; }
+            return repoCoverage[repoIdentityFromAnomalyKey(k)] === true;
+        }
         if (k.indexOf(CHECKS.BUDGET_THRESHOLD + ':') === 0) { return available.centerUsage === true; }
         if (k.indexOf(CHECKS.POOL_THRESHOLD + ':') === 0) { return available.centerUsage === true && available.pools === true; }
         if (k.indexOf(CHECKS.SPEND_SPIKE + ':CostCenter:') === 0) { return available.centerUsage === true; }
