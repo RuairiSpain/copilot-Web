@@ -105,8 +105,8 @@ func ProjectCachedEstimator(dir string) Estimator {
 			if err != nil {
 				break // a missing component means no cache; the engine reports an empty cache
 			}
-			if fi.Mode()&fs.ModeSymlink != 0 {
-				return Estimate{}, fmt.Errorf("price cache path component %q is a symbolic link; it is refused", part)
+			if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 { // ModeIrregular: a Windows junction
+				return Estimate{}, fmt.Errorf("price cache path component %q is a symbolic link or junction; it is refused", part)
 			}
 		}
 		return inner(ctx, plan, profile)
