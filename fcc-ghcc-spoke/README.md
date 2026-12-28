@@ -41,7 +41,7 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 
 ## Drift detection
 
-`lib.detectDrift(desired, observed, options)` compares GitHub with what ServiceNow has **already applied** and returns one item per difference. `desired` must hold only applied records: an approved change that has not been applied yet is pending, not drift, and `plan()` handles it. `lib.reconcileDrift(detected, existing)` keeps the ServiceNow drift table free of duplicates across repeated syncs (X4).
+`lib.detectDrift(desired, observed, options)` compares GitHub with what ServiceNow has **already applied** and returns one item per difference. `desired` must hold only applied records: an approved change that has not been applied yet is pending, not drift, and `plan()` handles it. `options.today` is the `YYYY-MM-DD` comparison date and is required when approved overrides are present. `lib.reconcileDrift(detected, existing, observed)` keeps the ServiceNow drift table free of duplicates across repeated syncs (X4). Pass the same observations to reconciliation: property drift is resolved only when its specific repo or org property was checked.
 
 | Drift type | Example | Fix offered |
 | --- | --- | --- |
@@ -55,8 +55,9 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 
 - **Modes (X1).** Each type has a mode per org: `report`, `approve` or `auto`. Everything starts in `report`. A mode above what a type allows is lowered, with a note: membership and moves stop at `approve`, and unmanaged objects, property drift and baseline problems stop at `report`. `lib.DRIFT_RECOMMENDED_MODES` holds the settings PRD 4.5 suggests once an org has run in report mode.
 - **Org-scoped modes.** Per-org modes apply to drift that belongs to an org (repo properties, org baseline). Everything else uses the defaults.
+- **Property suggestions.** When a tracked repo differs from its desired value, `suggestion` is separate from `accept`, which records the observed value. Otherwise a proposed correction is in `accept`.
 - **Fixes run through `apply()`.** `item.remediation` is a plan-shaped object, so a revert is applied, change-logged and checked like any plan. It is `null` when nothing safe can be done automatically.
-- **Not drift.** Resources inside a cost center that is itself missing are not listed separately; they return when it is recreated. Extras in a cost center marked unmanaged are ignored. A retired cost center that still exists is pending deletion.
+- **Dependent drift.** Missing assignments and budgets remain visible when their cost center is missing, but their repairs are deferred until it exists. Resources assigned elsewhere still require a move request. Extras in a cost center marked unmanaged are ignored. A retired cost center that still exists is pending deletion.
 - **Not yet read from GitHub.** `observe()` returns cost centers and budgets only. Repo properties and org property definitions are optional inputs (`observed.repoProperties`, `observed.orgProperties`) until the ServiceNow sync reads them, and alert recipients are not compared because the budget model does not carry them yet.
 
 ## Anomaly checks

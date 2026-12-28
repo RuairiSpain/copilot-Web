@@ -5,6 +5,7 @@ var budgetmap = require('./budgetmap');
 var resolveMod = require('./resolve');
 var planMod = require('./plan');
 var reconcileMod = require('./reconcile');
+var errors = require('./errors');
 
 var lower = util.lower;
 var key = util.key;
@@ -17,7 +18,7 @@ var TYPES = {
     MISSING_OBJECT: 'missing_object',
     REPO_PROPERTY_DRIFT: 'repo_property_drift',
     ORG_BASELINE_MISSING: 'org_baseline_missing'
-};
+}
 
 var MODE_RANK = { report: 0, approve: 1, auto: 2 };
 
@@ -68,6 +69,7 @@ function budgetText(amount, prevent) {
  *   observed.orgProperties   optional { orgLogin: { costCenterDefined } }
  *
  *   options.policy   as for plan() (teamsSupported, budgetScopeMap)
+ *   options.today    YYYY-MM-DD comparison date, required when processing overrides
  *   options.modes    { defaults: { type: mode }, orgs: { orgLogin: { type: mode } } };
  *                    mode is report, approve or auto, and defaults to report for everything
  *
@@ -89,6 +91,16 @@ function detectDrift(desired, observed, options) {
     var desiredNames = {};
     var desiredBudgetIds = {};
     var knownValues = {};
+    var itemKeys = {};
+    var comparisonDate;
+
+    if ((desired.budgets || []).some(function (b) { return b.scope === 'override' && util.stateOf(b) === 'approved'; })) {
+        comparisonDate = typeof opts.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.today) ?
+            new Date(opts.today + 'T00:00:00Z') : null;
+        if (!comparisonDate || isNaN(comparisonDate.getTime()) || comparisonDate.toISOString().slice(0, 10) !== opts.today) {
+            throw new errors.GHCCError(errors.KINDS.PRECONDITION, 'a valid YYYY-MM-DD comparison date is required to detect override drift');
+        }
+    }
 
     (desired.costCenters || []).forEach(function (c) {
         desiredNames[lower(c.name)] = true;
@@ -122,12 +134,15 @@ function detectDrift(desired, observed, options) {
         var m = modeFor(type, x.org);
         var rem = x.remediation || null;
         var actions = [];
+        var itemKey = type + ':' + subject + ':' + util.hash(desiredText + '|' + observedText);
+        if (itemKeys[itemKey]) { return; }
+        itemKeys[itemKey] = true;
         if (rem) { actions.push('remediate'); }
         if (x.moveRequest) { actions.push('request_move'); }
         if (x.adopt) { actions.push('adopt'); }
         if (x.accept) { actions.push('accept'); }
         items.push({
-            key: type + ':' + subject + ':' + util.hash(desiredText + '|' + observedText),
+            key: itemKey,
             type: type,
             subject: subject,
             org: x.org || null,
@@ -138,7 +153,9 @@ function detectDrift(desired, observed, options) {
             modeNote: m.note,
             remediation: rem,
             moveRequest: x.moveRequest || null,
+            adopt: x.adopt || null,
             accept: x.accept || null,
+            suggestion: x.suggestion || null,
             actions: actions,
             autoRemediate: m.effective === 'auto' && rem !== null && rem.requiresApproval !== true
         });
@@ -181,7 +198,7 @@ function detectDrift(desired, observed, options) {
     (desired.budgets || []).forEach(function (b) {
         var s = util.stateOf(b);
         var mapped, id, obs, subject;
-        if (s !== 'approved' || (b.scope === 'override' && b.expiry && b.expiry < (opts.today || '0000-00-00'))) {
+        if (s !== 'approved' || (b.scope === 'override' && b.expiry && b.expiry < opts.today)) {
             if (s !== 'draft') { desiredBudgetIds[budgetmap.identityOfMapped(budgetmap.toGithub(b, policy.budgetScopeMap))] = true; }
             return;
         }
@@ -194,7 +211,8 @@ function detectDrift(desired, observed, options) {
         });
         if (!obs) {
             add(TYPES.MISSING_OBJECT, subject, budgetText(mapped.budget_amount, mapped.prevent_further_usage), 'not found in GitHub',
-                { remediation: remediation([{ kind: 'create_budget', budget: mapped, description: 'Create budget: ' + budgetText(mapped.budget_amount, mapped.prevent_further_usage) }], false) });
+                { remediation: budgetmap.COST_CENTER_SCOPES[b.scope] && !centers.observedActive[lower(b.entity)] ? null :
+                    remediation([{ kind: 'create_budget', budget: mapped, description: 'Create budget: ' + budgetText(mapped.budget_amount, mapped.prevent_further_usage) }], false) });
         } else if (obs.budget_amount !== mapped.budget_amount || obs.prevent_further_usage !== mapped.prevent_further_usage) {
             add(TYPES.BUDGET_CHANGED, subject, budgetText(mapped.budget_amount, mapped.prevent_further_usage), budgetText(obs.budget_amount, obs.prevent_further_usage), {
                 remediation: remediation([{ kind: 'update_budget', githubId: obs.id, budget: mapped,
@@ -219,11 +237,10 @@ function detectDrift(desired, observed, options) {
         var k = key(a.type, a.name);
         var from = location[k];
         var targetName = centers.approved[target] ? centers.approved[target].name : a.costCenter;
-        if (!centers.observedActive[target]) { return; }
         if (from === undefined) {
             add(TYPES.MEMBERSHIP_CHANGED, a.type + ':' + a.name, 'in "' + targetName + '"', 'in no cost center', {
-                remediation: remediation([{ kind: 'add_resources', costCenter: targetName, resources: [{ type: a.type, name: a.name }],
-                    description: 'Add ' + a.type + ' ' + a.name + ' back to "' + targetName + '"' }], true),
+                remediation: centers.observedActive[target] ? remediation([{ kind: 'add_resources', costCenter: targetName, resources: [{ type: a.type, name: a.name }],
+                    description: 'Add ' + a.type + ' ' + a.name + ' back to "' + targetName + '"' }], true) : null,
                 accept: { description: 'Accept that ' + a.type + ' ' + a.name + ' is no longer in "' + targetName + '"', set: { assignment: k, remove: true } }
             });
         } else if (from !== target) {
@@ -259,29 +276,38 @@ function detectDrift(desired, observed, options) {
 
     /* Repo properties. */
     if (observed.repoProperties) {
+        var propertySuggestion = function (o) {
+            var best = null;
+            var bestDistance = 3;
+            var name, d;
+            if (!o.value || knownValues[lower(o.value)]) { return null; }
+            for (name in knownValues) {
+                if (Object.prototype.hasOwnProperty.call(knownValues, name)) {
+                    d = util.distance(lower(o.value), name);
+                    if (d < bestDistance) { bestDistance = d; best = knownValues[name]; }
+                };
+            }
+            return best ? { description: 'Set the property to "' + best + '"',
+                set: { repo: o.org + '/' + o.repo, costCenterValue: best }, proposed: best } : null;
+        };
         (desired.repos || []).forEach(function (r) {
             observed.repoProperties.forEach(function (o) {
                 if (lower(o.org) === lower(r.org) && lower(o.repo) === lower(r.repo) && lower(o.value) !== lower(r.costCenterValue)) {
                     add(TYPES.REPO_PROPERTY_DRIFT, 'Repo:' + r.org + '/' + r.repo, 'cost_center "' + (r.costCenterValue || '') + '"', 'cost_center "' + (o.value || '') + '"',
-                        { org: r.org, accept: { description: 'Accept "' + (o.value || '') + '" as the property value', set: { repo: r.org + '/' + r.repo, costCenterValue: o.value } } });
+                        { org: r.org, accept: { description: 'Accept "' + (o.value || '') + '" as the property value', set: { repo: r.org + '/' + r.repo, costCenterValue: o.value } },
+                            suggestion: propertySuggestion(o) });
                 }
             });
         });
         observed.repoProperties.forEach(function (o) {
-            var inDesired = (desired.repos || []).some(function (r) { return lower(r.org) === lower(o.org) && lower(r.repo) === lower(o.repo); });
-            var best = null;
-            var bestDistance = 3;
-            var name, d, text;
-            if (inDesired || (o.value && knownValues[lower(o.value)])) { return; }
-            for (name in knownValues) {
-                if (o.value && Object.prototype.hasOwnProperty.call(knownValues, name)) {
-                    d = util.distance(lower(o.value), name);
-                    if (d < bestDistance) { bestDistance = d; best = knownValues[name]; }
-                }
-            }
+            var alreadyReported = (desired.repos || []).some(function (r) {
+                return lower(r.org) === lower(o.org) && lower(r.repo) === lower(o.repo) && lower(o.value) !== lower(r.costCenterValue);
+            });
+            var text;
+            if (alreadyReported || (o.value && knownValues[lower(o.value)])) { return; }
             text = o.value ? 'cost_center "' + o.value + '" matches no cost center' : 'no cost_center property';
             add(TYPES.REPO_PROPERTY_DRIFT, 'Repo:' + o.org + '/' + o.repo, 'a valid cost center name', text,
-                { org: o.org, accept: best ? { description: 'Set the property to "' + best + '"', set: { repo: o.org + '/' + o.repo, costCenterValue: best }, proposed: best } : null });
+                { org: o.org, accept: propertySuggestion(o) });
         });
     }
 
@@ -294,11 +320,29 @@ function detectDrift(desired, observed, options) {
  * holds, so a repeated sync never creates duplicates (X4).
  *
  *   existing  [{ key, state }]; state is open, awaiting_approval, dismissed, accepted, remediated or resolved
+ *   observed  the observations used by detectDrift; optional property inputs identify checked subjects
  *
  * Returns { create, resolve, unchanged }; see reconcile.js. Dismissed drift is not raised again.
  */
-function reconcile(detected, existing) {
-    return reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval']);
+function reconcile(detected, existing, observed) {
+    var coverage = observed || {};
+    var result = reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval']);
+
+    function checked(k) {
+        var subject, org;
+        if (k.indexOf('repo_property_drift:Repo:') === 0) {
+            subject = k.slice('repo_property_drift:Repo:'.length, k.lastIndexOf(':'));
+            return (coverage.repoProperties || []).some(function (r) { return lower(r.org + '/' + r.repo) === lower(subject); });
+        }
+        if (k.indexOf('org_baseline_missing:Org:') === 0 && k.slice(0, k.lastIndexOf(':')).slice(-9) === '/property') {
+            org = k.slice('org_baseline_missing:Org:'.length, k.lastIndexOf(':') - 9);
+            return !!(coverage.orgProperties && Object.prototype.hasOwnProperty.call(coverage.orgProperties, org) &&
+                coverage.orgProperties[org] && typeof coverage.orgProperties[org].costCenterDefined === 'boolean');
+        }
+        return true;
+    }
+    result.resolve = result.resolve.filter(checked);
+    return result;
 }
 
 module.exports = {
