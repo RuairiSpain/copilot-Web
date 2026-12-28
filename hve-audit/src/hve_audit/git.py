@@ -108,7 +108,7 @@ class GitRepository:
                 files.append(path)
         return sorted(set(files))
 
-    def file_sha256(self, revision: str, path: str) -> str:
+    def file_content(self, revision: str, path: str) -> bytes:
         if revision != "HEAD" and not _is_object_id(revision):
             raise GitError("revision must be HEAD or a Git object id")
         if (
@@ -118,8 +118,7 @@ class GitRepository:
             or ".." in path.replace("\\", "/").split("/")
         ):
             raise GitError("artifact path must be relative")
-        content = self._run("show", f"{revision}:{path}")
-        return hashlib.sha256(content).hexdigest()
+        return self._run("show", f"{revision}:{path}")
 
     def remote_repository(self) -> str:
         remote = self._run("remote", "get-url", "origin").decode().strip()

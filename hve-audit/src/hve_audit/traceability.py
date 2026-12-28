@@ -17,6 +17,7 @@ from hve_audit.models import (
     SecurityFinding,
     TraceLink,
 )
+from hve_audit.security import MAX_FILE_BYTES, EvidenceSecurityError, sanitize_text
 from hve_audit.storage import LocalArchive, artifact_kind_for_path
 
 
@@ -65,7 +66,10 @@ def sync_pull_request_events(
     )
     approvals_by_id: dict[tuple[int, str], ApprovalRecord] = {}
     fallback: dict[tuple[str, str, str], ApprovalRecord] = {}
-    for approval in (*snapshot.approvals, *collected_approvals):
+    stored_approvals = store.list_approvals(
+        tenant=tenant, repository=repository, pull_request_number=pull_number
+    )
+    for approval in (*snapshot.approvals, *stored_approvals, *collected_approvals):
         if approval.github_review_id is not None:
             approvals_by_id[(approval.github_review_id, approval.role.casefold())] = approval
         else:
@@ -120,10 +124,11 @@ def sync_pull_request_events(
             r"(?:([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#)?#?([0-9]+)",
             work_item.strip(),
         )
-        if issues_enabled and match:
-            stated_repository = match.group(1)
-            if stated_repository and stated_repository.casefold() != repository.casefold():
-                continue
+        if (
+            issues_enabled
+            and match
+            and (not match.group(1) or match.group(1).casefold() == repository.casefold())
+        ):
             number = int(match.group(2))
             owner, name = repository.split("/", 1)
             try:
@@ -288,11 +293,19 @@ def collect_approvals(
         roles = _review_roles(str(login), policy)
         for role in sorted(roles):
             if role in {"technical_lead", "architect"} and plan_hashes:
-                plan_path, _current_hash = plan_hashes[0]
-                try:
-                    artifact_hash = repository.file_sha256(str(commit_sha), plan_path)
-                except GitError:
-                    artifact_hash = "0" * 64
+                artifact_hash = "0" * 64
+                for plan_path, current_hash in plan_hashes:
+                    try:
+                        content = repository.file_content(str(commit_sha), plan_path)
+                        if len(content) > MAX_FILE_BYTES or b"\x00" in content:
+                            continue
+                        sanitized, _ = sanitize_text(content.decode("utf-8"))
+                    except (GitError, UnicodeDecodeError, EvidenceSecurityError):
+                        continue
+                    reviewed_hash = hashlib.sha256(sanitized.encode("utf-8")).hexdigest()
+                    if reviewed_hash == current_hash:
+                        artifact_hash = reviewed_hash
+                        break
             else:
                 artifact_hash = reviewed_tree_hash
             records.append(

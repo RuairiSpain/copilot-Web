@@ -78,10 +78,14 @@ def retry_remote_archives(
             )
             approvals_by_key = {
                 (
-                    approval.github_review_id,
-                    approval.approver.casefold(),
-                    approval.role,
-                    approval.approved_at,
+                    ("github", approval.github_review_id, approval.role.casefold())
+                    if approval.github_review_id is not None
+                    else (
+                        "local",
+                        approval.approver.casefold(),
+                        approval.role,
+                        approval.approved_at,
+                    )
                 ): approval
                 for approval in (*snapshot.approvals, *stored_approvals)
             }

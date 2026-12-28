@@ -46,7 +46,7 @@ from hve_audit.security import (
     sanitize_text,
 )
 from hve_audit.storage import LocalArchive, StoreError, artifact_kind_for_path
-from hve_audit.traceability import sync_pull_request_events
+from hve_audit.traceability import collect_approvals, sync_pull_request_events
 from hve_audit.validation import _authorized_approval, _valid_exception
 
 
@@ -620,6 +620,7 @@ class TraceabilityTests(unittest.TestCase):
         def __init__(self, commit_sha: str, submitted_at: str) -> None:
             self.commit_sha = commit_sha
             self.submitted_at = submitted_at
+            self.state = "APPROVED"
 
         def list_reviews(self, repository: str, pull_number: int) -> list[dict[str, object]]:
             return [
@@ -628,7 +629,7 @@ class TraceabilityTests(unittest.TestCase):
                     "user": {"login": "reviewer"},
                     "commit_id": self.commit_sha,
                     "submitted_at": self.submitted_at,
-                    "state": "APPROVED",
+                    "state": self.state,
                 }
             ]
 
@@ -691,6 +692,13 @@ class TraceabilityTests(unittest.TestCase):
             self.assertEqual(len(approvals), 1)
             self.assertEqual(approvals[0].approver, "reviewer")
             self.assertEqual(approvals[0].artifact_sha256, git.source_tree_hash())
+            snapshot = snapshot.model_copy(update={"approvals": approvals})
+            client.state = "DISMISSED"
+            sync_pull_request_events(
+                client, store, snapshot, policy, tenant="example", git_repository=git
+            )
+            updated = store.list_approvals(tenant="example", repository="example/app")
+            self.assertEqual([item.review_state for item in updated], ["dismissed"])
 
     def test_review_dismissal_replaces_authoritative_approval(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -713,6 +721,82 @@ class TraceabilityTests(unittest.TestCase):
             store.save_approval(approved, tenant="example", repository="example/app")
             records = store.list_approvals(tenant="example", repository="example/app")
             self.assertEqual([record.review_state for record in records], ["dismissed"])
+
+    def test_cross_repository_work_item_is_preserved_unverified(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = GitRepository(root)
+            now = datetime.now(UTC)
+            snapshot = EvidenceSnapshot(
+                snapshot_id="a" * 24,
+                source=EvidenceSource(
+                    repository="example/app", commit_sha="b" * 40, tree_sha="c" * 40
+                ),
+                change=EvidenceChange(
+                    final_head_sha="b" * 40, pull_request_number=7, work_item_ids=["other/repo#12"]
+                ),
+                generated_at=now,
+                metadata={"source_tree_hash": "d" * 64},
+            )
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(
+                        integrations=IntegrationSettings(
+                            github_issues=True, actions=False, releases=False
+                        )
+                    )
+                )
+            )
+            store = LocalArchive(root / "archive")
+            client = self.ReviewClient("b" * 40, now.isoformat())
+            sync_pull_request_events(
+                client, store, snapshot, policy, tenant="example", git_repository=git
+            )
+            links = [
+                link
+                for link in store.list_trace_links(tenant="example")
+                if link.relation == "work_item"
+            ]
+            self.assertEqual(
+                [(link.target_id, link.verified) for link in links], [("other/repo#12", False)]
+            )
+
+    def test_review_matches_any_sanitized_historical_plan(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            GitFreshnessTests.run_git(root, "init", "-q")
+            GitFreshnessTests.run_git(root, "config", "user.email", "test@example.invalid")
+            GitFreshnessTests.run_git(root, "config", "user.name", "HVE Audit Test")
+            tracking = root / ".copilot-tracking"
+            tracking.mkdir()
+            (tracking / "z-plan.md").write_text('password: "example value, keep private"\n')
+            GitFreshnessTests.run_git(root, "add", ".copilot-tracking")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "reviewed plan")
+            git = GitRepository(root)
+            reviewed = git.commit_sha()
+            (tracking / "a-plan.md").write_text("new plan\n")
+            GitFreshnessTests.run_git(root, "add", ".copilot-tracking")
+            GitFreshnessTests.run_git(root, "commit", "-qm", "add plan")
+            files = collect_files(root, [".copilot-tracking/*.md"])
+            policy = PolicyEngine().resolve(
+                PolicyDocument(
+                    hve_audit=PolicySettings(approval_roles={"technical_lead": {"reviewer"}})
+                )
+            )
+            client = self.ReviewClient(reviewed, datetime.now(UTC).isoformat())
+            approvals = collect_approvals(
+                client,
+                git,
+                repository_name="example/app",
+                pull_request_number=7,
+                final_head_sha=git.commit_sha(),
+                source_tree_hash=git.source_tree_hash(),
+                files=[(item.path, item.sha256) for item in files],
+                policy=policy,
+            )
+            lead = next(item for item in approvals if item.role == "technical_lead")
+            plan = next(item for item in files if item.path.endswith("z-plan.md"))
+            self.assertEqual(lead.artifact_sha256, plan.sha256)
 
 
 class RecoveryTests(unittest.TestCase):

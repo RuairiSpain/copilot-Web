@@ -64,6 +64,10 @@ never written into the archive. Policy sources can be layered with
 repository overrides are restricted by the organization policy's
 `allowed_repo_overrides`.
 
+Reports accept the same policy-file options and `--root` to locate the local
+repository policy. Security and Copilot usage refreshes require their respective
+integration opt-ins; cached security findings remain available if refresh fails.
+
 Before using a profile that requires human approval, configure the authorized
 reviewer identities in the organization-owned policy. For Critical, configure
 the plan-approval roles as well:

@@ -172,8 +172,10 @@ def build_parser() -> argparse.ArgumentParser:
     exception_list.add_argument("--tenant")
 
     report = commands.add_parser("report", help="generate an aggregate governance report")
+    _add_policy_files(report)
     report.add_argument("view", choices=sorted(VIEWS))
     report.add_argument("--tenant")
+    report.add_argument("--root", type=Path, default=Path("."))
 
     investigation = commands.add_parser("investigate", help="search archived evidence locally")
     investigation.add_argument("query")
@@ -665,24 +667,44 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
     if args.command == "report":
         tenant = args.tenant
         if tenant is None:
-            tenant = _tenant(GitRepository(Path(".")).remote_repository())
+            tenant = _tenant(GitRepository(args.root).remote_repository())
         finops_data = None
-        if args.view == "finops":
+        policy = _effective_policy(args, root=args.root.resolve(strict=True))
+        if args.view == "finops" and policy.integrations.copilot_usage:
             try:
                 finops_data = GitHubClient().get_copilot_metrics(tenant)
             except GitHubError:
                 finops_data = None
         elif args.view == "security":
-            policy = _effective_policy(args)
-            client = GitHubClient()
-            for registration in store.list_registrations(tenant=tenant):
-                sync_security_findings(
-                    client,
-                    store,
-                    registration.repository,
-                    tenant=tenant,
-                    policy=policy,
-                )
+            enabled = (
+                policy.integrations.code_scanning
+                or policy.integrations.secret_scanning
+                or policy.integrations.dependabot
+            )
+            registrations = [
+                item for item in store.list_registrations(tenant=tenant) if item.enabled
+            ]
+            if enabled and registrations:
+                try:
+                    client = GitHubClient()
+                except GitHubError as exc:
+                    print(f"Security refresh unavailable (HTTP {exc.status})", file=sys.stderr)
+                else:
+                    for registration in registrations:
+                        try:
+                            sync_security_findings(
+                                client,
+                                store,
+                                registration.repository,
+                                tenant=tenant,
+                                policy=policy,
+                            )
+                        except GitHubError as exc:
+                            print(
+                                f"Security refresh unavailable for {registration.repository} "
+                                f"(HTTP {exc.status})",
+                                file=sys.stderr,
+                            )
         _json(build_report(store, tenant=tenant, view=args.view, finops_data=finops_data))
         return 0
 

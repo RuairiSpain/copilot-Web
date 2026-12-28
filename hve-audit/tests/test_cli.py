@@ -1,15 +1,22 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 
-from hve_audit.models import PolicyDocument
+from hve_audit.cli import main
+from hve_audit.github import GitHubError
+from hve_audit.models import PolicyDocument, RepositoryRegistration, SecurityFinding
 from hve_audit.policy import PolicyEngine, load_policy
+from hve_audit.storage import LocalArchive
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,6 +93,90 @@ class CliTests(unittest.TestCase):
             self.assertEqual(
                 PolicyEngine().resolve(organization, repository=policy).profile, "critical"
             )
+
+    def test_report_respects_opt_ins_and_preserves_cached_findings_on_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store_path = root / "store"
+            store = LocalArchive(store_path)
+            for name, enabled in (("app", True), ("disabled", False)):
+                store.register_repository(
+                    RepositoryRegistration(
+                        tenant="example",
+                        repository=f"example/{name}",
+                        enabled=enabled,
+                        onboarded_at=datetime.now(UTC),
+                    )
+                )
+            store.save_finding(
+                SecurityFinding(
+                    finding_id="code_scanning:1",
+                    tenant="example",
+                    repository="example/app",
+                    source="code_scanning",
+                    severity="high",
+                    state="open",
+                    title="Cached finding",
+                )
+            )
+            args = [
+                "--store",
+                str(store_path),
+                "report",
+                "security",
+                "--tenant",
+                "example",
+                "--root",
+                str(root),
+            ]
+            with patch("hve_audit.cli.GitHubClient") as client, redirect_stdout(io.StringIO()):
+                self.assertEqual(main(args), 0)
+                client.assert_not_called()
+            policy_path = root / "organization.yaml"
+            policy_path.write_text("hve_audit:\n  integrations:\n    code_scanning: true\n")
+            output, errors = io.StringIO(), io.StringIO()
+            with (
+                patch("hve_audit.cli.GitHubClient") as client,
+                redirect_stdout(output),
+                redirect_stderr(errors),
+            ):
+                client.return_value.list_security_alerts.side_effect = GitHubError(
+                    500, "http_error", "unavailable"
+                )
+                self.assertEqual(main([*args, "--organization-policy", str(policy_path)]), 0)
+                client.return_value.list_security_alerts.assert_called_once_with(
+                    "example/app", "code_scanning"
+                )
+            self.assertEqual(json.loads(output.getvalue())["data"]["open_findings"], 1)
+            self.assertIn("Security refresh unavailable", errors.getvalue())
+
+    def test_finops_fetch_requires_explicit_opt_in(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = [
+                "--store",
+                str(root / "store"),
+                "report",
+                "finops",
+                "--tenant",
+                "example",
+                "--root",
+                str(root),
+            ]
+            with patch("hve_audit.cli.GitHubClient") as client, redirect_stdout(io.StringIO()):
+                self.assertEqual(main(args), 0)
+                client.assert_not_called()
+                (root / ".hve-audit.yaml").write_text(
+                    "hve_audit:\n  integrations:\n    copilot_usage: true\n"
+                )
+                (root / "organization.yaml").write_text(
+                    "allowed_repo_overrides:\n  - integrations\n"
+                )
+                client.return_value.get_copilot_metrics.return_value = []
+                self.assertEqual(
+                    main([*args, "--organization-policy", str(root / "organization.yaml")]), 0
+                )
+                client.return_value.get_copilot_metrics.assert_called_once_with("example")
 
 
 if __name__ == "__main__":
