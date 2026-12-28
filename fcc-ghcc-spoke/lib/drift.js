@@ -17,7 +17,7 @@ var TYPES = {
     MISSING_OBJECT: 'missing_object',
     REPO_PROPERTY_DRIFT: 'repo_property_drift',
     ORG_BASELINE_MISSING: 'org_baseline_missing'
-};
+}
 
 var MODE_RANK = { report: 0, approve: 1, auto: 2 };
 
@@ -68,6 +68,7 @@ function budgetText(amount, prevent) {
  *   observed.orgProperties   optional { orgLogin: { costCenterDefined } }
  *
  *   options.policy   as for plan() (teamsSupported, budgetScopeMap)
+ *   options.today    YYYY-MM-DD comparison date, required when processing overrides
  *   options.modes    { defaults: { type: mode }, orgs: { orgLogin: { type: mode } } };
  *                    mode is report, approve or auto, and defaults to report for everything
  *
@@ -90,10 +91,13 @@ function detectDrift(desired, observed, options) {
     var desiredNames = util.dict();
     var desiredBudgetIds = util.dict();
     var observedBudgetById = util.dict();
+    var knownValues = util.dict();
+    var itemKeys = util.dict();
 
     (observed.budgets || []).forEach(function (o) { observedBudgetById[budgetmap.identityOfObserved(o)] = o; });
     (desired.costCenters || []).forEach(function (c) {
         desiredNames[lower(c.name)] = true;
+        if (util.stateOf(c) === 'approved') { knownValues[lower(c.name)] = c.name; }
     });
 
     function modeFor(type, org) {
@@ -126,12 +130,15 @@ function detectDrift(desired, observed, options) {
         var m = modeFor(type, x.org);
         var rem = x.remediation || null;
         var actions = [];
+        var itemKey = type + ':' + subject + ':' + util.hash(desiredText + '|' + observedText);
+        if (itemKeys[itemKey]) { return; }
+        itemKeys[itemKey] = true;
         if (rem) { actions.push('remediate'); }
         if (x.moveRequest) { actions.push('request_move'); }
         if (x.adopt) { actions.push('adopt'); }
         if (x.accept) { actions.push('accept'); }
         items.push({
-            key: type + ':' + subject + ':' + util.hash(desiredText + '|' + observedText),
+            key: itemKey,
             type: type,
             subject: subject,
             org: x.org || null,
@@ -142,7 +149,9 @@ function detectDrift(desired, observed, options) {
             modeNote: m.note,
             remediation: rem,
             moveRequest: x.moveRequest || null,
+            adopt: x.adopt || null,
             accept: x.accept || null,
+            suggestion: x.suggestion || null,
             actions: actions,
             autoRemediate: m.effective === 'auto' && rem !== null && rem.requiresApproval !== true
         });
@@ -190,7 +199,8 @@ function detectDrift(desired, observed, options) {
         obs = observedBudgetById[id];
         if (!obs) {
             add(TYPES.MISSING_OBJECT, subject, budgetText(mapped.budget_amount, mapped.prevent_further_usage), 'not found in GitHub',
-                { remediation: remediation([{ kind: 'create_budget', budget: mapped, description: 'Create budget: ' + budgetText(mapped.budget_amount, mapped.prevent_further_usage) }], false) });
+                { remediation: budgetmap.COST_CENTER_SCOPES[b.scope] && !centers.observedActive[lower(b.entity)] ? null :
+                    remediation([{ kind: 'create_budget', budget: mapped, description: 'Create budget: ' + budgetText(mapped.budget_amount, mapped.prevent_further_usage) }], false) });
         } else if (obs.budget_amount !== mapped.budget_amount || obs.prevent_further_usage !== mapped.prevent_further_usage) {
             add(TYPES.BUDGET_CHANGED, subject, budgetText(mapped.budget_amount, mapped.prevent_further_usage), budgetText(obs.budget_amount, obs.prevent_further_usage), {
                 remediation: remediation([{ kind: 'update_budget', githubId: obs.id, budget: mapped,
@@ -215,11 +225,10 @@ function detectDrift(desired, observed, options) {
         var k = key(a.type, a.name);
         var from = location[k];
         var targetName = centers.approved[target] ? centers.approved[target].name : a.costCenter;
-        if (!centers.observedActive[target]) { return; }
         if (from === undefined) {
             add(TYPES.MEMBERSHIP_CHANGED, a.type + ':' + a.name, 'in "' + targetName + '"', 'in no cost center', {
-                remediation: remediation([{ kind: 'add_resources', costCenter: targetName, resources: [{ type: a.type, name: a.name }],
-                    description: 'Add ' + a.type + ' ' + a.name + ' back to "' + targetName + '"' }], true),
+                remediation: centers.observedActive[target] ? remediation([{ kind: 'add_resources', costCenter: targetName, resources: [{ type: a.type, name: a.name }],
+                    description: 'Add ' + a.type + ' ' + a.name + ' back to "' + targetName + '"' }], true) : null,
                 accept: { description: 'Accept that ' + a.type + ' ' + a.name + ' is no longer in "' + targetName + '"', set: { assignment: k, remove: true } }
             });
         } else if (from !== target) {
@@ -265,11 +274,15 @@ function detectDrift(desired, observed, options) {
             (desired.repos || []).forEach(function (r) {
                 var o = observedByRepo[lower(r.org) + '/' + lower(r.repo)];
                 var observedValue = o ? (o.value || '') : '';
+                var best;
                 if (lower(observedValue) !== lower(r.costCenterValue)) {
+                    best = observedValue && !knownValues[lower(observedValue)] ? util.nearestName(observedValue, knownValues) : null;
                     add(TYPES.REPO_PROPERTY_DRIFT, 'Repo:' + r.org + '/' + r.repo, 'cost_center "' + (r.costCenterValue || '') + '"',
                         observedValue ? 'cost_center "' + observedValue + '"' : 'no cost_center property',
                         { org: r.org, accept: { description: observedValue ? 'Accept "' + observedValue + '" as the property value' : 'Accept that the repo has no cost_center property',
-                            set: { repo: r.org + '/' + r.repo, costCenterValue: observedValue } } });
+                            set: { repo: r.org + '/' + r.repo, costCenterValue: observedValue } },
+                            suggestion: best ? { description: 'Set the property to "' + best + '"',
+                                set: { repo: r.org + '/' + r.repo, costCenterValue: best }, proposed: best } : null });
                 }
             });
         }());
@@ -284,11 +297,29 @@ function detectDrift(desired, observed, options) {
  * holds, so a repeated sync never creates duplicates (X4).
  *
  *   existing  [{ key, state }]; state is open, awaiting_approval, dismissed, accepted, remediated or resolved
+ *   observed  the observations used by detectDrift; optional property inputs identify checked subjects
  *
  * Returns { create, resolve, unchanged }; see reconcile.js. Dismissed drift is not raised again while it persists; once it disappears the dismissed record resolves, so a recurrence is raised afresh.
  */
-function reconcile(detected, existing) {
-    return reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval', 'dismissed']);
+function reconcile(detected, existing, observed) {
+    var coverage = observed || {};
+    var result = reconcileMod.reconcileRecords(detected, existing, ['open', 'awaiting_approval', 'dismissed'], ['open', 'awaiting_approval', 'dismissed']);
+
+    function checked(k) {
+        var subject, org;
+        if (k.indexOf('repo_property_drift:Repo:') === 0) {
+            subject = k.slice('repo_property_drift:Repo:'.length, k.lastIndexOf(':'));
+            return (coverage.repoProperties || []).some(function (r) { return lower(r.org + '/' + r.repo) === lower(subject); });
+        }
+        if (k.indexOf('org_baseline_missing:Org:') === 0 && k.slice(0, k.lastIndexOf(':')).slice(-9) === '/property') {
+            org = k.slice('org_baseline_missing:Org:'.length, k.lastIndexOf(':') - 9);
+            return !!(coverage.orgProperties && Object.prototype.hasOwnProperty.call(coverage.orgProperties, org) &&
+                coverage.orgProperties[org] && typeof coverage.orgProperties[org].costCenterDefined === 'boolean');
+        }
+        return true;
+    }
+    result.resolve = result.resolve.filter(checked);
+    return result;
 }
 
 module.exports = {

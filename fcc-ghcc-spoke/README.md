@@ -44,7 +44,7 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 
 ## Drift detection
 
-`lib.detectDrift(desired, observed, options)` compares GitHub with what ServiceNow has **already applied** and returns one item per difference. `desired` must hold only applied records: an approved change that has not been applied yet is pending, not drift, and `plan()` handles it. `lib.reconcileDrift(detected, existing)` keeps the ServiceNow drift table free of duplicates across repeated syncs (X4).
+`lib.detectDrift(desired, observed, options)` compares GitHub with what ServiceNow has **already applied** and returns one item per difference. `desired` must hold only applied records: an approved change that has not been applied yet is pending, not drift, and `plan()` handles it. `options.today` is the `YYYY-MM-DD` comparison date and is required when approved overrides are present. `lib.reconcileDrift(detected, existing, observed)` keeps the ServiceNow drift table free of duplicates across repeated syncs (X4). Pass the same observations to reconciliation: property drift is resolved only when its specific repo or org property was checked.
 
 | Drift type | Example | Fix offered |
 | --- | --- | --- |
@@ -53,18 +53,19 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 | `resource_moved` | A repo or user sits in a different cost center | A move request for both managers (R5); never an automatic fix |
 | `unmanaged_object` | A cost center or budget exists in GitHub but not in ServiceNow | Adopt it as an unmanaged record |
 | `missing_object` | An applied cost center or budget is gone from GitHub | Recreate it |
-| `repo_property_drift` | A repo ServiceNow has a record for has a different or missing property | Accept or correct by hand |
+| `repo_property_drift` | A repo ServiceNow has a record for has a property that differs from it, or is missing; a likely intended value is proposed when the observed one is close to a cost center name | Accept or correct by hand |
 | `org_baseline_missing` | No UNALLOCATED fallback, or the `cost_center` property is not defined | Create the fallback; the property is manual |
 
 - **Modes (X1).** Each type has a mode per org: `report`, `approve` or `auto`. Everything starts in `report`. A mode above what a type allows is lowered, with a note: membership and moves stop at `approve`, and unmanaged objects, property drift and baseline problems stop at `report`. `lib.DRIFT_RECOMMENDED_MODES` holds the settings PRD 4.5 suggests once an org has run in report mode.
 - **Org-scoped modes.** Per-org modes apply to drift that belongs to an org (repo properties, org baseline). Everything else uses the defaults.
+- **Property suggestions.** When a tracked repo differs from its desired value, `suggestion` is separate from `accept`, which records the observed value. Otherwise a proposed correction is in `accept`.
 - **Fixes run through `apply()`.** `item.remediation` is a plan-shaped object, so a revert is applied, change-logged and checked like any plan. It is `null` when nothing safe can be done automatically.
-- **Not drift.** Resources inside a cost center that is itself missing are not listed separately; they return when it is recreated. Extras in a cost center that is not marked `managed: true` are ignored. A retired cost center that still exists is pending deletion.
+- **Dependent drift.** Missing assignments and budgets remain visible when their cost center is missing, but their repairs are deferred until it exists. Resources assigned elsewhere still require a move request. Extras in a cost center that is not marked `managed: true` are ignored. A retired cost center that still exists is pending deletion.
 - **Not yet read from GitHub.** `observe()` returns cost centers and budgets only. Repo properties and org property definitions are optional inputs (`observed.repoProperties`, `observed.orgProperties`) until the ServiceNow sync reads them, and alert recipients are not compared because the budget model does not carry them yet.
 
 ## Anomaly checks
 
-`lib.detectAnomalies(desired, observed, usage, options)` looks for misconfigurations and unusual spend (PRD 4.6) and returns items with a stable `key`, a `check`, a `subject`, a `severity` and a plain-language `message`. `options.today` is required, because the engine never reads a clock. `lib.reconcileAnomalies(detected, existing)` keeps the anomaly table free of duplicates: open, dismissed and accepted anomalies are not raised again, resolved ones can recur.
+`lib.detectAnomalies(desired, observed, usage, options)` looks for misconfigurations and unusual spend (PRD 4.6) and returns items with a stable `key`, a `check`, a `subject`, a `severity` and a plain-language `message`. `options.today` is required, because the engine never reads a clock. `lib.reconcileAnomalies(detected, existing)` keeps the anomaly table free of duplicates: open, dismissed and accepted anomalies are not raised again. Resolved threshold alerts remain tracked for their month and level; other resolved anomalies can recur.
 
 | Check | Severity | What it looks at |
 | --- | --- | --- |
@@ -73,14 +74,16 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 | `cost_center_budget` | high | A cost center, including the UNALLOCATED fallback, with no budget or with stop usage off |
 | `overlapping_budgets` | medium | More than one budget for the same scope, entity and user |
 | `user_budget_zero` | medium | A per-user budget of $0 |
-| `repo_property` | medium | A repo with no `cost_center` property or an invalid value, with a likely intended value proposed |
+| `repo_property` | medium | A repo with no `cost_center` property or an invalid value, with a likely intended value proposed. Skipped for a repo whose property differs from ServiceNow's record, because drift reports that; kept when the two agree |
 | `expired_override_active` | medium | An override past its expiry that is still in GitHub |
 | `spend_spike` | configurable (default medium) | The latest day's spend against the daily average of the 28 days before it, per cost center and per user |
 | `budget_threshold`, `pool_threshold` | alert | Month-to-date spend at 75, 90 or 100 percent of the budget or pool; only the highest level reached is reported, and a new level in the same month is a new alert |
 
 - **Usage input.** `usage` is `{ daily: [{ date, costCenter, usd }], userDaily: [{ date, login, usd }], pools: { costCenter: limitUsd } }`, matching the `usage_daily` and `usage_user_daily` tables. Every part is optional; a check that needs missing data is skipped.
-- **Spike settings.** `options.spike` takes `multiplier` (3), `baselineDays` (28), `minHistoryDays` (7), `minUsd` (25), `floorUsd` (5) and `severity`. Nothing is raised until `minHistoryDays` of history exist, and small amounts are ignored.
-- **Thresholds.** `options.thresholds` defaults to `[75, 90, 100]`, which is what the PRD's alert levels use. GitHub's own alert thresholds are preset, so these alerts come from ServiceNow's calculations.
+- **Reconciliation availability.** The detected array carries a non-enumerable `availability` property recording which optional inputs were supplied. Pass the original array to reconciliation, or preserve that property separately and pass it as the optional third argument when transporting or copying the array. Without availability, reconciliation conservatively leaves optional-data anomalies open.
+- **Spike settings.** `options.spike` takes `multiplier` (3), `baselineDays` (28), `minHistoryDays` (7), `minUsd` (25), `floorUsd` (5) and `severity`. Each series needs `minHistoryDays` of history; the baseline uses up to `baselineDays` calendar days since its first observation, treating missing days within that period as zero.
+- **Thresholds.** `options.thresholds` defaults to `[75, 90, 100]`, which is what the PRD's alert levels use. GitHub's own alert thresholds are preset, so these alerts come from ServiceNow's calculations. For duplicate cost-center budgets or case-variant pool names, the lowest positive limit determines the highest reached level.
+- **Override correlation.** GitHub budgets do not expose the ServiceNow override record or expiry. Expired overrides are reported only when their amount and stop-usage setting match an observed budget that does not also match a current approved override for the same user. Identical configurations cannot prove which record created a budget.
 - **Not included.** Blocked-user detection (B6) needs the shape of GitHub's budget user states, which is unverified until the Phase 0 user-state spike runs.
 
 ## How the client is built

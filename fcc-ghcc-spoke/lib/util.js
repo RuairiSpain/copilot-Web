@@ -2,6 +2,8 @@
 
 /* Small helpers shared by the plan engine. ES5 only. */
 
+var errors = require('./errors');
+
 /*
  * A map for keys that come from outside (logins, team slugs, cost center names, property values).
  * A plain {} inherits constructor, toString and similar, so a user called "constructor" would
@@ -199,7 +201,7 @@ function requireToday(today, where) {
         daysInMonth = [31, (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     }
     if (!m || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
-        throw new Error(where + ': today is required as a real calendar date, YYYY-MM-DD (the engine never reads a clock)');
+        throw new errors.GHCCError(errors.KINDS.PRECONDITION, where + ': today is required as a real calendar date, YYYY-MM-DD (the engine never reads a clock)');
     }
     return today;
 }
