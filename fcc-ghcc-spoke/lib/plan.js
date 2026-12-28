@@ -151,7 +151,9 @@ function plan(desired, observed, policyIn, today) {
         if (!obs || centers.approved[n].managed === false) {
             return;
         }
-        extra = (obs.resources || []).filter(function (r) { return !assigned[key(r.type, r.name)]; })
+        extra = (obs.resources || []).filter(function (r) {
+            return !assigned[key(r.type, r.name)] && resolution.implicitFallback[key(r.type, r.name)] !== n;
+        })
             .map(function (r) { return { type: r.type, name: r.name }; });
         if (extra.length) {
             extra = util.sortBy(extra, function (r) { return key(r.type, r.name); });

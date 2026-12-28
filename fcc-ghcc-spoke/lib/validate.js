@@ -108,7 +108,7 @@ function validate(desired, observed, policy, resolution, context) {
     }
 
     /* Budgets. */
-    seen = {};
+    seen = Object.create(null);
     byCenter = Object.create(null);
     for (i = 0; i < (desired.budgets || []).length; i++) {
         b = desired.budgets[i];
