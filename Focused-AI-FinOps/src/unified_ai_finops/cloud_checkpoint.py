@@ -165,7 +165,7 @@ def _validate_transition(
         if (
             not isinstance(expected_initial_start, datetime)
             or expected_initial_start.utcoffset() is None
-            or expected_initial_start != snapshot.start
+            or expected_initial_start.astimezone(UTC) != snapshot.start
         ):
             raise ValueError("initial checkpoint start does not match the expected boundary")
         return False

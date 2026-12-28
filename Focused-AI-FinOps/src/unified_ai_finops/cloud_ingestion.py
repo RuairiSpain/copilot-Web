@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from .cloud_checkpoint import (
     CloudCheckpoint,
@@ -204,7 +204,7 @@ def store_cloud_snapshot(
     if expected_initial_start is not None and (
         not isinstance(expected_initial_start, datetime)
         or expected_initial_start.utcoffset() is None
-        or expected_initial_start != snapshot.start
+        or expected_initial_start.astimezone(UTC) != snapshot.start
     ):
         raise ValueError("initial checkpoint start does not match the snapshot boundary")
     evidence_root = _url(evidence.account, evidence.container).removesuffix(
@@ -246,6 +246,18 @@ def store_cloud_snapshot(
             )
         _etag(marker_response.etag)
         _validate_initialization_marker(marker_response.data, previous.snapshot)
+    if previous is not None and not replay:
+        try:
+            read_cloud_source_snapshot(
+                snapshot=previous.snapshot,
+                evidence=evidence,
+                evidence_token=evidence_token,
+                artifact_request=artifact_request,
+            )
+        except PublicationNotFound:
+            raise CloudEvidenceUncertain(
+                "checkpoint references missing source evidence; independent recovery required"
+            ) from None
     if replay:
         try:
             stored = artifact_request("GET", artifact_url, evidence_token, None, None)

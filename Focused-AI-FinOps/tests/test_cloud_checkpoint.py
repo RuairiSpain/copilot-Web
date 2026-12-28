@@ -2,6 +2,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -66,6 +67,16 @@ def test_conditional_contiguous_advance_and_exact_replay():
     assert blob.puts == 2
     with pytest.raises(ValueError, match="contiguous"):
         advance_cloud_checkpoint(**OPTIONS, snapshot=SNAPSHOT, request=blob.request)
+
+
+def test_initial_boundary_accepts_folded_local_time():
+    local = datetime(2026, 11, 1, 1, 30, tzinfo=ZoneInfo("America/New_York"), fold=1)
+    start = local.astimezone(UTC)
+    snapshot = replace(SNAPSHOT, start=start, end=start + DAY)
+    checkpoint, _, created = advance_cloud_checkpoint(
+        **OPTIONS, snapshot=snapshot, expected_initial_start=local, request=Blob().request
+    )
+    assert created and checkpoint.snapshot.start == start
 
 
 @pytest.mark.parametrize(

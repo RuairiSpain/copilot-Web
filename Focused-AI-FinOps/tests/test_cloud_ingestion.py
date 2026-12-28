@@ -6,6 +6,7 @@ from decimal import Decimal
 from io import BytesIO
 from threading import Barrier, Lock
 from urllib.error import HTTPError
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -233,6 +234,39 @@ def test_replay_does_not_recreate_missing_artifact():
         store(foundry_result(), blobs)
     assert evidence_url not in blobs.blobs
     assert blobs.versions == 3
+
+
+@pytest.mark.parametrize("corrupt", [False, True])
+def test_next_window_requires_valid_prior_evidence(corrupt):
+    blobs = Blobs()
+    original = foundry_result()
+    checkpoint, _, _ = store(original, blobs)
+    evidence_url = next(url for url in blobs.blobs if "/snapshots/" in url)
+    if corrupt:
+        blobs.blobs[evidence_url] = (b"{}", blobs.blobs[evidence_url][1])
+    else:
+        del blobs.blobs[evidence_url]
+    start = original.end
+    row = dict(original.rows[0], TimeGenerated=start.isoformat())
+    later = replace(original, start=start, end=start + timedelta(days=1), rows=(row,))
+    error = ValueError if corrupt else CloudEvidenceUncertain
+    with pytest.raises(error):
+        store(later, blobs, artifact_id=TENANT, expected_initial_start=None)
+    assert blobs.versions == 3
+    checkpoint_url = next(url for url in blobs.blobs if "/checkpoints/" in url)
+    assert (
+        json.loads(blobs.blobs[checkpoint_url][0])["artifact_id"] == checkpoint.snapshot.artifact_id
+    )
+
+
+def test_initial_boundary_accepts_folded_local_time():
+    local = datetime(2020, 11, 1, 1, 30, tzinfo=ZoneInfo("America/New_York"), fold=1)
+    start = local.astimezone(UTC)
+    original = foundry_result()
+    row = dict(original.rows[0], TimeGenerated=start.isoformat())
+    result = replace(original, start=start, end=start + timedelta(days=1), rows=(row,))
+    checkpoint, _, created = store(result, Blobs(), expected_initial_start=local)
+    assert created and checkpoint.snapshot.start == start
 
 
 def test_unknown_evidence_write_reconciles_before_checkpoint():
