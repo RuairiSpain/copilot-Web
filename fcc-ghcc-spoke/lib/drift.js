@@ -110,14 +110,15 @@ function detectDrift(desired, observed, options) {
             for (k in o) { if (Object.prototype.hasOwnProperty.call(o, k)) { out[k] = o[k]; } }
             return out;
         });
-        return {
+        var result = {
             operations: numbered,
-            fingerprint: util.fingerprint(numbered),
             errors: [],
             warnings: [],
             blocked: false,
             requiresApproval: requiresApproval === true
         };
+        result.fingerprint = util.planFingerprint(result);
+        return result;
     }
 
     function add(type, subject, desiredText, observedText, extra) {

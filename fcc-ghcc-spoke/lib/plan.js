@@ -263,9 +263,8 @@ function plan(desired, observed, policyIn, today) {
         return out;
     });
 
-    return {
+    var result = {
         operations: ops,
-        fingerprint: util.fingerprint(ops),
         errors: errors,
         warnings: warnings,
         blocked: errors.length > 0,
@@ -274,6 +273,8 @@ function plan(desired, observed, policyIn, today) {
             return acc;
         }, {})
     };
+    result.fingerprint = util.planFingerprint(result);
+    return result;
 }
 
 module.exports = { plan: plan, withDefaults: withDefaults, indexCenters: indexCenters, KIND_ORDER: KIND_ORDER };

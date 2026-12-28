@@ -178,13 +178,13 @@ function sha256(text) {
     return hex;
 }
 
-/*
- * SHA-256 of the value's canonical JSON. It detects that a plan changed between approval and apply. It does
- * not stop someone who can rewrite both the plan and the stored fingerprint, so keep the approved fingerprint
- * in a record that the plan's editor cannot write.
- */
+/* SHA-256 of the value's canonical JSON. */
 function fingerprint(value) {
     return sha256(stableStringify(value));
+}
+
+function planFingerprint(plan) {
+    return fingerprint({ version: 2, operations: plan.operations, errors: plan.errors, blocked: plan.blocked });
 }
 
 /* Throws unless `today` is a real YYYY-MM-DD date. A missing date would silently skip expiry and review checks. */
@@ -213,6 +213,7 @@ module.exports = {
     stableStringify: stableStringify,
     sha256: sha256,
     fingerprint: fingerprint,
+    planFingerprint: planFingerprint,
     requireToday: requireToday,
     money: money
 };
