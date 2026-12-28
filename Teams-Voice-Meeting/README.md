@@ -8,7 +8,7 @@ Foundry owns the call. It answers through ACS, runs speech recognition and synth
 and interruptions. There is **no runtime service to host**. This repo provides:
 
 * `infra/deploy.sh` and `infra/main.bicep`: one script that deploys the whole estate.
-* `teams-voice`: a small CLI (`azure-ai-projects>=2.7.0`) that creates the voice agent and Teams telephony
+* `teams-voice`: a small CLI (`azure-ai-projects` 2.10.x, pinned) that creates the voice agent and Teams telephony
   binding, and lists, watches and ends calls.
 
 ```
@@ -176,7 +176,11 @@ pip install -e ".[dev]" && pytest     # fakes for Foundry, no Azure calls
 * **Project connection.** Bicep sets `authType: ApiKey` with the ACS key. Compare it with a connection made in the portal
   (`az rest --method get` on the connection) if `setup` rejects it.
 * **Bot and resource account.** The app has no client secret. Microsoft's guide creates one; add it only if the bot needs it.
-* **Preview API.** Voice agents use `allow_preview=True` and may change.
+* **Preview API and the SDK pin.** Voice agents use `allow_preview=True` and the SDK surface changes between releases.
+  Checked on 2026-12-28: only 2.10.x has everything this code uses. 2.7.0 lacks the Teams binding models, and 2.11.0 and
+  2.12.x no longer have `create_binding`, `list_calls`, `end_call` or `CreateTeamsPhoneExtensibilityTelephonyBindingRequest`.
+  `requirements.txt` and `pyproject.toml` therefore pin `>=2.10.0,<2.11`. Moving to 2.12 means rewriting `foundry.py` against its new telephony API.
+  Calendar mode uses no Foundry SDK, so it does not depend on this pin.
 * Nothing here has run against a real subscription. The Bicep compiles; the script ran against a stub `az`.
 
 ## Troubleshooting
