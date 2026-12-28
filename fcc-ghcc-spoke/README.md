@@ -19,7 +19,7 @@ The ServiceNow application files (tables, Script Include wrapper, REST Message, 
 Needs Node 22 or later. No `npm install` is required.
 
 ```sh
-npm test            # 153 tests
+npm test
 npm run mock        # mock API on http://127.0.0.1:4010, token "test-token"
 ```
 
@@ -91,7 +91,7 @@ Test helpers on the running server: `POST /__mock/reset`, and `POST /__mock/faul
 
 - **Synchronous.** ServiceNow's `RESTMessageV2` is synchronous and its server runtime may lack Promises, so `GHCCClient` takes a synchronous `transport(req) -> { status, headers, body }`. Tests inject the mock's in-process handler; in ServiceNow the transport wraps a REST Message and adds the credential-alias token. The library never sees the token.
 - **One write path.** Every write goes through `_write`: request number required, kill switch checked, `change_log` entry before and after, errors mapped. Create operations are idempotent (look up first).
-- **Retry.** 429, 502, 503, 504 and rate-limited 403 retry with exponential backoff. A server-requested wait longer than `maxDelayMs` throws `throttled` and calls `onThrottle`, which the sync jobs use to pause.
+- **Retry.** 429, rate-limited 403 and retryable gateway failures use exponential backoff. POST requests are not replayed after 502, 503 or 504 because the write may have succeeded before the gateway failed. A server-requested wait longer than `maxDelayMs` throws `throttled` and calls `onThrottle`, which receives status, wait duration and attempt count (not the response body). Configure a synchronous `sleep(ms)` adapter whenever a retry may need to wait; there is no implicit no-op sleep.
 
 ## What is confirmed and what is assumed
 

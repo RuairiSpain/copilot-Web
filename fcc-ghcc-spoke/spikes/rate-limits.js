@@ -21,21 +21,36 @@ function num(v) {
 
 async function run(env) {
     var ctx = harness.createContext(env);
-    var calls = parseInt(ctx.optional('SPIKE_RATE_CALLS', '30'), 10);
+    var configuredCalls = ctx.optional('SPIKE_RATE_CALLS', '30');
+    var calls = Number(configuredCalls);
+    if (!Number.isInteger(calls) || calls < 1) {
+        throw new Error('SPIKE_RATE_CALLS must be a positive integer');
+    }
     var paths = lib.endpoints.paths;
     var samples = [];
     var hitLimit = null;
+    var failedProbe = null;
     var i, r, remaining;
 
     for (i = 0; i < calls; i++) {
-        r = await ctx.call('list budgets, call ' + (i + 1), 'GET', paths.budgets(ctx.enterprise) + '?per_page=100');
+        try {
+            r = await ctx.call('list budgets, call ' + (i + 1), 'GET', paths.budgets(ctx.enterprise) + '?per_page=100');
+        } catch (err) {
+            failedProbe = { atCall: i + 1, error: ctx.errorText(err) };
+            break;
+        }
         remaining = num(r.headers['x-ratelimit-remaining']);
         samples.push({ status: r.status, limit: num(r.headers['x-ratelimit-limit']), remaining: remaining, resource: r.headers['x-ratelimit-resource'] || null });
         if (r.status === 429 || (r.status === 403 && (remaining === 0 || r.headers['retry-after']))) {
             hitLimit = { atCall: i + 1, status: r.status, retryAfter: r.headers['retry-after'] || null, reset: r.headers['x-ratelimit-reset'] || null };
-            break;
         }
         if (!r.ok) {
+            if (!hitLimit) {
+                failedProbe = { atCall: i + 1, status: r.status };
+            }
+            break;
+        }
+        if (hitLimit) {
             break;
         }
     }
@@ -53,9 +68,19 @@ async function run(env) {
         resource: first.resource,
         remainingAfter: last.remaining,
         costPerCall: costPerCall,
-        hitLimit: hitLimit
+        hitLimit: hitLimit,
+        failedProbe: failedProbe
     };
 
+    if (failedProbe || (hitLimit && hitLimit.atCall === 1)) {
+        var failedDescription = failedProbe
+            ? (failedProbe.status ? 'HTTP ' + failedProbe.status : failedProbe.error)
+            : 'HTTP ' + hitLimit.status;
+        return ctx.finish('rate-limits', 'inconclusive',
+            'The probe could not complete a reliable measurement (' +
+            failedDescription + '). Treat the returned headers as diagnostic only and retry with a working low-volume probe.',
+            details);
+    }
     if (hitLimit) {
         return ctx.finish('rate-limits', 'accepted',
             'Rate limit reached at call ' + hitLimit.atCall + ' (HTTP ' + hitLimit.status + '). Limit ' + first.limit + ', retry-after ' + hitLimit.retryAfter + '.',

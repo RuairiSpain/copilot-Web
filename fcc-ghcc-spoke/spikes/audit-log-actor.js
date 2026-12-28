@@ -13,7 +13,14 @@
  *
  * The UI case matters more than the API case for drift (admins edit in the UI).
  * After this run, make one budget edit in the GitHub UI and rerun with
- * SPIKE_AUDIT_ONLY=yes to look at the log without making new changes.
+ * SPIKE_AUDIT_ONLY=yes, SPIKE_AUDIT_TARGET=<audit event target_id> and
+ * SPIKE_AUDIT_ACTION=billing.budget_update. Set SPIKE_AUDIT_LOOKBACK_SECONDS
+ * (non-negative integer, default 60) to include the UI edit. target_id
+ * identifies the budget's target, not necessarily a unique budget. Matching
+ * events are candidates only; audit-only findings remain inconclusive.
+ * SPIKE_AUDIT_WAIT_SECONDS is a non-negative integer; SPIKE_AUDIT_INTERVAL_MS
+ * is a positive integer (default 15000).
+ * Action and fields: https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/audit-log-events-for-your-enterprise
  */
 
 var harness = require('./_lib');
@@ -34,18 +41,31 @@ function mentions(event, terms) {
     return false;
 }
 
+function setting(ctx, name, fallback, allowZero) {
+    var value = ctx.optional(name, fallback);
+    var number = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(number) || (allowZero ? number < 0 : number <= 0)) {
+        throw new Error(name + ' must be ' + (allowZero ? 'a non-negative' : 'a positive') + ' integer');
+    }
+    return number;
+}
+
 async function run(env) {
     var ctx = harness.createContext(env);
     var auditOnly = ctx.optional('SPIKE_AUDIT_ONLY', 'no') === 'yes';
-    var waitSeconds = parseInt(ctx.optional('SPIKE_AUDIT_WAIT_SECONDS', '120'), 10);
-    var intervalMs = parseInt(ctx.optional('SPIKE_AUDIT_INTERVAL_MS', '15000'), 10);
+    var waitSeconds = setting(ctx, 'SPIKE_AUDIT_WAIT_SECONDS', '120', true);
+    var intervalMs = setting(ctx, 'SPIKE_AUDIT_INTERVAL_MS', '15000', false);
+    var lookbackSeconds = setting(ctx, 'SPIKE_AUDIT_LOOKBACK_SECONDS', '60', true);
+    var target = ctx.optional('SPIKE_AUDIT_TARGET', '');
+    var action = ctx.optional('SPIKE_AUDIT_ACTION', '');
     var paths = lib.endpoints.paths;
-    var startedAt = Date.now() - 60 * 1000;
+    var startedAt = Date.now() - lookbackSeconds * 1000;
     var terms = [];
     var events = [];
     var waited = 0;
     var logRefused = null;
     var cc, r, id, relevant, raw;
+    var budgetDeleted = false;
 
     try {
         if (!auditOnly) {
@@ -57,8 +77,14 @@ async function run(env) {
             if (r.ok) {
                 id = (budgetOf(r.body) || {}).id;
                 terms.push(id);
+                ctx.addCleanup('delete budget ' + id, function () {
+                    if (!budgetDeleted) {
+                        return ctx.call('cleanup: delete budget', 'DELETE', paths.budget(ctx.enterprise, id));
+                    }
+                });
                 await ctx.call('update the budget', 'PATCH', paths.budget(ctx.enterprise, id), { budget_amount: 20 });
-                await ctx.call('delete the budget', 'DELETE', paths.budget(ctx.enterprise, id));
+                r = await ctx.call('delete the budget', 'DELETE', paths.budget(ctx.enterprise, id));
+                budgetDeleted = r.ok;
             }
         }
     } finally {
@@ -75,13 +101,19 @@ async function run(env) {
         raw = Array.isArray(r.body) ? r.body : [];
         events = raw.filter(function (e) {
             var t = e['@timestamp'] || e.created_at || 0;
-            return t >= startedAt && (auditOnly || mentions(e, terms));
+            if (typeof t === 'string' && !/^\d+$/.test(t)) {
+                t = Date.parse(t);
+            }
+            return t >= startedAt && (e.actor || e.actor_login) &&
+                (auditOnly ? target && action === 'billing.budget_update' && e.action === action &&
+                    e.target_id !== undefined && String(e.target_id) === target : mentions(e, terms));
         });
-        if (events.length || waited >= waitSeconds) {
+        if (events.length || waited >= waitSeconds || (auditOnly && (!target || action !== 'billing.budget_update'))) {
             break;
         }
-        await ctx.sleep(intervalMs);
-        waited += intervalMs / 1000;
+        var sleepMs = Math.min(intervalMs, (waitSeconds - waited) * 1000, 2147483647);
+        await ctx.sleep(sleepMs);
+        waited += sleepMs / 1000;
     }
 
     relevant = events.map(function (e) {
@@ -94,9 +126,17 @@ async function run(env) {
         return ctx.finish('audit-log-actor', 'rejected',
             'The audit log endpoint refused the request (' + logRefused + '). The token may lack audit log access.', details);
     }
+    if (auditOnly && relevant.length) {
+        return ctx.finish('audit-log-actor', 'inconclusive',
+            relevant.length + ' candidate event(s) found, but target_id does not uniquely identify the edited budget; the actor cannot be attributed safely.', details);
+    }
     if (relevant.length) {
         return ctx.finish('audit-log-actor', 'accepted',
             relevant.length + ' relevant event(s) found after ' + waited + 's; first action "' + relevant[0].action + '", actor "' + relevant[0].actor + '".', details);
+    }
+    if (auditOnly && (!target || action !== 'billing.budget_update')) {
+        return ctx.finish('audit-log-actor', 'inconclusive',
+            'Set SPIKE_AUDIT_TARGET to the event target_id and SPIKE_AUDIT_ACTION=billing.budget_update to search for candidate UI billing edits.', details);
     }
     return ctx.finish('audit-log-actor', 'inconclusive',
         'No matching events within ' + waited + 's. The log may lag, or billing changes may not be recorded. Rerun with SPIKE_AUDIT_ONLY=yes later.', details);

@@ -18,7 +18,8 @@ var KINDS = errors.KINDS;
  *                 Authorization header itself; this file never sees the token.
  *   changeLog     { begin(entry) -> id, finish(id, result) } (required for writes)
  *   killSwitch    function () -> boolean; true halts all writes
- *   sleep, now    injected for tests; defaults use real time
+ *   sleep         synchronous function (required when a retry waits)
+ *   now           function returning milliseconds; defaults to real time
  *   pageSize (100), maxPages (1000), maxAttempts (4), baseDelayMs (1000),
  *   maxDelayMs (60000), onThrottle(info)
  */
@@ -39,7 +40,7 @@ function GHCCClient(config) {
         maxAttempts: config.maxAttempts || 4,
         baseDelayMs: config.baseDelayMs || 1000,
         maxDelayMs: config.maxDelayMs || 60000,
-        sleep: config.sleep || function () {},
+        sleep: config.sleep,
         now: config.now || function () { return new Date().getTime(); },
         onThrottle: config.onThrottle
     };
@@ -103,9 +104,15 @@ GHCCClient.prototype._call = function (method, path, payload) {
         body: payload === undefined ? undefined : payload
     };
     var result = retry.send(function (r) {
+        if (r.method !== 'GET' && self.killSwitch()) {
+            throw new GHCCError(KINDS.KILL_SWITCH, 'writes are halted by the kill switch');
+        }
         var raw = self.transport(r);
         return { status: raw.status, headers: lowerKeys(raw.headers), body: parseBody(raw.body) };
     }, req, this.retryOpts);
+    if (result.response.status >= 300 && result.response.status < 400) {
+        throw errors.mapError(result.response);
+    }
     return result.response;
 };
 
@@ -178,10 +185,14 @@ GHCCClient.prototype._list = function (path, itemsKey, params, paginate) {
         var pageItems;
         if (Array.isArray(body)) {
             pageItems = body;
-        } else if (body && Array.isArray(body[itemsKey])) {
+        } else if (body && typeof body === 'object' &&
+                Object.prototype.hasOwnProperty.call(body, itemsKey) && Array.isArray(body[itemsKey])) {
             pageItems = body[itemsKey];
         } else {
-            throw new GHCCError(KINDS.UNKNOWN, 'list response did not contain an array in ' + itemsKey);
+            throw new GHCCError(KINDS.UNKNOWN, 'unexpected response shape: expected an array or an array in ' + itemsKey, {
+                status: resp.status,
+                body: body
+            });
         }
         var pageFingerprint = JSON.stringify(pageItems);
         if (paginate && pageItems.length && Object.prototype.hasOwnProperty.call(seenPages, pageFingerprint)) {
@@ -325,25 +336,29 @@ GHCCClient.prototype.getBudgetUserStates = function (id) {
     return this._read('GET', endpoints.paths.budgetUserStates(this.enterprise, id)).body;
 };
 
-/* existing is what GitHub returned; wanted is the caller's input. Fields the caller left out are not compared. */
+/* Compare identity using the same fallback values applied when a budget is created. */
 function sameBudgetTarget(existing, wanted) {
+    var defaults = {
+        budget_entity_name: '',
+        budget_type: 'ProductPricing',
+        budget_product_sku: ''
+    };
     var identity = {
         budget_scope: wanted.budget_scope !== undefined ? wanted.budget_scope : existing.budget_scope,
-        budget_entity_name: wanted.budget_entity_name !== undefined ? wanted.budget_entity_name : existing.budget_entity_name,
+        budget_entity_name: wanted.budget_entity_name || defaults.budget_entity_name,
         user: wanted.user !== undefined ? wanted.user : existing.user
     };
     var fields = ['budget_type', 'budget_product_sku'];
     var i;
-    var actual;
     if (budgetmap.identityOfMapped(existing) !== budgetmap.identityOfMapped(identity)) {
         return false;
     }
     for (i = 0; i < fields.length; i++) {
-        if (wanted[fields[i]] !== undefined) {
-            actual = existing[fields[i]] || '';
-            if (actual !== wanted[fields[i]]) {
-                return false;
-            }
+        var field = fields[i];
+        var wantedValue = wanted[field] || defaults[field];
+        var existingValue = existing[field] || defaults[field];
+        if (existingValue !== wantedValue) {
+            return false;
         }
     }
     return true;
@@ -368,7 +383,7 @@ GHCCClient.prototype.createBudget = function (input, meta) {
             created: false,
             budget: existing,
             differs: existing.budget_amount !== input.budget_amount ||
-                existing.prevent_further_usage !== input.prevent_further_usage
+                existing.prevent_further_usage !== (input.prevent_further_usage === undefined ? false : input.prevent_further_usage)
         };
     }
     var body = this._write('POST', endpoints.paths.budgets(this.enterprise), input, meta);

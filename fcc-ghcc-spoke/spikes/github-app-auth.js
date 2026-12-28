@@ -26,28 +26,35 @@ async function run(env) {
     r = await ctx.call('list budgets with the app token', 'GET', paths.budgets(ctx.enterprise) + '?per_page=1', undefined, { token: appToken });
     results.listBudgets = r.status;
 
-    r = await ctx.call('create a cost center with the app token', 'POST', paths.costCenters(ctx.enterprise), { name: name }, { token: appToken });
-    results.createCostCenter = r.status;
-    if (r.ok) {
-        id = r.body.id;
-        r = await ctx.call('delete that cost center with the app token', 'DELETE', paths.costCenter(ctx.enterprise, id), undefined, { token: appToken });
-        results.deleteCostCenter = r.status;
-        if (!r.ok) {
-            await ctx.call('cleanup: delete with the main token', 'DELETE', paths.costCenter(ctx.enterprise, id));
+    try {
+        r = await ctx.call('create a cost center with the app token', 'POST', paths.costCenters(ctx.enterprise), { name: name }, { token: appToken });
+        results.createCostCenter = r.status;
+        if (r.ok) {
+            id = r.body.id;
+            ctx.addCleanup('delete cost center with main token', async function () {
+                if (!results.deleteCostCenter || results.deleteCostCenter >= 300) {
+                    return ctx.call('cleanup: delete with the main token', 'DELETE', paths.costCenter(ctx.enterprise, id));
+                }
+            });
+            r = await ctx.call('delete that cost center with the app token', 'DELETE', paths.costCenter(ctx.enterprise, id), undefined, { token: appToken });
+            results.deleteCostCenter = r.status;
         }
+    } finally {
+        await ctx.cleanup();
     }
 
     var readsOk = results.listCostCenters < 300 && results.listBudgets < 300;
-    var writesOk = results.createCostCenter < 300;
+    var writesOk = results.createCostCenter < 300 && results.deleteCostCenter < 300;
     var details = { results: results };
 
     if (readsOk && writesOk) {
         return ctx.finish('github-app-auth', 'accepted',
-            'The app token can read and write cost centers and read budgets. A GitHub App can replace the PAT for these endpoints.', details);
+            'The app token can read, create and delete cost centers and read budgets. A GitHub App can replace the PAT for these endpoints.', details);
     }
     if (readsOk) {
         return ctx.finish('github-app-auth', 'inconclusive',
-            'The app token can read but not write cost centers (create returned HTTP ' + results.createCostCenter + '). A PAT is still needed for writes.', details);
+            'The app token has partial cost center access (create HTTP ' + results.createCostCenter +
+            ', delete HTTP ' + (results.deleteCostCenter || 'not attempted') + '). A PAT may still be needed for writes.', details);
     }
     return ctx.finish('github-app-auth', 'rejected',
         'The app token was refused (list cost centers HTTP ' + results.listCostCenters + ', list budgets HTTP ' + results.listBudgets + '). The classic PAT stays.', details);
