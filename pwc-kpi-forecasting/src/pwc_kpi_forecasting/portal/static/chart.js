@@ -20,6 +20,10 @@ export function legend() {
 
 // Round steps, so that the axis shows numbers that people can read.
 function ticks(low, high) {
+  if (low === high) {
+    low -= 1;
+    high += 1;
+  }
   const rough = (high - low) / 4 || 1;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((value) => value >= rough);

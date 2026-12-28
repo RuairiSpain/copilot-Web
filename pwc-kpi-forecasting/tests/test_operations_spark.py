@@ -99,6 +99,7 @@ class Fabric:
 
     def run_scoring(self, target, *, run_id, cutoff, forecast_origin, get_token):
         """Forecast the budget, from the snapshot that Azure ML would read."""
+        assert target.model_name == "kpi-forecast-synthetic"
         assert target.model_version == "7" and get_token() == "token"
         observations, _, classification = load_dataset(self.root / "snapshots" / run_id)
         assert classification == "synthetic"

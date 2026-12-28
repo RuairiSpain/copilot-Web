@@ -8,6 +8,7 @@ from pwc_kpi_forecasting.customer_lifecycle import customer_lifecycle
 from pwc_kpi_forecasting.evaluation import baseline_acceptance, rolling_origin_backtest, wape
 from pwc_kpi_forecasting.ingestion import ingest_workbook
 from pwc_kpi_forecasting.models import seasonal_naive
+from pwc_kpi_forecasting.pipeline_steps import financial_year_projection
 from pwc_kpi_forecasting.projections import project_additive_fy
 from pwc_kpi_forecasting.reconciliation import (
     bottom_up_additive,
@@ -187,6 +188,49 @@ def test_additive_financial_year_projection():
     result = project_additive_fy(80, 30, 100)
     assert result["projected_fy_actual"] == 110
     assert result["projected_variance"] == 10
+
+
+def test_financial_year_projection_retains_actual_only_nodes_and_marks_unknown_utilisation():
+    months = pd.to_datetime(["2026-12-01", "2027-05-01"])
+    history = pd.DataFrame(
+        [
+            {"node_id": "C1", "kpi": "Revenue", "month_start": months[0], "actual_value": 100.0},
+            {
+                "node_id": "C1",
+                "kpi": "ChargeableHours",
+                "month_start": months[0],
+                "actual_value": 0.0,
+            },
+            {"node_id": "C1", "kpi": "Utilisation", "month_start": months[0], "actual_value": 0.0},
+            {"node_id": "C0", "kpi": "Revenue", "month_start": months[0], "actual_value": 50.0},
+        ]
+    )
+    monthly = pd.DataFrame(
+        [
+            {
+                "node_id": "C1",
+                "kpi": "ChargeableHours",
+                "month_start": months[1],
+                "forecast_value": 100.0,
+            },
+            {
+                "node_id": "C1",
+                "kpi": "Utilisation",
+                "month_start": months[1],
+                "forecast_value": 0.5,
+            },
+            {"node_id": "C2", "kpi": "Revenue", "month_start": months[1], "forecast_value": 25.0},
+        ]
+    )
+    future = monthly.rename(columns={"forecast_value": "value"}).assign(
+        month_start=months[1], budget_fy_total=None
+    )
+    result = financial_year_projection(history, monthly, future)
+
+    c1 = result[(result["node_id"] == "C1") & (result["kpi"] == "Utilisation")]
+    assert not c1.empty
+    assert pd.isna(c1["projected_fy_actual"]).all()
+    assert "C0" in set(result["node_id"])
 
 
 def test_workbook_ingestion_keeps_holdout_restricted(tmp_path):

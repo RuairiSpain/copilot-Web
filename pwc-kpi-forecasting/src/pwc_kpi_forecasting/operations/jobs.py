@@ -36,6 +36,7 @@ from pwc_kpi_forecasting.operations.services import (
 )
 from pwc_kpi_forecasting.operations.source_load import actual_events, prepare_load
 from pwc_kpi_forecasting.operations.store import SQL_AUDIENCE, Store, connect, open_with_retry
+from pwc_kpi_forecasting.pipelines import model_name
 from pwc_kpi_forecasting.retention import RetainedObject, retention_decision
 from pwc_kpi_forecasting.schema import SOURCE_OBSERVATION_COLUMNS
 from pwc_kpi_forecasting.scoring_client import NAME, ScoringTarget, run_scoring
@@ -43,7 +44,6 @@ from pwc_kpi_forecasting.validation import DataValidationError
 
 LOGGER = logging.getLogger(__name__)
 VARIABLE_LIBRARY = "KpiSettings"
-APPROVED_MODEL = "kpi-forecast-approved"
 PORTAL_MONTHS = 36
 # The delivery notebook ends well before its hourly successor starts.
 DELIVERY_SECONDS = 40 * 60
@@ -190,17 +190,17 @@ class Jobs:
         if self.lake.find_run(run_id):
             return self._done("forecast_exists", forecast_run=run_id)
         azure, fabric = self.settings.azure, self.settings.fabric
+        if fabric.snapshot_classification is None:
+            raise ValueError("fabric.snapshot_classification is required")
         target = ScoringTarget(
             str(azure.subscription_id or ""),
             azure.resource_group or "",
             azure.workspace_name or "",
             self.settings.environment,
             fabric.scoring_component_version or "",
-            APPROVED_MODEL,
+            model_name(fabric.snapshot_classification),
             fabric.scoring_model_version or "",
         )
-        if fabric.snapshot_classification is None:
-            raise ValueError("fabric.snapshot_classification is required")
         snapshot = f"{self.files}/snapshots/{run_id}"
         marker_path = f"{snapshot}/dataset.json"
         # The marker is written last, so an interrupted export is never scored, and a finished
@@ -295,10 +295,16 @@ class Jobs:
     def _require_recent_forecast(self) -> None:
         """A weekly run that never started reports nothing, so the hourly job looks for it."""
         fabric = self.settings.fabric
-        published = self.store.published_at() if fabric.schedule_enabled else None
+        if not fabric.schedule_enabled:
+            return
+        run = self.lake.latest_run()
+        if run is None:
+            raise ForecastOverdue("No successful forecast run has been recorded")
         limit = timedelta(days=fabric.inference_interval_days + 1)
-        if published and self.now() - published > limit:
-            raise ForecastOverdue(f"No forecast was published since {published:%Y-%m-%d}")
+        if self.now() - run.committed_at > limit:
+            raise ForecastOverdue(
+                f"No successful forecast run was committed since {run.committed_at:%Y-%m-%d}"
+            )
 
     def manage_dead_letters(
         self, *, action: str, reason: str, actor: str, notification_ids: str = ""
@@ -350,10 +356,18 @@ class Jobs:
             policy.email_endpoint or "", policy.sender_address or "", self.token
         )
         message = render_failure_report(self.settings.environment, pipeline, step, pipeline_run)
-        reached = [
-            email.send(uuid4(), address, message).kind == "accepted"
-            for address in policy.admin_recipients
-        ]
+        reached = []
+        for address in policy.admin_recipients:
+            try:
+                reached.append(email.send(uuid4(), address, message).kind == "accepted")
+            except Exception:
+                # The reporting endpoint is not another delivery dependency. Log the
+                # failure and let the pipeline/independent monitor observe notebook failure.
+                LOGGER.exception(
+                    "Failure report delivery failed",
+                    extra={"event_code": "failure_report_delivery_failed", "pipeline": pipeline},
+                )
+                reached.append(False)
         if not any(reached):
             raise DeliveryError("The failure report could not be sent")
         self.store.record_failure_report(pipeline, {"step": step, "run": pipeline_run})

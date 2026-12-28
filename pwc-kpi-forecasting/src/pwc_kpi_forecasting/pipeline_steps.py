@@ -498,6 +498,8 @@ def financial_year_projection(
     usable = wide["Utilisation"].gt(0)
     weights["hours"] = wide["ChargeableHours"].where(usable)
     weights["available"] = weights["hours"] / wide["Utilisation"].where(usable)
+    unknown_utilisation = wide["ChargeableHours"].eq(0) & wide["Utilisation"].eq(0)
+    weights["unknown_utilisation"] = unknown_utilisation.astype(int)
     weights["revenue"] = wide["Revenue"].clip(lower=0).where(wide["DebtorDays"].notna())
     weights["debt"] = wide["DebtorDays"] * weights["revenue"]
     parts = weights.groupby(level=index).sum()
@@ -506,7 +508,11 @@ def financial_year_projection(
     def ratios(sums: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame(
             {
-                "Utilisation": sums["hours"] / sums["available"].where(sums["available"].gt(0)),
+                "Utilisation": sums["hours"].div(
+                    sums["available"].where(
+                        sums["available"].gt(0) & sums["unknown_utilisation"].eq(0)
+                    )
+                ),
                 "DebtorDays": sums["debt"] / sums["revenue"].where(sums["revenue"].gt(0)),
             }
         ).rename_axis(columns="kpi")
@@ -525,9 +531,7 @@ def financial_year_projection(
         how="left",
     )
     result["projected_variance"] = result["projected"] - result["annual_budget"]
-    # Customers that stopped before the forecast began are not part of the projection.
-    current = ahead[["node_id"]].drop_duplicates()
-    return result.merge(current, on="node_id").rename(
+    return result.rename(
         columns={
             "ytd": "ytd_actual",
             "remaining": "remaining_forecast",

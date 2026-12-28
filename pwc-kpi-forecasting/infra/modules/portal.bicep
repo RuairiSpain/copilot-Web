@@ -45,7 +45,7 @@ resource plan 'Microsoft.Web/serverfarms@2024-11-01' = {
   location: location
   tags: tags
   kind: 'linux'
-  sku: { name: 'P0v3', tier: 'Premium0V3', capacity: instances }
+  sku: { name: 'P0v3', tier: 'PremiumV3', capacity: instances }
   properties: { reserved: true, zoneRedundant: instances > 1 }
 }
 

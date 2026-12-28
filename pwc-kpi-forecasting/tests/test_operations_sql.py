@@ -3,6 +3,7 @@
 import json
 from datetime import timedelta
 from random import Random
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pandas as pd
@@ -418,7 +419,9 @@ def test_the_notebook_jobs_deliver_and_manage_dead_letters(world):
     settings = notebook_settings().model_copy(update={"notifications": POLICY})
     jobs = Jobs(
         settings,
-        None,
+        SimpleNamespace(
+            latest_run=lambda: SimpleNamespace(committed_at=world.store.published_at())
+        ),
         None,
         get_token=None,
         rounding={},
@@ -459,6 +462,18 @@ def test_the_notebook_jobs_deliver_and_manage_dead_letters(world):
     with pytest.raises(ForecastOverdue):
         jobs.deliver("pipeline", courier)
 
+    missing = Jobs(
+        settings,
+        SimpleNamespace(latest_run=lambda: None),
+        None,
+        get_token=None,
+        rounding={},
+        store=lambda: world.store,
+        now=lambda: jobs.now(),
+    )
+    with pytest.raises(ForecastOverdue, match="No successful forecast run"):
+        missing.deliver("pipeline", courier)
+
 
 def test_a_failed_pipeline_is_reported_once_even_without_a_database(world):
     settings = notebook_settings().model_copy(update={"notifications": POLICY})
@@ -481,6 +496,14 @@ def test_a_failed_pipeline_is_reported_once_even_without_a_database(world):
     assert "already" in jobs(lambda: world.store).report_failure(**report)
     assert [address for _, address, _ in world.sent] == POLICY.admin_recipients
     assert "KpiWeekly" in world.sent[0][2].text_body
+
+    class UnavailableEmail:
+        def send(self, *args):
+            raise OSError("communications unavailable")
+
+    unavailable_report = {**report, "email": UnavailableEmail()}
+    with pytest.raises(DeliveryError, match="failure report"):
+        jobs(lambda: world.store).report_failure(**unavailable_report)
 
     def offline():
         raise OSError("offline")

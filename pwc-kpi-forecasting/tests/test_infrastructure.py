@@ -21,6 +21,16 @@ needs_bicep = pytest.mark.skipif(
 )
 
 
+def test_reviewed_infrastructure_and_chart_have_distinct_ranges():
+    project = Path(__file__).parents[1]
+    portal_bicep = (project / "infra/modules/portal.bicep").read_text()
+    storage_bicep = (project / "infra/modules/storage.bicep").read_text()
+    chart = (project / "src/pwc_kpi_forecasting/portal/static/chart.js").read_text()
+    assert "tier: 'PremiumV3'" in portal_bicep
+    assert "logAnalyticsDestinationType: 'Dedicated'" in storage_bicep
+    assert "if (low === high)" in chart
+
+
 @pytest.fixture(scope="module")
 def templates():
     compiled = {}
