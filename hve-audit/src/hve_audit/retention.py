@@ -24,6 +24,16 @@ class RetentionPlan:
     delete_repository: bool = False
 
 
+def _retention_days(settings: object, category: str) -> int:
+    category_field = f"{category}_days"
+    category_set = category_field in getattr(settings, "model_fields_set", set())
+    if category_set:
+        return int(getattr(settings, category_field))
+    if "days" in getattr(settings, "model_fields_set", set()):
+        return int(settings.days)
+    return int(getattr(settings, category_field))
+
+
 def plan_local_prune(
     store: LocalArchive,
     policy: EffectivePolicy,
@@ -80,12 +90,15 @@ def plan_remote_partition_prune(
     audit_repository: str,
     policy: EffectivePolicy,
     *,
+    source_repository: str | None = None,
     now: datetime | None = None,
 ) -> RetentionPlan:
     _, name = client._slug(audit_repository)
     partition_start, partition_end = _partition_range(name)
     current = now or datetime.now(UTC)
     entries = client.list_content_entries(audit_repository, "snapshots")
+    if len(entries) >= 1000:
+        raise StoreError("remote snapshot directory listing may be truncated; refusing retention")
     manifests: list[EvidenceSnapshot] = []
     for entry in entries:
         path = entry.get("path")
@@ -110,16 +123,17 @@ def plan_remote_partition_prune(
     current_pull_requests: dict[str, set[int]] = {}
     for snapshot in manifests:
         source_repos.add(snapshot.source.repository)
+        if (
+            source_repository
+            and snapshot.source.repository.casefold() != source_repository.casefold()
+        ):
+            raise StoreError(
+                "remote snapshot source does not match the requested source repository"
+            )
         if snapshot.protected or (snapshot.active and policy.retention.protect_active):
             protected.append(snapshot.snapshot_id)
             continue
-        retention_days = {
-            "merged": policy.retention.merged_days,
-            "unmerged": policy.retention.unmerged_days,
-            "abandoned": policy.retention.abandoned_days,
-            "failed": policy.retention.failed_days,
-            "operational": policy.retention.operational_days,
-        }[snapshot.category]
+        retention_days = _retention_days(policy.retention, snapshot.category)
         if snapshot.generated_at + timedelta(days=retention_days) <= current:
             expired.append(snapshot.snapshot_id)
         else:

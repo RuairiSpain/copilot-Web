@@ -161,7 +161,12 @@ class GitHubClient:
                         "token cannot create a personal repository for the requested owner",
                     )
                 create_path = "/user/repos"
-            payload = {"name": name, "private": True, "description": description}
+            payload = {
+                "name": name,
+                "private": True,
+                "description": description,
+                "auto_init": True,
+            }
             status, data = self.request("POST", create_path, payload, allow_status={422})
             if status == 422:
                 _, data = self.request("GET", path)
@@ -204,9 +209,10 @@ class GitHubClient:
                 {"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]}
             )
 
-        ref_path = f"{base}/git/ref/heads/{quote(branch, safe='')}"
+        read_ref_path = f"{base}/git/ref/heads/{quote(branch, safe='')}"
+        update_ref_path = f"{base}/git/refs/heads/{quote(branch, safe='')}"
         for _attempt in range(4):
-            status, ref = self.request("GET", ref_path, allow_status={404})
+            status, ref = self.request("GET", read_ref_path, allow_status={404})
             parent_sha = ref["object"]["sha"] if status != 404 else None
             tree_payload: dict[str, Any] = {"tree": encoded_blobs}
             if parent_sha:
@@ -232,7 +238,7 @@ class GitHubClient:
             try:
                 _, result = self.request(
                     "PATCH",
-                    ref_path,
+                    update_ref_path,
                     {"sha": commit["sha"], "force": False},
                     retries=0,
                 )

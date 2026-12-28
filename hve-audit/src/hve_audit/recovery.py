@@ -8,7 +8,12 @@ from pathlib import Path
 from hve_audit.archive import finish_operation, push_snapshot
 from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
-from hve_audit.models import EffectivePolicy, OperationRecord
+from hve_audit.models import (
+    ArtifactKind,
+    EffectivePolicy,
+    OperationRecord,
+    Profile,
+)
 from hve_audit.security import SanitizedFile
 from hve_audit.storage import LocalArchive, StoreError
 from hve_audit.validation import validate_snapshot
@@ -61,10 +66,47 @@ def retry_remote_archives(
                 tenant=tenant,
                 repository=repository,
             )
-            stored_approvals = store.list_approvals(
-                tenant=tenant,
-                repository=repository,
-                pull_request_number=snapshot.change.pull_request_number,
+            changed_paths = [
+                path.casefold().replace("\\", "/") for path in snapshot.change.changed_files
+            ]
+            infrastructure_changed = any(
+                marker in path
+                for path in changed_paths
+                for marker in (
+                    "infra/",
+                    "infrastructure/",
+                    "terraform",
+                    "bicep",
+                    ".tf",
+                )
+            )
+            snapshot_policy = policy
+            if snapshot.change.production_impact or infrastructure_changed:
+                snapshot_policy = policy.model_copy(
+                    update={
+                        "profile": Profile.CRITICAL,
+                        "criticality": "critical",
+                        "required_artifacts": set(policy.required_artifacts)
+                        | {
+                            ArtifactKind.WORK_ITEM,
+                            ArtifactKind.IMPLEMENTATION_SUMMARY,
+                            ArtifactKind.RESEARCH,
+                            ArtifactKind.PLAN,
+                            ArtifactKind.ARCHITECTURE,
+                            ArtifactKind.REVIEW,
+                            ArtifactKind.SECURITY,
+                            ArtifactKind.TESTS,
+                        },
+                    }
+                )
+            stored_approvals = (
+                store.list_approvals(
+                    tenant=tenant,
+                    repository=repository,
+                    pull_request_number=snapshot.change.pull_request_number,
+                )
+                if snapshot.change.pull_request_number is not None
+                else []
             )
             approvals_by_key = {
                 (
@@ -108,7 +150,7 @@ def retry_remote_archives(
                 )
             report = validate_snapshot(
                 snapshot,
-                policy,
+                snapshot_policy,
                 GitRepository(root),
                 store,
                 expected_repository=repository,

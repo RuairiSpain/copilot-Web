@@ -184,6 +184,11 @@ def validate_snapshot(
             "changed-file reconciliation could not run because the base SHA is absent",
             "warning",
         )
+        if snapshot.change.pull_request_number is not None:
+            add(
+                "base_sha_required",
+                "pull-request snapshots require a base SHA for policy and changed-file validation",
+            )
     if actual_changed is not None:
         recorded_changed = set(snapshot.change.changed_files)
         if actual_changed != recorded_changed:
@@ -195,6 +200,8 @@ def validate_snapshot(
     all_approval_records = approvals if approvals is not None else snapshot.approvals
     latest_review_by_approver: dict[str, tuple[datetime, int]] = {}
     for approval in all_approval_records:
+        if approval.review_state == "commented":
+            continue
         key = approval.approver.casefold()
         revision = (approval.approved_at, approval.github_review_id or -1)
         if key not in latest_review_by_approver or revision > latest_review_by_approver[key]:
@@ -202,6 +209,7 @@ def validate_snapshot(
     approval_records = [
         approval
         for approval in all_approval_records
+        if approval.review_state != "commented"
         if (approval.approved_at, approval.github_review_id or -1)
         == latest_review_by_approver[approval.approver.casefold()]
     ]
@@ -286,7 +294,6 @@ def validate_snapshot(
             )
 
     if policy.require_human_pr_approval:
-        pull_number = snapshot.change.pull_request_number
         recorded_approvals = [
             approval
             for approval in valid_approval_records
@@ -297,25 +304,23 @@ def validate_snapshot(
                 "human_approval_missing",
                 "no approved human review is bound to the final pull-request head",
             )
-        if policy.profile.value == "critical":
-            plan_hashes = {
-                artifact.sha256
-                for artifact in snapshot.artifacts
-                if artifact.kind == ArtifactKind.PLAN
-            }
-            plan_approval = any(
-                approval.review_state == "approved"
-                and _authorized_approval(approval, policy, {"technical_lead", "architect"})
-                and approval.pull_request_number == pull_number
-                and approval.artifact_sha256 in plan_hashes
-                for approval in approval_records
+    if policy.profile.value == "critical":
+        plan_hashes = {
+            artifact.sha256 for artifact in snapshot.artifacts if artifact.kind == ArtifactKind.PLAN
+        }
+        plan_approval = any(
+            approval.review_state == "approved"
+            and _authorized_approval(approval, policy, {"technical_lead", "architect"})
+            and approval.pull_request_number == snapshot.change.pull_request_number
+            and approval.artifact_sha256 in plan_hashes
+            for approval in approval_records
+        )
+        if not plan_approval:
+            add(
+                "plan_approval_missing",
+                "critical changes require an authorized technical-lead or architect approval "
+                "bound to the implementation plan hash",
             )
-            if not plan_approval:
-                add(
-                    "plan_approval_missing",
-                    "critical changes require an authorized technical-lead or architect approval "
-                    "bound to the implementation plan hash",
-                )
 
     allowed_approval_hashes = {artifact.sha256 for artifact in snapshot.artifacts} | {
         snapshot.metadata.get("source_tree_hash", "")

@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from pydantic import ValidationError
+
 from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
@@ -43,9 +45,14 @@ def audit_repository_name(source_repository: str, created_at: datetime, partitio
         suffix = created_at.strftime("-%Y")
     else:
         suffix = ""
-    base = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{name}-hve-audit").strip("-.")
-    max_base = 100 - len(suffix)
-    return f"{owner}/{base[:max_base]}{suffix}"
+    normalized = re.sub(r"[^A-Za-z0-9_.-]+", "-", name).strip(".-")
+    marker = "-hve-audit"
+    discriminator = hashlib.sha256(source_repository.casefold().encode()).hexdigest()[:10]
+    available = 100 - len(suffix) - len(marker) - len(discriminator) - 1
+    base = normalized[: max(1, available)].rstrip(".-")
+    if len(normalized) > available:
+        base = f"{base}-{discriminator}"
+    return f"{owner}/{base}{marker}{suffix}"
 
 
 def create_snapshot(
@@ -73,6 +80,7 @@ def create_snapshot(
     for field_name, values in (
         ("work item id", work_item_ids or []),
         ("pull request label", labels or []),
+        ("work item type", [work_item_type] if work_item_type else []),
     ):
         for value in values:
             sanitized, findings = sanitize_text(value)
@@ -197,8 +205,22 @@ def push_snapshot(
         if exc.status != 404:
             raise
     else:
-        if existing != manifest:
+        try:
+            existing_snapshot = EvidenceSnapshot.model_validate_json(existing)
+        except (ValidationError, ValueError) as exc:
+            raise StoreError("existing remote snapshot manifest is invalid") from exc
+        if existing_snapshot.snapshot_id != snapshot.snapshot_id:
             raise StoreError("remote snapshot id already exists with different content")
+        existing_immutable = existing_snapshot.model_dump(
+            mode="json",
+            exclude={"generated_at", "active", "protected", "metadata"},
+        )
+        current_immutable = snapshot.model_dump(
+            mode="json",
+            exclude={"generated_at", "active", "protected", "metadata"},
+        )
+        if existing_immutable != current_immutable:
+            raise StoreError("remote snapshot id already exists with conflicting evidence")
         manifest_exists = True
 
     files: dict[str, bytes] = {}

@@ -115,7 +115,7 @@ def write_policy(path: Path, policy: PolicyDocument, *, force: bool = False) -> 
     if path.exists() and not force:
         raise PolicyError(f"refusing to overwrite existing policy: {path}")
     text = yaml.safe_dump(
-        policy.model_dump(mode="json", exclude_none=True),
+        policy.model_dump(mode="json", exclude_none=True, exclude_unset=True),
         sort_keys=False,
         allow_unicode=False,
     )
@@ -171,7 +171,8 @@ def _merge_settings(
     merged = base.model_dump(mode="python")
     overlay_data = overlay.model_dump(mode="python")
     for path in sorted(explicit):
-        if path not in _REPO_OVERRIDE_PATHS:
+        top_level = path.split(".", 1)[0]
+        if path not in _REPO_OVERRIDE_PATHS and top_level not in _REPO_OVERRIDE_PATHS:
             raise PolicyError(f"unsupported policy override path: {path}")
         if repo_layer and path in {"exception_approvers", "approval_roles"}:
             raise PolicyError(f"repository policy may not change {path}")

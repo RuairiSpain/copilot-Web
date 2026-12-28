@@ -63,16 +63,21 @@ def sync_pull_request_events(
         files=[(artifact.path, artifact.sha256) for artifact in snapshot.artifacts],
         policy=policy,
     )
-    approvals = {
-        (
-            approval.github_review_id,
-            approval.approver.casefold(),
-            approval.role,
-            approval.approved_at,
-        ): approval
-        for approval in (*snapshot.approvals, *collected_approvals)
-    }
-    for approval in approvals.values():
+    approvals_by_id: dict[tuple[int, str], ApprovalRecord] = {}
+    fallback: dict[tuple[str, str, str], ApprovalRecord] = {}
+    for approval in (*snapshot.approvals, *collected_approvals):
+        if approval.github_review_id is not None:
+            approvals_by_id[(approval.github_review_id, approval.role.casefold())] = approval
+        else:
+            fallback[
+                (
+                    approval.approver.casefold(),
+                    approval.role,
+                    approval.approved_at.isoformat(),
+                )
+            ] = approval
+    approvals = [*approvals_by_id.values(), *fallback.values()]
+    for approval in approvals:
         store.save_approval(approval, tenant=tenant, repository=repository)
         store.save_trace_link(
             TraceLink(
@@ -100,9 +105,15 @@ def sync_pull_request_events(
         counts["approvals"] += 1
     issues_enabled = policy.integrations.github_issues
     for work_item in snapshot.change.work_item_ids:
-        match = re.fullmatch(r"(?:[A-Za-z0-9_.-]+#)?#?(\d+)", work_item.strip())
+        match = re.fullmatch(
+            r"(?:([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#)?#?([0-9]+)",
+            work_item.strip(),
+        )
         if issues_enabled and match:
-            number = int(match.group(1))
+            stated_repository = match.group(1)
+            if stated_repository and stated_repository.casefold() != repository.casefold():
+                continue
+            number = int(match.group(2))
             owner, name = repository.split("/", 1)
             try:
                 _, issue = client.request(
@@ -123,7 +134,14 @@ def sync_pull_request_events(
             target = work_item
             verified = False
         link = TraceLink(
-            link_id=_stable_id(tenant, repository, "work_item", work_item, target),
+            link_id=_stable_id(
+                tenant,
+                repository,
+                "work_item",
+                f"PR-{pull_number}",
+                work_item,
+                target,
+            ),
             tenant=tenant,
             repository=repository,
             relation="work_item",
@@ -186,7 +204,13 @@ def sync_pull_request_events(
             )
             store.save_trace_link(
                 TraceLink(
-                    link_id=_stable_id(tenant, repository, "release", str(release_id)),
+                    link_id=_stable_id(
+                        tenant,
+                        repository,
+                        "release",
+                        snapshot.change.final_head_sha,
+                        str(release_id),
+                    ),
                     tenant=tenant,
                     repository=repository,
                     relation="release",
@@ -217,7 +241,7 @@ def collect_approvals(
     if pull_request_number < 1:
         raise ValueError("pull request number must be positive")
     plan_hashes = sorted(
-        digest for path, digest in files if artifact_kind_for_path(path).value == "plan"
+        (path, digest) for path, digest in files if artifact_kind_for_path(path).value == "plan"
     )
     reviews = client.list_reviews(repository_name, pull_request_number)
     records: list[ApprovalRecord] = []
@@ -233,6 +257,7 @@ def collect_approvals(
             "approved": "approved",
             "changes_requested": "changes_requested",
             "commented": "commented",
+            "dismissed": "dismissed",
         }.get(state)
         if review_state is None:
             continue
@@ -252,7 +277,11 @@ def collect_approvals(
         roles = _review_roles(str(login), policy)
         for role in sorted(roles):
             if role in {"technical_lead", "architect"} and plan_hashes:
-                artifact_hash = plan_hashes[0]
+                plan_path, _current_hash = plan_hashes[0]
+                try:
+                    artifact_hash = repository.file_sha256(str(commit_sha), plan_path)
+                except GitError:
+                    artifact_hash = "0" * 64
             else:
                 artifact_hash = reviewed_tree_hash
             records.append(
@@ -305,6 +334,11 @@ def sync_security_findings(
             store.save_finding(unavailable)
             result[kind] = "unavailable"
             continue
+        store.clear_unavailable_findings(
+            tenant=tenant,
+            repository=repository,
+            source=kind,
+        )
         for alert in alerts:
             finding = _finding_from_alert(kind, tenant, repository, alert)
             store.save_finding(finding)
@@ -318,7 +352,9 @@ def _finding_from_alert(
     number = str(alert.get("number") or alert.get("id") or "")
     if kind == "code_scanning":
         rule = alert.get("rule") or {}
-        severity = (rule.get("severity") or "unknown").casefold()
+        severity = (
+            rule.get("security_severity_level") or rule.get("severity") or "unknown"
+        ).casefold()
         state = (alert.get("state") or "open").casefold()
         title = str(rule.get("description") or "Code scanning alert")
         url = alert.get("html_url")

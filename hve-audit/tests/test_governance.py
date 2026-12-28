@@ -10,7 +10,12 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from hve_audit.archive import finish_operation, push_snapshot, start_operation
+from hve_audit.archive import (
+    audit_repository_name,
+    finish_operation,
+    push_snapshot,
+    start_operation,
+)
 from hve_audit.git import GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
@@ -67,6 +72,24 @@ class PolicyTests(unittest.TestCase):
 
         with self.assertRaisesRegex(PolicyError, "may not override rules"):
             PolicyEngine().resolve(organization, repository=repository)
+
+
+class ArchiveNameTests(unittest.TestCase):
+    def test_long_repository_names_keep_marker_and_discriminator(self) -> None:
+        first = audit_repository_name(
+            "example/" + "a" * 90,
+            datetime.now(UTC),
+            "none",
+        )
+        second = audit_repository_name(
+            "example/" + "b" * 90,
+            datetime.now(UTC),
+            "none",
+        )
+
+        self.assertNotEqual(first, second)
+        self.assertIn("-hve-audit", first)
+        self.assertLessEqual(len(first.split("/", 1)[1]), 100)
 
 
 class ExceptionValidationTests(unittest.TestCase):
@@ -160,6 +183,15 @@ class EvidenceSecurityTests(unittest.TestCase):
         self.assertIn("REDACTED", sanitized)
         self.assertNotIn("A" * 36, sanitized)
         self.assertEqual(findings, ("github_token",))
+
+    def test_quoted_credential_keys_are_redacted(self) -> None:
+        raw = '{"client_secret": "value-that-must-not-be-retained"}'
+
+        sanitized, findings = sanitize_text(raw)
+
+        self.assertIn("[REDACTED]", sanitized)
+        self.assertNotIn("value-that-must-not-be-retained", sanitized)
+        self.assertTrue(findings)
 
     def test_collection_rejects_intermediate_symlink(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -635,6 +667,7 @@ class RecoveryTests(unittest.TestCase):
                     final_head_sha=commit,
                     pull_request_number=9,
                     work_item_ids=["#9"],
+                    base_sha=commit,
                 ),
                 files=[artifact],
                 metadata={"source_tree_hash": source_tree_hash, "profile": "minimal"},

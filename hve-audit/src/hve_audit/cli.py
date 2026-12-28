@@ -41,7 +41,7 @@ from hve_audit.retention import (
     plan_remote_partition_prune,
 )
 from hve_audit.storage import LocalArchive, StoreError
-from hve_audit.traceability import sync_pull_request_events
+from hve_audit.traceability import sync_pull_request_events, sync_security_findings
 from hve_audit.validation import validate_snapshot
 
 
@@ -281,6 +281,9 @@ def _onboard_organization(args: argparse.Namespace, store: LocalArchive) -> int:
             skipped.append(repository)
             continue
         existing = registrations.get(repository.casefold())
+        if existing is not None and not existing.enabled:
+            skipped.append(repository)
+            continue
         audit_repository = existing.audit_repository if existing else None
         try:
             if args.provision:
@@ -456,6 +459,12 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             snapshot_id = snapshot.snapshot_id
             remote = None
             if client is not None and validation["valid"]:
+                finish_operation(
+                    store,
+                    operation,
+                    state="running",
+                    snapshot_id=snapshot.snapshot_id,
+                )
                 remote = push_snapshot(snapshot, store, client, partition=args.partition)
             final_operation = finish_operation(
                 store,
@@ -498,7 +507,14 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
             snapshot = snapshots[-1]
         else:
             raise StoreError("no local evidence snapshots found for this repository")
-        policy = _effective_policy(args, root=root, changed_paths=snapshot.change.changed_files)
+        policy = _effective_policy(
+            args,
+            root=root,
+            changed_paths=snapshot.change.changed_files,
+            labels=snapshot.change.labels,
+            work_item_type=snapshot.change.work_item_type,
+            production_impact=snapshot.change.production_impact,
+        )
         report = validate_snapshot(
             snapshot,
             policy,
@@ -557,7 +573,12 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 policy=policy,
             )
         _json(result)
-        return 1 if result.get("missing_or_corrupt_artifacts") else 0
+        remote_retries = result.get("remote_retries")
+        recovery_failed = isinstance(remote_retries, dict) and (
+            bool(remote_retries.get("failed_operations"))
+            or bool(remote_retries.get("blocked_operations"))
+        )
+        return 1 if result.get("missing_or_corrupt_artifacts") or recovery_failed else 0
 
     if args.command == "retention":
         if args.retention_command == "protect":
@@ -582,6 +603,7 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
                 client,
                 args.audit_repository,
                 policy,
+                source_repository=source_repository,
             )
             result = {
                 "audit_repository": plan.repository,
@@ -642,7 +664,24 @@ def _handle(args: argparse.Namespace, store: LocalArchive | None) -> int:
         tenant = args.tenant
         if tenant is None:
             tenant = _tenant(GitRepository(Path(".")).remote_repository())
-        _json(build_report(store, tenant=tenant, view=args.view))
+        finops_data = None
+        if args.view == "finops":
+            try:
+                finops_data = GitHubClient().get_copilot_metrics(tenant)
+            except GitHubError:
+                finops_data = None
+        elif args.view == "security":
+            policy = _effective_policy(args)
+            client = GitHubClient()
+            for registration in store.list_registrations(tenant=tenant):
+                sync_security_findings(
+                    client,
+                    store,
+                    registration.repository,
+                    tenant=tenant,
+                    policy=policy,
+                )
+        _json(build_report(store, tenant=tenant, view=args.view, finops_data=finops_data))
         return 0
 
     if args.command == "investigate":

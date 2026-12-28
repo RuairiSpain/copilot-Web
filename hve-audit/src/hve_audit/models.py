@@ -211,7 +211,7 @@ class ApprovalRecord(StrictModel):
     artifact_sha256: Sha256
     source_commit_sha: GitObjectId
     pull_request_number: int = Field(ge=1)
-    review_state: Literal["approved", "changes_requested", "commented"]
+    review_state: Literal["approved", "changes_requested", "commented", "dismissed"]
     github_review_id: int | None = None
 
 
