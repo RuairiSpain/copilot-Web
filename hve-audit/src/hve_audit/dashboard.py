@@ -12,13 +12,24 @@ from typing import Any
 
 def render_dashboard(reports: dict[str, dict[str, Any]]) -> str:
     executive = reports.get("executive", {}).get("data", {})
+
+    def metric(value: object, *, percent: bool = False) -> str:
+        if value is None:
+            return "Unavailable"
+        if percent and isinstance(value, (int, float)):
+            return f"{value:.0%}"
+        return str(value)
+
     cards = (
-        ("Governed repositories", executive.get("repositories_governed", 0)),
-        ("Evidence coverage", f"{executive.get('evidence_coverage', 0):.0%}"),
-        ("Validation coverage", f"{executive.get('latest_validation_coverage', 0):.0%}"),
-        ("Active exceptions", executive.get("active_exceptions", 0)),
-        ("Open security findings", executive.get("open_security_findings", 0)),
-        ("Archival failures", executive.get("archival_failures", 0)),
+        ("Governed repositories", metric(executive.get("repositories_governed", 0))),
+        ("Evidence coverage", metric(executive.get("evidence_coverage", 0), percent=True)),
+        (
+            "Validation coverage",
+            metric(executive.get("latest_validation_coverage", 0), percent=True),
+        ),
+        ("Active exceptions", metric(executive.get("active_exceptions", 0))),
+        ("Open security findings", metric(executive.get("open_security_findings", 0))),
+        ("Archival failures", metric(executive.get("archival_failures", 0))),
     )
     card_html = "".join(
         f"<article><h2>{html.escape(label)}</h2><p>{html.escape(str(value))}</p></article>"

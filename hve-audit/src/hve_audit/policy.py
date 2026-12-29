@@ -208,8 +208,8 @@ def _merge_settings(
             if current != proposed:
                 raise PolicyError(f"repository policy may not override {path}")
             continue
-        current: Any = merged
-        proposed: Any = overlay_data
+        current = merged
+        proposed = overlay_data
         parts = path.split(".")
         if repo_layer and path == "rules":
             current_rules = merged.get("rules", [])
@@ -276,6 +276,7 @@ class PolicyEngine:
             )
             chain.append(central.organization or "central-policy")
 
+        central_settings = settings
         if repository is not None:
             settings = _merge_settings(
                 settings,
@@ -307,22 +308,54 @@ class PolicyEngine:
             selected = settings.profile
             selected_by = "effective policy profile"
 
-        if production_impact or settings.criticality == "critical":
+        central_profiles = [organization.hve_audit.profile, central_settings.profile]
+        for rule in (*organization.hve_audit.rules, *central_settings.rules):
+            if _matches_rule(rule, changed_paths, labels_set, work_item_type, production_impact):
+                central_profiles.append(rule.profile)
+        central_floor = max(central_profiles, key=PROFILE_RANK.__getitem__)
+        floor = max([central_floor, settings.profile], key=PROFILE_RANK.__getitem__)
+        if PROFILE_RANK[selected] < PROFILE_RANK[floor]:
+            selected = floor
+            selected_by = "organization or central policy minimum"
+
+        criticality_rank = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+        criticality = max(
+            (
+                organization.hve_audit.criticality,
+                central_settings.criticality,
+                settings.criticality,
+            ),
+            key=criticality_rank.__getitem__,
+        )
+        if production_impact or criticality == "critical":
             selected = Profile.CRITICAL
             selected_by = "production impact or critical repository"
         elif (
-            settings.criticality == "high"
+            criticality == "high"
             and PROFILE_RANK[selected] < PROFILE_RANK[Profile.STANDARD]
         ):
             selected = Profile.STANDARD
             selected_by = "high repository criticality"
 
         required, conditional = PROFILE_REQUIREMENTS[selected]
-        required = set(required) | settings.required_artifacts
+        required = (
+            set(required)
+            | organization.hve_audit.required_artifacts
+            | central_settings.required_artifacts
+            | settings.required_artifacts
+        )
         conditional = set(conditional) - required
         pr_approval = settings.require_human_pr_approval
         if pr_approval is None:
             pr_approval = selected != Profile.MINIMAL
+        for central_policy, central_profile in (
+            (organization.hve_audit, organization.hve_audit.profile),
+            (central_settings, central_floor),
+        ):
+            central_approval = central_policy.require_human_pr_approval
+            if central_approval is None:
+                central_approval = central_profile != Profile.MINIMAL
+            pr_approval = pr_approval or central_approval
         if pr_approval:
             required.add(ArtifactKind.APPROVAL)
             conditional.discard(ArtifactKind.APPROVAL)
@@ -330,7 +363,7 @@ class PolicyEngine:
         return EffectivePolicy(
             enabled=settings.enabled,
             profile=selected,
-            criticality=settings.criticality,
+            criticality=criticality,
             required_artifacts=required,
             conditional_artifacts=conditional,
             retention=settings.retention,

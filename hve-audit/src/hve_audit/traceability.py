@@ -85,7 +85,11 @@ def collect_exception_approval(
         login = user.get("login")
         submitted_at = review.get("submitted_at")
         review_id = review.get("id")
-        if not isinstance(login, str) or not isinstance(submitted_at, str):
+        if (
+            not isinstance(login, str)
+            or not isinstance(submitted_at, str)
+            or not isinstance(review_id, (int, str))
+        ):
             continue
         try:
             submitted = datetime.fromisoformat(submitted_at.replace("Z", "+00:00"))
@@ -113,11 +117,14 @@ def collect_exception_approval(
         login = str(user.get("login", "")).casefold()
         if not login:
             continue
+        review_id = review.get("id")
+        if not isinstance(review_id, (int, str)):
+            continue
         try:
             submitted = datetime.fromisoformat(
                 str(review.get("submitted_at")).replace("Z", "+00:00")
             )
-            identifier = int(review.get("id"))
+            identifier = int(review_id)
         except (TypeError, ValueError):
             continue
         if submitted.utcoffset() is None or submitted > checked_at:
@@ -135,17 +142,20 @@ def collect_exception_approval(
             if str(review.get("state", "")).casefold() != "approved":
                 continue
             submitted_at = review.get("submitted_at")
+            review_id = review.get("id")
+            if not isinstance(review_id, (int, str)):
+                continue
             try:
                 review_time = datetime.fromisoformat(str(submitted_at).replace("Z", "+00:00"))
-                identifier = int(review.get("id"))
+                identifier = int(review_id)
             except (TypeError, ValueError):
+                continue
+            if review_time.utcoffset() is None or review_time > checked_at:
                 continue
             revocation = latest_revocation.get(login)
             if revocation is not None and (review_time, identifier) <= revocation:
                 continue
             commit_sha = review.get("commit_id")
-            if review_time.utcoffset() is None or review_time > checked_at:
-                continue
             if not isinstance(commit_sha, str):
                 continue
             try:
@@ -306,6 +316,7 @@ def sync_pull_request_events(
     if pull_number is None:
         raise ValueError("pull request traceability requires a pull request number")
     counts = {"approvals": 0, "issues": 0, "test_runs": 0, "releases": 0}
+    statuses: dict[str, str] = {}
     collected_approvals = collect_approvals(
         client,
         git_repository,
@@ -430,7 +441,7 @@ def sync_pull_request_events(
         except GitHubError as exc:
             if exc.status not in {403, 404, 410}:
                 raise
-            counts["actions"] = f"unavailable (HTTP {exc.status})"
+            statuses["actions"] = f"unavailable (HTTP {exc.status})"
             runs = []
         for run in runs:
             run_id = str(run.get("id", ""))
@@ -459,16 +470,38 @@ def sync_pull_request_events(
         except GitHubError as exc:
             if exc.status not in {403, 404, 410}:
                 raise
-            counts["release_status"] = f"unavailable (HTTP {exc.status})"
+            statuses["release_status"] = f"unavailable (HTTP {exc.status})"
             releases = []
+        merge_sha = None
+        if releases:
+            try:
+                pull_request = client.get_pull_request(repository, pull_number)
+            except GitHubError as exc:
+                if exc.status not in {403, 404, 410}:
+                    raise
+                statuses["release_status"] = f"pull request unavailable (HTTP {exc.status})"
+            else:
+                head = pull_request.get("head")
+                candidate = pull_request.get("merge_commit_sha")
+                if (
+                    pull_request.get("merged") is True
+                    and isinstance(head, dict)
+                    and head.get("sha") == snapshot.change.final_head_sha
+                    and isinstance(candidate, str)
+                    and re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", candidate)
+                ):
+                    merge_sha = candidate
         for release in releases:
             tag = release.get("tag_name")
             release_id = release.get("id")
             release_url = release.get("html_url")
             if not tag or not release_id:
                 continue
-            resolved_sha, verified = _tag_commit_matches(
-                client, repository, str(tag), snapshot.change.final_head_sha
+            resolved_sha, _ = _tag_commit_matches(client, repository, str(tag), merge_sha or "")
+            verified = bool(
+                merge_sha
+                and resolved_sha
+                and _commit_is_ancestor(client, repository, merge_sha, resolved_sha)
             )
             store.save_trace_link(
                 TraceLink(
@@ -487,12 +520,12 @@ def sync_pull_request_events(
                     source_sha256=source_tree_hash or None,
                     recorded_at=datetime.now(UTC),
                     recorded_by="github-releases",
-                    verified=verified and resolved_sha == snapshot.change.final_head_sha,
+                    verified=verified,
                 )
             )
             if verified:
                 counts["releases"] += 1
-    return counts
+    return {**counts, **statuses}
 
 
 def collect_approvals(
@@ -505,6 +538,7 @@ def collect_approvals(
     source_tree_hash: str,
     files: list[tuple[str, str]],
     policy: EffectivePolicy,
+    review_cutoff: datetime | None = None,
 ) -> list[ApprovalRecord]:
     if pull_request_number < 1:
         raise ValueError("pull request number must be positive")
@@ -533,6 +567,10 @@ def collect_approvals(
             reviewed_at = datetime.fromisoformat(submitted_at.replace("Z", "+00:00"))
             review_id = int(review["id"])
         except (ValueError, KeyError, TypeError):
+            continue
+        if reviewed_at.utcoffset() is None or (
+            review_cutoff is not None and reviewed_at > review_cutoff
+        ):
             continue
         try:
             reviewed_tree_hash = (
@@ -703,3 +741,35 @@ def _tag_commit_matches(
                 return None, False
             raise
     return (str(sha) if sha else None), bool(sha == commit_sha)
+
+
+def _commit_is_ancestor(
+    client: GitHubClient, repository: str, ancestor_sha: str, descendant_sha: str
+) -> bool:
+    if not all(
+        re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", sha)
+        for sha in (ancestor_sha, descendant_sha)
+    ):
+        return False
+    if ancestor_sha.casefold() == descendant_sha.casefold():
+        return True
+    owner, name = repository.split("/", 1)
+    try:
+        _, comparison = client.request(
+            "GET",
+            f"/repos/{quote(owner)}/{quote(name)}/compare/{ancestor_sha}...{descendant_sha}",
+        )
+    except GitHubError as exc:
+        if exc.status in {403, 404, 409, 410}:
+            return False
+        raise
+    if not isinstance(comparison, dict):
+        raise GitHubError(502, "invalid_compare_response", "commit comparison is not an object")
+    merge_base = comparison.get("merge_base_commit")
+    return (
+        comparison.get("status") in {"ahead", "identical"}
+        and type(comparison.get("behind_by")) is int
+        and comparison.get("behind_by") == 0
+        and isinstance(merge_base, dict)
+        and str(merge_base.get("sha", "")).casefold() == ancestor_sha.casefold()
+    )

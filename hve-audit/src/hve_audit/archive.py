@@ -23,14 +23,17 @@ from hve_audit.models import (
     EvidenceSource,
     ExceptionRecord,
     OperationRecord,
+    RepositoryRegistration,
 )
+from hve_audit.provenance import collect_declared_github_provenance, collect_declared_hve_provenance
 from hve_audit.security import (
     EvidenceSecurityError,
     SanitizedFile,
     collect_files,
     sanitize_text,
+    scan_for_secrets,
 )
-from hve_audit.storage import LocalArchive, StoreError
+from hve_audit.storage import LocalArchive, StoreError, immutable_snapshot_data
 from hve_audit.traceability import collect_approvals, collect_exception_approval
 from hve_audit.validation import validate_snapshot
 
@@ -61,6 +64,14 @@ def audit_repository_name(source_repository: str, created_at: datetime, partitio
     return f"{owner}/{base}{marker}{suffix}"
 
 
+def snapshot_audit_repository(
+    snapshot: EvidenceSnapshot, partition: str, registration: RepositoryRegistration | None
+) -> str:
+    if partition == "none" and registration is not None and registration.audit_repository:
+        return registration.audit_repository
+    return audit_repository_name(snapshot.source.repository, snapshot.generated_at, partition)
+
+
 def create_snapshot(
     *,
     root: Path,
@@ -80,6 +91,9 @@ def create_snapshot(
     approvals: list[ApprovalRecord] | None = None,
     exception: ExceptionRecord | None = None,
     github_client: GitHubClient | None = None,
+    pull_request_author: object = None,
+    merge_commit_sha: str | None = None,
+    merged_at: datetime | None = None,
     category: str = "unmerged",
     active: bool = False,
     protected: bool = False,
@@ -110,6 +124,7 @@ def create_snapshot(
     source_tree_hash = repository.source_tree_hash()
     changed = repository.changed_files(base_sha) if base_sha else []
     files = collect_files(root, policy.artifact_paths)
+    pr_commits: list[dict[str, object]] = []
     if github_client is not None and pull_request_number is not None:
         exception_paths = {
             ".copilot-tracking/exception-request.json",
@@ -132,7 +147,8 @@ def create_snapshot(
             )
             list_commits = getattr(github_client, "list_pull_request_commits", None)
             if callable(list_commits):
-                for commit_data in list_commits(repository_name, pull_request_number):
+                pr_commits = list_commits(repository_name, pull_request_number)
+                for commit_data in pr_commits:
                     for item in commit_data.get("files", []):
                         if isinstance(item, dict) and str(item.get("filename")) in exception_paths:
                             changed_exception_paths.add(str(item["filename"]))
@@ -175,6 +191,7 @@ def create_snapshot(
             source_tree_hash=source_tree_hash,
             files=[(item.path, item.sha256) for item in files],
             policy=policy,
+            review_cutoff=merged_at,
         )
         exception_files = [item for item in request_files if item.path in exception_paths]
         if exception_files and exception_files[0].redactions:
@@ -193,6 +210,8 @@ def create_snapshot(
             request_content=exception_files[0].content if exception_files else None,
             changed_request_paths=changed_exception_paths,
             base_sha=base_sha,
+            allow_merged=category == "merged" and merge_commit_sha is not None,
+            now=merged_at,
         )
         if collected_exception is not None and reviewed_exception_file is not None:
             files = [item for item in files if item.path != reviewed_exception_file.path]
@@ -205,6 +224,12 @@ def create_snapshot(
         repository.source_tree_hash(reviewed_commit_sha) if reviewed_commit_sha else ""
     )
     test_tree_hash = repository.source_tree_hash(test_execution_sha) if test_execution_sha else ""
+    provenance = collect_declared_hve_provenance(
+        repository, files, commit_sha=commit_sha, base_sha=base_sha
+    )
+    github_provenance = collect_declared_github_provenance(
+        pr_commits, final_head_sha=commit_sha, pull_request_author=pull_request_author
+    )
     source = EvidenceSource(
         repository=repository_name,
         commit_sha=commit_sha,
@@ -237,6 +262,10 @@ def create_snapshot(
             "source_tree_hash": source_tree_hash,
             "reviewed_tree_hash": review_tree_hash,
             "test_tree_hash": test_tree_hash,
+            **({"hve_rpi_provenance": provenance} if provenance is not None else {}),
+            **({"github_ai_provenance": github_provenance} if github_provenance else {}),
+            **({"merge_commit_sha": merge_commit_sha} if merge_commit_sha else {}),
+            **({"merged_at": merged_at.isoformat()} if merged_at else {}),
             **(
                 {"exception_request_sha256": exception_request_sha256}
                 if exception_request_sha256
@@ -250,13 +279,14 @@ def create_snapshot(
         },
         exception=exception,
     )
+    # Live GitHub reviews supersede the local cache, including when there are none.
     approval_records = (
         store.list_approvals(
             tenant=tenant,
             repository=repository_name,
             pull_request_number=pull_request_number,
         )
-        if pull_request_number is not None
+        if pull_request_number is not None and github_client is None
         else []
     )
     report = validate_snapshot(
@@ -281,13 +311,10 @@ def push_snapshot(
     *,
     partition: str,
     audit_repository: str | None = None,
+    provision: bool = True,
 ) -> tuple[str, str]:
     audit_repo = audit_repository or audit_repository_name(
         snapshot.source.repository, snapshot.generated_at, partition
-    )
-    client.ensure_private_repository(
-        audit_repo,
-        f"Private HVE Audit evidence for {snapshot.source.repository}",
     )
     artifact_files: dict[str, bytes] = {}
     for artifact in snapshot.artifacts:
@@ -303,9 +330,41 @@ def push_snapshot(
         separators=(",", ":"),
         ensure_ascii=False,
     ).encode()
+    reports = [
+        report
+        for report in store.list_validation_reports(
+            tenant=snapshot.source.repository.split("/", 1)[0],
+            repository=snapshot.source.repository,
+        )
+        if report.snapshot_id == snapshot.snapshot_id
+    ]
+    report_files: dict[str, bytes] = {}
+    for report in reports:
+        if (
+            report.final_head_sha != snapshot.source.commit_sha
+            or report.source_tree_hash != snapshot.metadata.get("source_tree_hash")
+        ):
+            raise StoreError("validation report does not match the snapshot")
+        report_data = report.model_dump(mode="json")
+        for field in ("required_artifacts", "present_artifacts"):
+            report_data[field] = sorted(report_data[field])
+        content = json.dumps(
+            report_data, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode()
+        digest = hashlib.sha256(content).hexdigest()
+        report_files[f"validation-reports/{snapshot.snapshot_id}/{digest}.json"] = content
+    scan_for_secrets([manifest, *artifact_files.values(), *report_files.values()])
+    description = f"Private HVE Audit evidence for {snapshot.source.repository}"
+    if provision:
+        client.ensure_private_repository(audit_repo, description)
+    else:
+        details = client.verify_private_audit_repository(audit_repo)
+        if str(details.get("description", "")).casefold() != description.casefold():
+            raise StoreError("audit repository does not belong to the source repository")
+    ref = client.branch_head(audit_repo)
     manifest_exists = False
     try:
-        existing = client.get_content(audit_repo, manifest_path)
+        existing = client.get_content(audit_repo, manifest_path, ref=ref)
     except GitHubError as exc:
         if exc.status != 404:
             raise
@@ -316,29 +375,25 @@ def push_snapshot(
             raise StoreError("existing remote snapshot manifest is invalid") from exc
         if existing_snapshot.snapshot_id != snapshot.snapshot_id:
             raise StoreError("remote snapshot id already exists with different content")
-        excluded = {
-            "generated_at": True,
-            "active": True,
-            "protected": True,
-            "artifacts": {"__all__": {"generated_at"}},
-        }
-        existing_immutable = existing_snapshot.model_dump(mode="json", exclude=excluded)
-        current_immutable = snapshot.model_dump(mode="json", exclude=excluded)
+        existing_immutable = immutable_snapshot_data(existing_snapshot)
+        current_immutable = immutable_snapshot_data(snapshot)
         if existing_immutable != current_immutable:
             raise StoreError("remote snapshot id already exists with conflicting evidence")
         manifest_exists = True
 
     files: dict[str, bytes] = {}
-    for path, content in artifact_files.items():
+    for path, content in {**artifact_files, **report_files}.items():
         try:
-            remote_content = client.get_content(audit_repo, path)
+            remote_content = client.get_content(audit_repo, path, ref=ref)
         except GitHubError as exc:
             if exc.status != 404:
                 raise
             files[path] = content
         else:
-            if hashlib.sha256(remote_content).hexdigest() != path.rsplit("/", 1)[-1]:
-                raise StoreError("remote evidence object failed its SHA-256 integrity check")
+            expected_digest = path.rsplit("/", 1)[-1].removesuffix(".json")
+            if hashlib.sha256(remote_content).hexdigest() != expected_digest:
+                kind = "evidence object" if path.startswith("objects/") else "validation report"
+                raise StoreError(f"remote {kind} failed its SHA-256 integrity check")
     if not manifest_exists:
         files[manifest_path] = manifest
     if not files:
@@ -347,12 +402,18 @@ def push_snapshot(
         audit_repo,
         files,
         f"Archive HVE evidence snapshot {snapshot.snapshot_id}",
+        expected_parent=ref,
     )
     return audit_repo, commit_sha
 
 
 def start_operation(
-    store: LocalArchive, *, tenant: str, repository: str, operation: str
+    store: LocalArchive,
+    *,
+    tenant: str,
+    repository: str,
+    operation: str,
+    audit_repository: str | None = None,
 ) -> OperationRecord:
     now = datetime.now(UTC)
     record = OperationRecord(
@@ -363,6 +424,7 @@ def start_operation(
         started_at=now,
         state="running",
         attempts=1,
+        audit_repository=audit_repository,
     )
     store.record_operation(record)
     return record
@@ -376,6 +438,7 @@ def finish_operation(
     snapshot_id: str | None = None,
     error_code: str | None = None,
     error_message: str | None = None,
+    audit_repository: str | None = None,
 ) -> OperationRecord:
     updated = OperationRecord.model_validate(
         {
@@ -385,6 +448,7 @@ def finish_operation(
             "snapshot_id": snapshot_id,
             "error_code": error_code,
             "error_message": error_message,
+            "audit_repository": audit_repository or operation.audit_repository,
         }
     )
     store.record_operation(updated)

@@ -1,0 +1,25 @@
+title = "HVE Audit evidence scanner"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "hve-azure-storage-key"
+description = "Azure storage connection-string key"
+regex = '''(?i)(?:accountkey|sharedaccesskey)\s*[=:]\s*["']?([a-z0-9+/]{86}==)'''
+secretGroup = 1
+keywords = ["accountkey", "sharedaccesskey"]
+
+[[rules]]
+id = "hve-azure-sas-signature"
+description = "SAS URL signature"
+regex = '''(?i)(?:[?&]|^)sig=([a-z0-9%_+/-]{20,}={0,2})'''
+secretGroup = 1
+keywords = ["sig="]
+
+[[rules]]
+id = "hve-sk-api-key"
+description = "API key with sk prefix"
+regex = '''\b(sk-[a-zA-Z0-9_-]{20,})\b'''
+secretGroup = 1
+keywords = ["sk-"]

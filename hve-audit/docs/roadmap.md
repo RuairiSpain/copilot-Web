@@ -9,8 +9,12 @@ optional and must not be required for core governance.
 The package contains local policy, collection, archival, freshness validation,
 authenticated exception approvals, ruleset provisioning, scheduled retention,
 recovery, traceability, restoration, JSON reporting, and a static HTML
-dashboard. Protected reusable workflow and scheduled operation templates are
-included. This is not a hosted governance control plane: GitHub App/webhook
+dashboard. Workflow and scheduled operation templates are included, but they
+are not ready for enforcement: approval timing, merge queues, and credential
+deployment remain unresolved. The local index can import evidence from
+explicitly selected remote archives, but those archives do not preserve all
+reporting records or authenticate their own manifests. This is not a hosted
+governance control plane: GitHub App/webhook
 installation and relay hosting, production ruleset deployment, static-site
 publishing/access control, and persistent-runner setup remain customer
 operations. GitHub Projects, audit-log export, Azure DevOps, and central
@@ -85,6 +89,9 @@ multi-organization administration remain unimplemented. See the README and
 
 - Integrate available Copilot usage information and extend governance across
   organizations or business units.
+- The organization-level 28-day usage report is available through an opt-in CLI
+  refresh with an administrator-trusted download hostname; static dashboard
+  refresh and multi-organization aggregation remain unimplemented.
 - Acceptance: integrations can be disabled without affecting core governance;
   tenant boundaries are tested and unavailable usage data is never fabricated.
 

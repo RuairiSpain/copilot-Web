@@ -31,9 +31,18 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24.11"
+          cache: false
+      - name: Install pinned Gitleaks
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked --extra dev
       - run: uv run python -c "import pathlib, tomllib; tomllib.loads(pathlib.Path('pyproject.toml').read_text())"
       - run: uv run ruff check src tests
+      - run: uv run mypy src
       - run: uv run pytest
       - run: uv run python -m compileall -q src tests
       - run: uv run hve-audit policy validate --file policies/default.yaml

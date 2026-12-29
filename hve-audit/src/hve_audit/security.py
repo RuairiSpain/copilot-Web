@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import math
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -70,6 +75,43 @@ class SanitizedFile:
     content: bytes
     sha256: str
     redactions: tuple[str, ...]
+
+
+def scan_for_secrets(contents: Iterable[bytes]) -> None:
+    scanner = shutil.which("gitleaks")
+    if scanner is None:
+        raise EvidenceSecurityError("Gitleaks is required before evidence can be archived")
+    try:
+        with tempfile.TemporaryDirectory(prefix="hve-audit-scan-") as directory:
+            environment = {"TMPDIR": directory, "TEMP": directory, "TMP": directory}
+            for name in ("SYSTEMROOT", "WINDIR"):
+                if name in os.environ:
+                    environment[name] = os.environ[name]
+            result = subprocess.run(  # noqa: S603 - fixed flags and a trusted installed scanner.
+                [
+                    str(Path(scanner).resolve()),
+                    "stdin",
+                    "--no-banner",
+                    "--redact=100",
+                    "--ignore-gitleaks-allow",
+                    "--exit-code=13",
+                    "--config",
+                    str(Path(__file__).with_name("gitleaks.toml")),
+                ],
+                input=b"\n".join(contents),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                cwd=directory,
+                env=environment,
+                timeout=60,
+                check=False,
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise EvidenceSecurityError("Gitleaks could not complete the evidence scan") from exc
+    if result.returncode == 13:
+        raise EvidenceSecurityError("Gitleaks detected sensitive data in evidence")
+    if result.returncode != 0:
+        raise EvidenceSecurityError("Gitleaks failed to scan evidence")
 
 
 def sanitize_text(text: str) -> tuple[str, tuple[str, ...]]:

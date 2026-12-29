@@ -22,7 +22,12 @@ class GitRepository:
         if not self.path.is_dir():
             raise GitError("repository path must be a directory")
 
-    def _run(self, *args: str) -> bytes:
+    def _run(
+        self,
+        *args: str,
+        allowed_returncodes: tuple[int, ...] = (0,),
+        input_data: bytes | None = None,
+    ) -> bytes:
         env = os.environ.copy()
         env["GIT_TERMINAL_PROMPT"] = "0"
         try:
@@ -30,16 +35,41 @@ class GitRepository:
                 ["git", "--no-optional-locks", *args],  # noqa: S607
                 cwd=self.path,
                 env=env,
+                input=input_data,
                 check=False,
                 capture_output=True,
                 timeout=20,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitError(f"Git command failed: {type(exc).__name__}") from exc
-        if result.returncode:
+        if result.returncode not in allowed_returncodes:
             detail = result.stderr.decode("utf-8", errors="replace").strip()
             raise GitError(f"git {' '.join(args[:2])} failed: {detail[:300]}")
         return result.stdout
+
+    def ignored_tracking_examples(self) -> list[str]:
+        root = Path(self._run("rev-parse", "--show-toplevel").decode().strip())
+        examples = [
+            f"{directory}/hve-audit-probe.{extension}"
+            for directory in (".copilot-tracking", ".hve-tracking")
+            for extension in ("md", "json")
+        ]
+        relative = [os.path.relpath(root / example, self.path) for example in examples]
+        encoded_paths = [os.fsencode(path) for path in relative]
+        ignored = self._run(
+            "check-ignore",
+            "--no-index",
+            "-z",
+            "--stdin",
+            input_data=b"\0".join(encoded_paths) + b"\0",
+            allowed_returncodes=(0, 1),
+        )
+        matched = set(ignored.split(b"\0"))
+        return [
+            example
+            for example, path in zip(examples, encoded_paths, strict=True)
+            if path in matched
+        ]
 
     def commit_sha(self, revision: str = "HEAD") -> str:
         if revision != "HEAD" and not (
@@ -67,6 +97,14 @@ class GitRepository:
         if not _is_object_id(sha):
             raise GitError("Git returned an invalid tree id")
         return sha
+
+    def first_parent(self, revision: str) -> str:
+        if not _is_object_id(revision):
+            raise GitError("revision must be a Git object id")
+        parents = self._run("show", "-s", "--format=%P", revision).decode().split()
+        if not parents or not _is_object_id(parents[0]):
+            raise GitError("merge commit has no available first parent")
+        return parents[0]
 
     def source_tree_hash(self, revision: str = "HEAD") -> str:
         if revision != "HEAD" and not _is_object_id(revision):

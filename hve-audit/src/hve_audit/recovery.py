@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from hve_audit.archive import finish_operation, push_snapshot
+from hve_audit.archive import finish_operation, push_snapshot, snapshot_audit_repository
 from hve_audit.git import GitError, GitRepository
 from hve_audit.github import GitHubClient, GitHubError
 from hve_audit.models import (
@@ -94,6 +94,7 @@ def retry_remote_archives(
             )
             git_repository = GitRepository(root)
             source_revision = snapshot.source.commit_sha
+            merged_at = None
             if snapshot.change.pull_request_number is not None:
                 pull_request = client.get_pull_request(
                     repository, snapshot.change.pull_request_number
@@ -102,10 +103,39 @@ def retry_remote_archives(
                     pull_request.get("state") not in {"open", "closed"}
                     or (pull_request.get("head") or {}).get("sha") != source_revision
                     or not isinstance(pull_request.get("merged"), bool)
+                    or (
+                        snapshot.category == "merged"
+                        and (
+                            pull_request.get("state") != "closed"
+                            or pull_request.get("merged") is not True
+                            or pull_request.get("merge_commit_sha")
+                            != snapshot.metadata.get("merge_commit_sha")
+                        )
+                    )
                 ):
                     raise StoreError(
                         "pull request is unavailable or no longer matches the pending snapshot"
                     )
+                if pull_request.get("merged") is True:
+                    try:
+                        current = pull_request.get("merged_at")
+                        if not isinstance(current, str):
+                            raise ValueError("missing merge timestamp")
+                        merged_at = datetime.fromisoformat(current.replace("Z", "+00:00"))
+                        if merged_at.utcoffset() is None or merged_at > datetime.now(UTC):
+                            raise ValueError("inconsistent merge timestamp")
+                        if snapshot.category == "merged":
+                            recorded = snapshot.metadata["merged_at"]
+                            recorded_merged_at = datetime.fromisoformat(
+                                recorded.replace("Z", "+00:00")
+                            )
+                            if (
+                                recorded_merged_at.utcoffset() is None
+                                or recorded_merged_at != merged_at
+                            ):
+                                raise ValueError("inconsistent merge timestamp")
+                    except (KeyError, ValueError) as exc:
+                        raise StoreError("pending snapshot merge timestamp is invalid") from exc
                 git_repository.fetch_pull_request_head(
                     snapshot.change.pull_request_number,
                     source_revision,
@@ -121,6 +151,7 @@ def retry_remote_archives(
                     source_tree_hash=snapshot.metadata.get("source_tree_hash", ""),
                     files=[(item.path, item.sha256) for item in snapshot.artifacts],
                     policy=snapshot_policy,
+                    review_cutoff=merged_at,
                 )
             else:
                 approvals = snapshot.approvals
@@ -154,7 +185,9 @@ def retry_remote_archives(
                         request_content=request_file.content,
                         changed_request_paths={exception_path},
                         base_sha=snapshot.change.base_sha,
-                        allow_merged=True,
+                        allow_merged=snapshot.category == "merged"
+                        and bool(snapshot.metadata.get("merge_commit_sha")),
+                        now=merged_at,
                     )
                     if request_hash != exception_hash:
                         exception = None
@@ -162,7 +195,7 @@ def retry_remote_archives(
                         files = [item for item in files if item.path != exception_path]
                         files.append(reviewed_request)
             if approvals != snapshot.approvals or exception != snapshot.exception or files:
-                updated = store.archive(
+                updated_snapshot = store.archive(
                     tenant=tenant,
                     source=snapshot.source,
                     change=snapshot.change,
@@ -175,7 +208,7 @@ def retry_remote_archives(
                     protected=snapshot.protected,
                     metadata=snapshot.metadata,
                 )
-                snapshot = updated
+                snapshot = updated_snapshot
             report = validate_snapshot(
                 snapshot,
                 snapshot_policy,
@@ -206,9 +239,9 @@ def retry_remote_archives(
                 store,
                 client,
                 partition=partition,
-                audit_repository=(
-                    registration.audit_repository if registration is not None else None
-                ),
+                audit_repository=operation.audit_repository
+                or snapshot_audit_repository(snapshot, partition, registration),
+                provision=snapshot.category != "merged",
             )
         except (GitHubError, GitError, StoreError, ValueError) as exc:
             failed.append(operation.operation_id)
