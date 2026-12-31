@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Schema mapping configuration for typed artifact and structured record frontmatter validation",
+  "mappings": [
+    {
+      "pattern": "docs/planning/adrs/[0-9][0-9][0-9][0-9]-*.md",
+      "scope": "adr",
+      "schema": "../../../plugins/planning/skills/architecture/assets/schemas/adr-frontmatter.schema.json",
+      "description": "Architecture Decision Records under docs/planning/adrs/NNNN-{kebab-case}.md"
+    },
+    {
+      "pattern": "scripts/linting/rules/adr-consistency-rules.json",
+      "scope": "adr-consistency-rules",
+      "schema": "adr-consistency-rules.schema.json",
+      "description": "ADR consistency rule registry consumed by Validate-AdrConsistency.ps1"
+    },
+    {
+      "pattern": ".github/**/*.instructions.md",
+      "scope": "github-instructions",
+      "schema": "instruction-frontmatter.schema.json",
+      "description": "Instruction files in .github directory"
+    },
+    {
+      "pattern": ".github/**/*.chatmode.md",
+      "scope": "github-chatmodes",
+      "schema": "chatmode-frontmatter.schema.json",
+      "description": "ChatMode files in .github directory"
+    },
+    {
+      "pattern": ".github/**/*.prompt.md",
+      "scope": "github-prompts",
+      "schema": "prompt-frontmatter.schema.json",
+      "description": "Prompt files in .github directory"
+    },
+    {
+      "pattern": ".github/**/*.agent.md",
+      "scope": "github-agents",
+      "schema": "agent-frontmatter.schema.json",
+      "description": "Agent files in .github directory"
+    },
+    {
+      "pattern": ".github/skills/**/SKILL.md",
+      "scope": "github-skills",
+      "schema": "skill-frontmatter.schema.json",
+      "description": "Skill definition files in .github/skills directory"
+    },
+    {
+      "pattern": ".github/plugins/*/skills/**/SKILL.md",
+      "scope": "github-skills",
+      "schema": "skill-frontmatter.schema.json",
+      "description": "Legacy focused plugin skill definition fixtures"
+    },
+    {
+      "pattern": "plugins/*/skills/*/SKILL.md",
+      "scope": "github-skills",
+      "schema": "skill-frontmatter.schema.json",
+      "description": "Skill definition files in focused plugin roots"
+    },
+    {
+      "pattern": "plugins/*/instructions/*.instructions.md",
+      "scope": "github-instructions",
+      "schema": "instruction-frontmatter.schema.json",
+      "description": "Instruction files in focused plugin roots"
+    },
+    {
+      "pattern": "plugins/*/prompts/*.prompt.md",
+      "scope": "github-prompts",
+      "schema": "prompt-frontmatter.schema.json",
+      "description": "Prompt files in focused plugin roots"
+    },
+    {
+      "pattern": "plugins/*/agents/*.agent.md",
+      "scope": "github-agents",
+      "schema": "agent-frontmatter.schema.json",
+      "description": "Agent files in focused plugin roots"
+    }
+  ]
+}
