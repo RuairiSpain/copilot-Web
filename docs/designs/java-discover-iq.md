@@ -591,6 +591,12 @@ monitoring, or MSP multi-tenancy. These are later roadmap phases.
 
 ### Phased delivery
 
+The initial implementation targets Go 1.24 and Python 3.12. Phase 0 creates
+the toolchain scaffolding and shared contract-test harness; from
+`Java Discovery IQ/python`, run `python -m pytest ../tests/contract` to
+exercise both validators against the same fixtures. Phase 6 adds a dedicated
+Windows/Linux CI matrix for the Go and Python checks.
+
 | Phase | Owner role | Outcome and exit gate | Stop/rollback condition |
 |---|---|---|---|
 | 0. Component and contract validation | Product Architect + Security Reviewer | Decision register in `Java Discovery IQ/IMPLEMENTATION_PLAN.md` records Go/Python boundary, evidence schema, threat model, and candidate results; contract fixtures have identical Go/Python accept/reject outcomes | Reject candidates failing license/security/accuracy gates; do not add dependencies or start adapters |

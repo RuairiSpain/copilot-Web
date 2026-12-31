@@ -117,6 +117,8 @@ Engineer, Security Reviewer.
   outcome consistency, and unsupported schema versions.
 - Implement Go/Python parse-only contract spikes; verify exact config bytes
   and bundle-byte hashing without duplicated serializers.
+- Scaffold the Go 1.24 and Python 3.12 toolchains and a shared pytest contract
+  harness that exercises both validators against the same fixtures.
 - Threat-model file system scanning, imported bundles, local repositories,
   logs, reports, SQLite storage, and future connector trust boundaries.
 - Evaluate JFind, Syft, Azure Discover Java Apps, osquery, AppCAT/Konveyor
@@ -404,7 +406,8 @@ backup, verify integrity and tenant boundaries, and retain audit evidence.
 - Python unit/integration tests: `python -m pytest` from
   `Java Discovery IQ/python`.
 - Contract tests: run shared fixtures from
-  `Java Discovery IQ/tests/contract/` through the Go and Python validators;
+  `Java Discovery IQ/tests/contract/` through the Go and Python validators
+  with `python -m pytest ../tests/contract` from `Java Discovery IQ/python`;
   identical fixtures must have identical outcomes.
 - Golden inventory tests: deterministic input bundles and knowledge-base
   versions produce stable classifications, links, and coverage reports.
