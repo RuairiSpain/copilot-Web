@@ -6,6 +6,7 @@
 - Default branch: `main` (`gh repo view --json defaultBranchRef`)
 - Fetched base revision: `109b658d0240d8cb3ed617d0c9f5149d178c631f`
 - Working branch: `test-cleanup-discovery`
+- Discovery PR: `RuairiSpain/copilot-Web#114` (open; no merge SHA yet)
 - Inventory is pinned to the fetched base revision, not to later working-tree state.
 - No cleanup, test, fixture, CI, or release changes are authorised in discovery P1.
 - The campaign design and review are included on this isolated branch as scope and decision context. The branch contains no unrelated CI-tuning changes.
