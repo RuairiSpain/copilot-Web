@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/microsoft/hve-core/schemas/agent-frontmatter.schema.json",
+  "title": "Agent File Frontmatter Schema",
+  "description": "Frontmatter schema for .agent.md files per VS Code custom agent specification",
+  "type": "object",
+  "required": [
+    "description"
+  ],
+  "properties": {
+    "agents": {
+      "not": {},
+      "description": "Not supported by the Copilot agent harness. Name the subagents to use in the agent body; the subagent tool selects agents by name."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A brief description of the custom agent, shown as placeholder text in the chat input field"
+    },
+    "name": {
+      "type": "string",
+      "description": "The name of the custom agent. If not specified, the file name is used"
+    },
+    "argument-hint": {
+      "not": {},
+      "description": "Not supported on agents in the Copilot agent harness. Describe expected inputs in the agent body."
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "A list of tool or tool set names available for this custom agent. Can include built-in tools, tool sets, MCP tools, or tools contributed by extensions"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true,
+      "description": "Skill names to preload into the agent's context when it starts. Each name must match a skill folder name."
+    },
+    "model": {
+      "type": "string",
+      "description": "Optional AI model identifier (e.g., gemini-4-hydrogen, claude-sonnet-5.5) or VS Code display name as a single scalar string. When omitted, a parent dispatcher or host selects the model."
+    },
+    "reasoning-effort": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "xhigh", "max"],
+      "description": "Optional default reasoning effort for this agent's model. A parent dispatcher can override it per subagent call."
+    },
+    "context-tier": {
+      "type": "string",
+      "enum": ["default", "long_context"],
+      "description": "Optional default context tier for this agent. A parent dispatcher can override it per subagent call when the selected model supports long_context."
+    },
+    "hooks": {
+      "type": "object",
+      "description": "Optional lifecycle hook definitions for the custom agent"
+    },
+    "target": {
+      "type": "string",
+      "enum": [
+        "vscode",
+        "github-copilot"
+      ],
+      "description": "The target environment or context for the custom agent"
+    },
+    "mcp-servers": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Optional list of Model Context Protocol (MCP) server config json to use with custom agents in GitHub Copilot"
+    },
+    "user-invocable": {
+      "type": "boolean",
+      "default": true,
+      "description": "Controls whether the agent appears in the UI for manual invocation."
+    },
+    "disable-model-invocation": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, prevents other agents from invoking this agent as a subagent. It does not prevent this agent from invoking agents allowed by its agents and tools fields."
+    },
+    "handoffs": {
+      "not": {},
+      "description": "Not supported by the Copilot agent harness. Describe the next step or agent to switch to in the agent body."
+    }
+  },
+  "additionalProperties": false
+}

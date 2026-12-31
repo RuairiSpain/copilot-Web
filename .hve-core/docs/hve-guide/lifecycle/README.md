@@ -1,0 +1,79 @@
+# AI-Assisted Project Lifecycle Overview
+
+## Overview
+
+Find the skill for your current task across the project lifecycle, from setup through operations. See the [HVE Guide overview](../) for the stage diagram.
+
+## Stage Overview
+
+| Stage   | Name               | Key Skills and Instructions                                                                                                                             | Guide                                    |
+|---------|--------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------|
+| Stage 1 | Setup              | `/hve-setup`, `/git-workflow mode=setup`                                                                                                                | [Setup](setup)                           |
+| Stage 2 | Discovery          | `/rpi phase=research`, `/requirements`, `/design-thinking`, `/ux-design`, `/security`, `/supply-chain`, `/responsible-ai`, `/privacy`, `/accessibility` | [Discovery](discovery)                   |
+| Stage 3 | Product Definition | `/requirements`, `/architecture`, `/data-engineering`, `/security`, `/supply-chain`, `/responsible-ai`, `/privacy`, `/accessibility`                    | [Product Definition](product-definition) |
+| Stage 4 | Decomposition      | `/backlog mode=decompose`, `/backlog mode=plan`                                                                                                         | [Decomposition](decomposition)           |
+| Stage 5 | Sprint Planning    | `/backlog mode=plan`, `/backlog mode=groom`, `/backlog mode=execute`                                                                                    | [Sprint Planning](sprint-planning)       |
+| Stage 6 | Implementation     | `/rpi phase=full`, `/rpi phase=plan`, `/rpi phase=implement`, `/hve-builder`, `/data-science`, workflow and repository-owned instructions               | [Implementation](implementation)         |
+| Stage 7 | Review             | `/rpi phase=review`, `/rpi phase=refine`, `/code-review`, `/hve-builder mode=review`, `/documentation mode=validate`                                    | [Review](review)                         |
+| Stage 8 | Delivery           | `/git-workflow` (`commit`, `merge`, `pr-github`, `pr-ado`, `build-ado`, `gitlab`), `/backlog mode=execute`                                              | [Delivery](delivery)                     |
+| Stage 9 | Operations         | `/documentation`, `/hve-builder`, `/investigation`                                                                                                      | [Operations](operations)                 |
+
+## Where Are You?
+
+Use this navigator to jump directly to the stage matching your current need.
+
+| I want to...                                   | Start Here                                        |
+|------------------------------------------------|---------------------------------------------------|
+| Set up HVE Core for the first time             | [Stage 1: Setup](setup)                           |
+| Understand requirements or research a topic    | [Stage 2: Discovery](discovery)                   |
+| Create a product spec or architecture decision | [Stage 3: Product Definition](product-definition) |
+| Break work into tasks or work items            | [Stage 4: Decomposition](decomposition)           |
+| Plan a sprint or manage my backlog             | [Stage 5: Sprint Planning](sprint-planning)       |
+| Write code, build features, or create content  | [Stage 6: Implementation](implementation)         |
+| Review code or get PR feedback                 | [Stage 7: Review](review)                         |
+| Merge, release, or deploy                      | [Stage 8: Delivery](delivery)                     |
+| Monitor, maintain, or respond to incidents     | [Stage 9: Operations](operations)                 |
+
+> [!TIP]
+> [Design Thinking](../../design-thinking/using-together) can feed into this lifecycle at Problem, Solution, and Implementation Space handoffs. See the [DT-RPI integration guide](../../design-thinking/dt-rpi-integration) for details.
+
+## Stage Transition Rules
+
+1. Design Thinking Exit 1 to Stage 2: Problem statement complete (Methods 1-3) feeds `/rpi phase=research` in Discovery
+2. Design Thinking Exit 2 to Stage 2: Validated concept (Methods 4-6) feeds `/rpi phase=research` in Discovery
+3. Design Thinking Exit 3 to Stage 2: Implementation spec (Methods 7-9) feeds `/rpi phase=research` in Discovery
+4. Stage 1 to Stage 2: Installation complete
+5. Stage 2 to Stage 3: BRD complete, handoff at `docs/project-planning/`
+6. Stage 2 to Stage 4: TPMs skip PRD when BRD is sufficient
+7. Stage 3 to Stage 4: PRD and ADRs finalized
+8. Stage 4 to Stage 5: Work items created
+9. Stage 5 to Stage 6: Sprint planned
+10. Stage 6 to Stage 7: Implementation complete, `/clear` context when helpful
+11. Stage 7 to Stage 8: PR approved
+12. Stage 7 to Stage 6: Rework needed
+13. Stage 8 to Stage 6: Next sprint
+14. Stage 8 to Stage 9: Final sprint complete
+15. Stage 9 to Stage 6: Hotfix needed
+
+## Coverage Notes
+
+HVE Core includes workflow and governance instructions (`copilot-tracking`,
+`copilot-tracking-location`, `hve-builder`, `backlog-guardrails`, `markdown`,
+`writing-style`, `telemetry-overlay`, and `vex-standards`). Add your team's
+language rules in the repository under `.github/instructions/` with
+`/hve-builder`. Delivery uses `/git-workflow` and `/backlog`, while Setup covers
+installation and repository conventions.
+
+In Copilot CLI (or with a repository copy in VS Code), invoke skills directly
+as `/rpi` or `/backlog`. In VS Code with a plugin installed, add the plugin
+prefix such as `/hve-core:rpi` or `/hve-base:rpi`.
+
+## Next Steps
+
+> [!TIP]
+> Find your role-specific guide at [Role Guides](../roles/) to see which stages matter most for your work.
+
+<!-- markdownlint-disable MD036 -->
+*🤖 Crafted with precision by ✨Copilot following brilliant human instruction,
+then carefully refined by our team of discerning human reviewers.*
+<!-- markdownlint-enable MD036 -->

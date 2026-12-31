@@ -1,0 +1,80 @@
+# Method 2: Design Research
+
+## What This Method Does
+
+Method 2 builds an evidence base by investigating real users in their actual environments. You gather firsthand observations, conduct interviews, and document the behaviors, workarounds, and unmet needs that users themselves may not articulate. The goal is curiosity-driven discovery, not confirmation of existing assumptions.
+
+Research findings replace speculation with observed reality. Every insight you capture here becomes raw material for the synthesis that follows in Method 3.
+
+## When to Use
+
+* After identifying stakeholders and constraints in Method 1
+* When you need to compare what people say with what you observe
+* When assumptions from stakeholder conversations need field validation
+* Before looking for patterns across user groups in Method 3
+
+## Space Context
+
+Method 2 sits in the middle of the Problem Space, between scope definition (Method 1) and pattern synthesis (Method 3). Method 1 defines the boundaries, and Method 2 tests assumptions against direct observation.
+
+> [!NOTE]
+> Research quality depends on observing real behavior in real environments. Surveys and questionnaires alone cannot replace direct observation and conversation.
+
+## Key Activities
+
+* Research planning: Define research targets across tiers. Tier 1 covers direct end users who interact with the system daily. Tier 2 addresses adjacent stakeholders who influence or are affected by the system's outputs. Tier 3 captures organizational or technical contacts who provide system context.
+* Interview execution: Conduct curiosity-driven interviews that follow the user's narrative rather than a rigid script. Let their experience guide the conversation.
+* Environmental observation: Document the physical and operational context where users work. Noise levels, lighting, equipment layout, interruption patterns, and workarounds all shape what solutions are viable.
+* Evidence documentation: Record findings as observations with confidence levels (high, medium, low) based on corroboration across sources. Separate what you saw from what you interpreted.
+* Assumption validation: Compare research observations against assumptions surfaced in Method 1. Mark each assumption as confirmed, contradicted, or still unvalidated.
+
+## How to Start
+
+Review the scope statement and constraint inventory from Method 1. Identify your Tier 1 research targets and plan your first observation or interview session.
+
+Use this prompt with `/design-thinking mode=coach` to prepare a research session:
+
+```text
+/design-thinking mode=coach method=2
+I completed scope conversations for [project]. The direct end users are [user group]
+working in [environment]. Help me design a research plan that covers interview
+questions, environmental observation points, and assumption validation checks.
+```
+
+During research sessions:
+
+* Observe before asking questions
+* Follow the user's narrative instead of redirecting to your agenda
+* Document environmental factors (noise, lighting, space, workflow interruptions)
+* Capture direct quotes alongside behavioral observations
+
+## Expected Outputs
+
+* Research findings organized by theme with confidence levels (high, medium, low)
+* Environmental observation notes documenting physical and operational context
+* Interview summaries separating observed behavior from user-stated preferences
+* Updated assumption log showing which Method 1 assumptions were confirmed, contradicted, or remain open
+* Research gaps identified for potential follow-up
+
+## Quality Checks
+
+* Research covers every target tier (direct end users, adjacent stakeholders, and organizational or technical contacts)
+* Environmental observations are documented alongside interview findings
+* Confidence levels distinguish corroborated evidence from single-source observations
+* Assumptions from Method 1 are explicitly validated or contradicted with evidence
+* Findings separate observed behavior from interpretation
+
+## Next Method
+
+When your observations cover each user group and compare what people say with what they do, proceed to [Method 3: Input Synthesis](method-03-input-synthesis) to look for patterns across user groups.
+
+## Related Resources
+
+* [Method 1: Scope Conversations](method-01-scope-conversations)
+* [Method 3: Input Synthesis](method-03-input-synthesis)
+* [Design Thinking Overview](./)
+
+<!-- markdownlint-disable MD036 -->
+*🤖 Crafted with precision by ✨Copilot following brilliant human instruction,
+then carefully refined by our team of discerning human reviewers.*
+<!-- markdownlint-enable MD036 -->

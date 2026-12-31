@@ -1,0 +1,32 @@
+# Exclude everything by default
+**
+
+# Include only the extension essentials
+!.github/prompts/**
+!.github/instructions/**
+!.github/agents/**
+!.github/skills/**
+!plugins/*/prompts/**
+!plugins/*/instructions/**
+!plugins/*/agents/**
+!plugins/*/skills/**
+!docs/templates/**
+!scripts/lib/Modules/CIHelpers.psm1
+!icon.png
+!package.json
+!README.md
+!LICENSE
+!CHANGELOG.md
+
+# Exclude Python/dev artifacts from skills
+**/.venv/**
+**/.ruff_cache/**
+**/.pytest_cache/**
+**/__pycache__/**
+**/*.pyc
+
+# Exclude package-specific READMEs (only the canonical README.md ships)
+README.*.md
+
+# Exclude package-specific manifests (only the canonical package.json ships)
+package.*.json
